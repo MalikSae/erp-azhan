@@ -78,6 +78,9 @@ type orderSummary struct {
 	DibuatOleh *pembuatBooking `json:"dibuat_oleh,omitempty"`
 	// JamaahSaya: id jamaah tertaut ke akun, hanya untuk peran jamaah (klien menampilkan data dan dokumen dirinya).
 	JamaahSaya int64 `json:"jamaah_saya,omitempty"`
+	// Kelengkapan: ringkasan data dan dokumen per jamaah aktif, hanya di daftar (GET /bookings) untuk booking yang sudah
+	// DP dan tidak batal (kelengkapan_daftar.go). Tidak ada = klien memuatnya per booking seperti sebelumnya.
+	Kelengkapan []kelengkapanJamaah `json:"kelengkapan,omitempty"`
 
 	pemilikID sql.NullInt64
 }
@@ -207,6 +210,13 @@ func (o *Orders) List(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[ERROR] account list bookings: %v", err)
 		writeError(w, http.StatusInternalServerError, "Gagal mengambil daftar booking.")
 		return
+	}
+	// Ringkasan gagal dihitung tidak menggagalkan daftar: klien lalu memuat kelengkapan per booking seperti dulu.
+	if err := isiKelengkapan(r.Context(), o.db, acc.ID, items); err != nil {
+		log.Printf("[ERROR] account list bookings kelengkapan: %v", err)
+		for _, it := range items {
+			it.Kelengkapan = nil
+		}
 	}
 	writeJSON(w, http.StatusOK, items)
 }
