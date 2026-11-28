@@ -154,27 +154,36 @@ func nikTersamar(nik string) string {
 	return strings.Repeat("•", len(nik)-4) + nik[len(nik)-4:]
 }
 
-// dataJamaahSelect: parameter pertama id akun (penentu akses), lalu id booking.
-const dataJamaahSelect = `
-	SELECT j.id, j.nama_lengkap, COALESCE(j.nik,''), bp.pax_type, COALESCE(j.jenis_kelamin,''), COALESCE(j.nama_ayah_kandung,''),
+// dataJamaahKolom: kolom yang dibaca scanDataJamaah; parameter pertamanya id akun (penentu akses, sqlAksesPenuh).
+const dataJamaahKolom = `
+	j.id, j.nama_lengkap, COALESCE(j.nik,''), bp.pax_type, COALESCE(j.jenis_kelamin,''), COALESCE(j.nama_ayah_kandung,''),
 	       COALESCE(j.tempat_lahir,''), COALESCE(DATE_FORMAT(j.tanggal_lahir,'%Y-%m-%d'),''),
 	       COALESCE(j.no_paspor,''), COALESCE(j.tempat_paspor_keluar,''),
 	       COALESCE(DATE_FORMAT(j.tanggal_paspor_keluar,'%Y-%m-%d'),''), COALESCE(DATE_FORMAT(j.paspor_berlaku_sampai,'%Y-%m-%d'),''),
 	       COALESCE(j.no_hp,''), COALESCE(j.pekerjaan,''), COALESCE(j.pendidikan_terakhir,''),
 	       COALESCE(j.penjamin_kesehatan,''), COALESCE(j.no_asuransi_bpjs,''), COALESCE(j.alamat,''), COALESCE(j.kota,''),
 	       COALESCE(j.emergency_nama,''), COALESCE(j.emergency_hp,''), COALESCE(j.emergency_hubungan,''), COALESCE(j.emergency_alamat,''),
-	       ` + sqlAksesPenuh + `
+	       ` + sqlAksesPenuh
+
+// dataJamaahSelect: parameter pertama id akun (penentu akses), lalu id booking.
+const dataJamaahSelect = `SELECT ` + dataJamaahKolom + `
 	FROM booking_pax bp JOIN jamaah j ON j.id = bp.jamaah_id
 	WHERE bp.booking_id = ? AND bp.pax_status = 'aktif'`
 
 func scanDataJamaah(rows interface{ Scan(...any) error }) (*dataJamaah, error) {
+	return scanDataJamaahDengan(rows)
+}
+
+// scanDataJamaahDengan: seperti scanDataJamaah, dengan kolom tambahan di depan (mis. booking_id) dibaca ke awal.
+func scanDataJamaahDengan(rows interface{ Scan(...any) error }, awal ...any) (*dataJamaah, error) {
 	var d dataJamaah
 	var nik string
 	var penuh bool
-	if err := rows.Scan(&d.JamaahID, &d.NamaLengkap, &nik, &d.PaxType, &d.JenisKelamin, &d.NamaAyahKandung,
+	tujuan := append(awal, &d.JamaahID, &d.NamaLengkap, &nik, &d.PaxType, &d.JenisKelamin, &d.NamaAyahKandung,
 		&d.TempatLahir, &d.TanggalLahir, &d.NoPaspor, &d.TempatPasporKeluar, &d.TanggalPasporKeluar, &d.PasporBerlakuSampai,
 		&d.NoHP, &d.Pekerjaan, &d.PendidikanTerakhir, &d.PenjaminKesehatan, &d.NoAsuransiBPJS, &d.Alamat, &d.Kota,
-		&d.EmergencyNama, &d.EmergencyHP, &d.EmergencyHubungan, &d.EmergencyAlamat, &penuh); err != nil {
+		&d.EmergencyNama, &d.EmergencyHP, &d.EmergencyHubungan, &d.EmergencyAlamat, &penuh)
+	if err := rows.Scan(tujuan...); err != nil {
 		return nil, err
 	}
 	d.NIKTersamar = nikTersamar(nik)
