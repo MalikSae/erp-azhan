@@ -1,6 +1,6 @@
 # Spek Push Notifikasi App Hana
 
-Tanggal: 2026-11-28, diperbarui 2026-11-29. Status: **disepakati pemilik proyek 2026-11-29** (keputusan di bagian 8). Belum ada kode.
+Tanggal: 2026-11-28, diperbarui 2026-11-29. Status: **disepakati pemilik proyek 2026-11-29** (keputusan di bagian 8; K-4 dan K-12 diubah pada hari yang sama). Dibangun: ERP di branch `claude/push-notif-erp`, app di azhan-mobile branch `push-notif-app`.
 
 ## 1. Tujuan dan batasan
 
@@ -102,8 +102,9 @@ Loop tiap menit di modul `tabungan` (`tabungan.JalankanPengingat`, terpisah dari
 
 - **Dependensi baru:** `expo-notifications` dan `expo-device` (untuk menolak emulator saat mengambil token), plus `expo-updates` untuk OTA di build yang sama. Konfigurasi OTA mengikuti rencana minimalisir rilis.
 - **Konfigurasi:** `eas init` untuk `extra.eas.projectId`. Plugin `expo-notifications` di `app.config.ts` dengan ikon notifikasi monokrom dan warna brand. Android: `google-services.json` dari project Firebase, kunci FCM V1 diunggah lewat `eas credentials`. iOS: kunci APNs lewat `eas credentials` setelah akun Apple aktif. Kunci tidak disimpan di repo.
-- **Izin:** diminta sekali setelah login pertama, saat Beranda terbuka. Bila ditolak, tidak ditanya ulang dan tidak ada pengingat di Beranda.
-- **Pengaturan:** baris "Nyalakan Notifikasi" di layar Pengaturan, hanya muncul selama izin mati, membuka pengaturan HP. Tidak ada on/off per jenis.
+- **Izin:** diminta sekali per instalasi saat app pertama kali dibuka, sebelum maupun sesudah masuk akun. Android 13+ menampilkan dialog sistem (Android 12 ke bawah otomatis diizinkan). iPhone meminta izin senyap (provisional, `allowProvisional`) tanpa dialog: push masuk diam-diam ke Pusat Notifikasi. Dialog izin penuh iPhone muncul sekali setelah booking pertama berhasil. Bila ditolak, tidak ditanya ulang dan tidak ada pengingat di Beranda. Pembukaan pertama khusus untuk izin push; lembar persetujuan Meta CAPI sengaja tidak tampil di pembukaan pertama.
+- **Token:** hanya didaftarkan ke ERP saat sudah masuk akun. Izin yang diberikan sebelum masuk akun dipakai begitu akun masuk. Izin senyap dihitung boleh kirim.
+- **Pengaturan:** baris "Nyalakan Notifikasi" di layar Pengaturan, hanya muncul selama belum izin penuh (termasuk izin senyap iPhone). Bila dialog masih bisa tampil, baris ini memunculkannya; bila sudah ditolak, membuka pengaturan HP. Tidak ada on/off per jenis.
 - **Token:** setelah izin diberikan, `getExpoPushTokenAsync({ projectId })`, lalu `daftarkanPerangkatPush` saat login dan setiap app dibuka (token bisa berganti). Fungsi token dipindah dari `tabungan.ts` ke `notifikasi.ts` di core.
 - **Satu HP, dua akun:** token pindah ke akun yang terakhir login (upsert menurut token, sudah ada di ERP). Saat keluar akun: `hapusPerangkatPush` dulu, baru sesi dihapus.
 - **Kanal Android** `umum` dengan nama "Notifikasi".
@@ -132,7 +133,7 @@ Loop tiap menit di modul `tabungan` (`tabungan.JalankanPengingat`, terpisah dari
 | K-1 | Hana dulu. Kode di `packages/core`, Alsha menyusul dengan konfigurasi dan credentials sendiri. |
 | K-2 | Kirim lewat Expo Push Service. |
 | K-3 | Semua jenis kotak masuk di-push, termasuk pengumuman dan prospek. |
-| K-4 | Izin diminta sekali setelah login pertama di Beranda; ditolak = tidak ditanya ulang. |
+| K-4 | Izin diminta sekali saat app pertama dibuka, tanpa menunggu masuk akun; token didaftarkan begitu masuk akun. Android 13+: dialog sistem. iPhone: izin senyap tanpa dialog, dialog izin penuh sekali setelah booking pertama. Ditolak = tidak ditanya ulang. (Diubah 2026-11-29; sebelumnya: setelah login pertama di Beranda.) |
 | K-5 | Pengingat tabungan ikut tahap ini. |
 | K-6 | `expo-updates` (OTA) masuk build toko yang sama. |
 | K-7 | Jam tenang 21.00–06.00 WIB, kecuali hold seat akan berakhir dan pengingat tabungan. |
@@ -140,7 +141,7 @@ Loop tiap menit di modul `tabungan` (`tabungan.JalankanPengingat`, terpisah dari
 | K-9 | Belum ada on/off per jenis; cukup pengaturan HP. |
 | K-10 | Saat app terbuka, banner tetap tampil dan angka lonceng langsung diperbarui. |
 | K-11 | Ikon app menampilkan jumlah belum dibaca. |
-| K-12 | Izin mati: baris "Nyalakan Notifikasi" di Pengaturan, hanya selama izin mati. |
+| K-12 | Baris "Nyalakan Notifikasi" di Pengaturan, hanya selama belum izin penuh (termasuk izin senyap iPhone). |
 | K-13 | Satu HP: push hanya untuk akun yang terakhir login; keluar akun menghapus token. |
 | K-14 | Isi push sama dengan kotak masuk, termasuk nominal dan nama paket. |
 | K-15 | Tanpa tampilan status push di ERP; cukup log server. |
