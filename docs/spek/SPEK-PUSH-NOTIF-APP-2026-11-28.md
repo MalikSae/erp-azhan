@@ -73,16 +73,16 @@ Jadwal kirim dihitung di Go dari `dibuat_at` dan `jenis`, tanpa kolom tambahan:
 - **Pengecualian, dikirim saat itu juga:** hold seat akan berakhir (`hold_seat` untuk pemilik booking, `prospek_hold` untuk agen yang merekrut prospeknya) dan pengingat tabungan (`tabungan_pengingat`, jamnya dipilih akun).
 - **Push basi:** bila jadwal kirim sudah lewat lebih dari 30 menit, push tidak dikirim (contoh: ERP mati beberapa jam). Barisnya langsung diisi `push_at`; notifikasinya tetap ada di kotak masuk.
 
-### Worker kirim (`notifikasi.JalankanPush`, tiap 15 detik)
+### Worker kirim (`notifikasi.Pengirim`, tiap 15 detik, hanya bila `PUSH_AKTIF=true`)
 
-1. Ambil maks 500 baris `push_at IS NULL` yang dibuat dalam 10 jam terakhir, urut `id`, kunci dengan `FOR UPDATE SKIP LOCKED` (aman bila API jalan lebih dari satu instance). Baris yang lebih lama dari itu langsung diisi `push_at`.
-2. Lewati baris yang jadwal kirimnya belum tiba. Baris yang basi diisi `push_at` tanpa dikirim.
+1. Dalam transaksi pendek: ambil maks 500 baris `push_at IS NULL` yang dibuat dalam 10 jam terakhir dan jadwal kirimnya sudah tiba (saat jam tenang hanya pengecualian dan baris yang dibuat sebelum 21.00, supaya baris yang ditahan tidak memenuhi LIMIT), urut `id`, `FOR UPDATE OF n SKIP LOCKED`, lalu langsung isi `push_at` (klaim) dan commit. Request ke Expo berjalan di luar transaksi, jadi kunci baris tidak tertahan selama pengiriman. Aman bila API jalan lebih dari satu instance. Baris yang lebih lama dari 10 jam langsung diisi `push_at`.
+2. Baris yang basi sudah terklaim dan tidak dikirim.
 3. Gabung token per akun, susun pesan:
    - `title` = `judul`, `body` = `isi`, `sound` = `default`, `channelId` = `umum`
    - `data` = `{ notifikasi_id, jenis, ref_tipe, ref_id }`
    - `badge` = jumlah belum dibaca akun itu
-4. Kirim per 100 pesan. Pesan per brand dikirim terpisah, karena Expo menolak satu request yang berisi token dari dua project app (Hana dan Alsha).
-5. Simpan tiket yang `ok`, isi `push_at`. Akun tanpa token juga diisi `push_at`. Galat jaringan atau 5xx: baris dibiarkan `NULL` dan dicoba lagi pada putaran berikutnya, sampai batas basi.
+4. Kirim per 100 pesan tanpa memecah pesan satu notifikasi. Pesan per brand dikirim terpisah, karena Expo menolak satu request yang berisi token dari dua project app (Hana dan Alsha).
+5. Simpan tiket yang `ok` (`dibuat_at` dari jam worker). Akun tanpa token cukup terklaim. Galat jaringan, 429, atau 5xx: klaim potongan itu dikembalikan ke `NULL` dan dicoba lagi pada putaran berikutnya, sampai batas basi. Galat 4xx lain hanya dicatat di log.
 6. Tiket `error` dengan `DeviceNotRegistered`: hapus tokennya saat itu juga.
 
 ### Worker tanda terima (tiap 15 menit)
@@ -91,7 +91,7 @@ Ambil tiket berumur 15 menit sampai 24 jam, cek ke `/push/getReceipts` (maks 100
 
 ### Pengingat tabungan
 
-Ticker yang sudah ada menambah jenis `tabungan_pengingat` untuk akun dengan `pengingat_aktif`, pada tanggal dan jam (WIB) yang dipilih akun. Kunci unik `tabungan:{YYYY-MM}` per akun, jadi satu pengingat per bulan. `ref_tipe` = `tabungan`. Contoh copy: "Waktunya menabung" / "Sisa Rp20.000.000".
+Loop tiap menit di modul `tabungan` (`tabungan.JalankanPengingat`, terpisah dari ticker notifikasi supaya notifikasi tidak membaca tabel tabungan) menulis jenis `tabungan_pengingat` lewat `notifikasi.Kirim` untuk akun dengan `pengingat_aktif`, pada tanggal dan jam (WIB) yang dipilih akun. Jam yang sudah lewat di hari yang sama tetap dikirim; target yang sudah tercapai dan akun yang dihapus dilewati. Kunci unik `tabungan:{YYYY-MM}` per akun, jadi satu pengingat per bulan. `ref_tipe` = `tabungan`. Contoh copy: "Waktunya menabung" / "Sisa Rp20.000.000".
 
 ### Konfigurasi
 

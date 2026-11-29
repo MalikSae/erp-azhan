@@ -900,6 +900,12 @@ func mulaiWorker(db *sql.DB, scheduleRepo *schedule.Repository, bookingRepo *boo
 	go notifikasi.JalankanPengingat(context.Background(), db, time.Minute)
 	// Antrean Meta Conversions API: kirim tiap 30 detik, bersihkan data atribusi lama sekali sehari.
 	go metacapi.JalankanWorker(context.Background(), db, 30*time.Second)
+	go tabungan.JalankanPengingat(context.Background(), db, time.Minute)
+	if notifikasi.PushAktif() {
+		go notifikasi.NewPengirim(db).Jalankan(context.Background(), 15*time.Second)
+	} else {
+		log.Printf("[INFO] push notifikasi app DIMATIKAN (set PUSH_AKTIF=true untuk menyalakan)")
+	}
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("PELUNASAN_AUTO_BATAL"))); v == "false" || v == "0" || v == "off" {
 		log.Printf("[INFO] pembatalan otomatis lewat batas pelunasan DIMATIKAN (PELUNASAN_AUTO_BATAL=%s)", v)
 	} else {
