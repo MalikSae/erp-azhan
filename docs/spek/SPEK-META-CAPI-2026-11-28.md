@@ -1,6 +1,6 @@
 # Spek Meta Conversions API (CAPI) — Rancangan
 
-Tanggal: 2026-11-28. Status: **rancangan; K-3, K-5, K-6 diputuskan pemilik proyek 2026-11-28; K-1, K-2, K-4 menunggu konfirmasi** (bagian 9). Belum ada kode.
+Tanggal: 2026-11-28. Status: **fase 1 dibangun 2026-11-29**; K-1 sampai K-6 disetujui pemilik proyek. Kebijakan privasi (K-2) belum diperbarui.
 
 ## 1. Tujuan dan batasan
 
@@ -90,9 +90,9 @@ K-6: Hana dulu; pemilik proyek mengisi Pixel ID dan token CAPI sendiri di dashbo
 
 | Nilai | Tempat | Catatan |
 |---|---|---|
-| Pixel/dataset ID | Profil brand ERP, kolom baru `meta_pixel_id`, diisi di form Brand | Satu dataset per brand. **Harus sama** dengan Pixel ID di menu Tracking CMS brand itu (dipakai Pixel di browser). ERP tidak bisa membaca database CMS, jadi kesamaan dijaga lewat petunjuk singkat di form |
-| Access token CAPI | Profil brand ERP, kolom baru `meta_capi_token_enc`, diisi di form Brand | **Disimpan terenkripsi** (AES-256-GCM, kunci dari env `META_CAPI_ENC_KEY`, 32 byte). Kolom tulis-saja: API tidak pernah mengembalikan token, form hanya menampilkan "Tersimpan, berakhir ...1234" dan tombol Ganti/Hapus. Tidak pernah ditulis ke log. Hanya pengguna dengan izin ubah brand |
-| Sakelar aktif | Kolom `meta_capi_aktif` di brand | Bisa dimatikan tanpa deploy. Aktif tanpa Pixel ID atau token ditolak |
+| Pixel/dataset ID | Tabel `meta_capi_brand` (milik modul `metacapi`, bukan kolom `brands`), diisi di form Brand | Satu dataset per brand. **Harus sama** dengan Pixel ID di menu Tracking CMS brand itu (dipakai Pixel di browser). ERP tidak bisa membaca database CMS, jadi kesamaan dijaga lewat petunjuk singkat di form |
+| Access token CAPI | Tabel `meta_capi_brand`, kolom `token_enc`, diisi di form Brand (disebut "kode akses" di UI) | **Disimpan terenkripsi** (AES-256-GCM, kunci dari env `META_CAPI_ENC_KEY`, 32 byte). Kolom tulis-saja: API tidak pernah mengembalikan token, form hanya menampilkan "Tersimpan, berakhir ...1234" dan tombol Ganti/Hapus. Tidak pernah ditulis ke log. Hanya pengguna dengan izin ubah brand |
+| Sakelar aktif | Kolom `aktif` di `meta_capi_brand` | Bisa dimatikan tanpa deploy. Aktif tanpa Pixel ID atau token ditolak |
 | Uji koneksi | Tombol "Kirim event uji" di form Brand | Mengirim satu event dengan `test_event_code` yang diisi saat itu (tidak disimpan); hasil sukses/galat Meta tampil di form |
 | Kode uji untuk semua event | Env `META_CAPI_TEST_CODE` (hanya non-produksi) | Event dev/staging muncul di tab Test Events, tidak dihitung |
 | Versi Graph API | Konstanta di kode, diperbarui manual | Hindari perubahan diam-diam |
@@ -118,10 +118,10 @@ Tabel `meta_capi_event`:
 
 | # | Pertanyaan | Status |
 |---|---|---|
-| K-1 | Boleh mengirim konversi ke Meta dengan syarat persetujuan Pemasaran (tetap tanpa tracker di halaman checkout)? | Usulan: ya. Menunggu konfirmasi |
-| K-2 | Kebijakan privasi diperbarui: menyebut pengiriman data ter-hash ke Meta untuk pengukuran iklan bila pengguna menyetujui | Usulan: ya, sebelum rilis. Menunggu konfirmasi |
+| K-1 | Boleh mengirim konversi ke Meta dengan syarat persetujuan Pemasaran (tetap tanpa tracker di halaman checkout)? | **Disetujui: ya** |
+| K-2 | Kebijakan privasi diperbarui: menyebut pengiriman data ter-hash ke Meta untuk pengukuran iklan bila pengguna menyetujui | **Disetujui: ya, sebelum rilis** (belum dikerjakan) |
 | K-3 | Booking dan pendaftaran dari app ikut dikirim? | **Diputuskan: ya** (dengan persetujuan app; iOS juga ATT) |
-| K-4 | Nilai `Purchase`: total harga booking, atau nominal DP yang dibayar? | Usulan: total harga booking. Menunggu konfirmasi |
+| K-4 | Nilai `Purchase`: total harga booking, atau nominal DP yang dibayar? | **Disetujui: total harga booking** |
 | K-5 | Kirim `CompleteRegistration` saat akun dibuat? | **Diputuskan: ya** (dengan persetujuan yang sama saat daftar) |
 | K-6 | Brand pertama dan siapa yang mengisi konfigurasi? | **Diputuskan: Hana dulu; pemilik proyek mengisi Pixel ID dan token CAPI di dashboard ERP** |
 
@@ -129,7 +129,7 @@ Tabel `meta_capi_event`:
 
 | Fase | Isi | Repo |
 |---|---|---|
-| 1 | Migrasi (kolom brand `meta_pixel_id`, `meta_capi_token_enc`, `meta_capi_aktif`; tabel `meta_atribusi`, `meta_capi_event`); modul `metacapi` (enkripsi token, antre, hash, worker, klien, kirim event uji); hook di booking mandiri, transisi pertama ke `dp`, dan pendaftaran akun (biasa, agen, app); field `atribusi` opsional di `POST /api/account/bookings` dan endpoint daftar; tes unit hash/normalisasi/enkripsi dan tes integrasi outbox (rollback = tanpa event, `event_id` tidak ganda, tanpa persetujuan = tanpa event) | erp-azhan |
+| 1 | Migrasi 168 (tabel `meta_capi_brand`, `meta_atribusi`, `meta_capi_event`); modul `metacapi` (enkripsi token, antre, hash, worker, klien, kirim event uji); hook di booking mandiri, transisi pertama ke `dp`, dan pendaftaran akun (biasa, agen, app); field `atribusi` opsional di `POST /api/account/bookings` dan endpoint daftar; tes unit hash/normalisasi/enkripsi dan tes integrasi outbox (rollback = tanpa event, `event_id` tidak ganda, tanpa persetujuan = tanpa event) | erp-azhan |
 | 1 | Form Brand di dashboard ERP: Pixel ID, token (tulis-saja), sakelar aktif, tombol kirim event uji, ringkasan event 7 hari | erp-azhan (frontend) |
 | 1 | Server Next meneruskan `atribusi` (persetujuan, `_fbp`, `_fbc`, URL) saat checkout dan daftar akun | azhan-booking |
 | 1 | Persetujuan "Pengukuran iklan" di app (tawaran sekali + Pengaturan), ATT di iOS, `atribusi` di booking dan daftar dari app | azhan-mobile (build native baru untuk iOS) |
