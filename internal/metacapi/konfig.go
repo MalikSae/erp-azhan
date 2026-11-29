@@ -41,9 +41,9 @@ func bacaKonfig(ctx context.Context, q dbq, brandID int64) (*konfig, error) {
 }
 
 // Handler: rute admin konfigurasi CAPI.
-type Handler struct{ db *sql.DB }
+type Handler struct{ q dbq }
 
-func NewHandler(db *sql.DB) *Handler { return &Handler{db: db} }
+func NewHandler(db *sql.DB) *Handler { return &Handler{q: db} }
 
 var (
 	polaPixel = regexp.MustCompile(`^[0-9]{8,20}$`) // sama dengan validasi Pixel di menu Tracking CMS
@@ -78,19 +78,19 @@ func brandIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) {
 	var ada int
-	if err := h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM brands WHERE id = ?`, brandID).Scan(&ada); err != nil {
+	if err := h.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM brands WHERE id = ?`, brandID).Scan(&ada); err != nil {
 		return nil, err
 	}
 	if ada == 0 {
 		return nil, sql.ErrNoRows
 	}
-	k, err := bacaKonfig(ctx, h.db, brandID)
+	k, err := bacaKonfig(ctx, h.q, brandID)
 	if err != nil {
 		return nil, err
 	}
 	_, errKunci := kunciEnv()
 	v := konfigView{PixelID: k.PixelID, Aktif: k.Aktif, TokenTersimpan: len(k.tokenEnc) > 0, TokenAkhir: k.TokenAkhir, KunciTersedia: errKunci == nil}
-	rows, err := h.db.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND dibuat_at >= ? GROUP BY status`,
+	rows, err := h.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND dibuat_at >= ? GROUP BY status`,
 		brandID, time.Now().Add(-7*24*time.Hour))
 	if err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) 
 	}
 	rows.Close()
 	var galat sql.NullString
-	err = h.db.QueryRowContext(ctx, `SELECT galat_terakhir FROM meta_capi_event WHERE brand_id = ? AND galat_terakhir IS NOT NULL ORDER BY id DESC LIMIT 1`, brandID).Scan(&galat)
+	err = h.q.QueryRowContext(ctx, `SELECT galat_terakhir FROM meta_capi_event WHERE brand_id = ? AND galat_terakhir IS NOT NULL ORDER BY id DESC LIMIT 1`, brandID).Scan(&galat)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Pixel ID harus 8 sampai 20 angka.")
 		return
 	}
-	k, err := bacaKonfig(r.Context(), h.db, id)
+	k, err := bacaKonfig(r.Context(), h.q, id)
 	if err != nil {
 		log.Printf("[ERROR] metacapi put baca: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan pengaturan Meta.")
@@ -207,7 +207,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	if a := identity.GetAdminUserID(r.Context()); a > 0 {
 		admin = a
 	}
-	_, err = h.db.ExecContext(r.Context(), `INSERT INTO meta_capi_brand (brand_id, pixel_id, token_enc, token_akhir, aktif, diubah_oleh)
+	_, err = h.q.ExecContext(r.Context(), `INSERT INTO meta_capi_brand (brand_id, pixel_id, token_enc, token_akhir, aktif, diubah_oleh)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE pixel_id = VALUES(pixel_id), token_enc = VALUES(token_enc), token_akhir = VALUES(token_akhir),
 			aktif = VALUES(aktif), diubah_oleh = VALUES(diubah_oleh)`, id, pixel, enc, akhir, req.Aktif, admin)
@@ -254,7 +254,7 @@ func (h *Handler) Uji(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Isi kode uji dari tab Test Events di Events Manager.")
 		return
 	}
-	k, err := bacaKonfig(r.Context(), h.db, id)
+	k, err := bacaKonfig(r.Context(), h.q, id)
 	if err != nil {
 		log.Printf("[ERROR] metacapi uji: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal mengirim event uji.")
