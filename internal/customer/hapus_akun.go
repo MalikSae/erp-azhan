@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 
+	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/tabungan"
 )
 
@@ -71,7 +72,7 @@ func anonimkanAkun(ctx context.Context, tx *sql.Tx, akunID int64) error {
 	if err := tabungan.HapusDataAkun(ctx, tx, akunID); err != nil {
 		return err
 	}
-	return nil
+	return notifikasi.HapusPerangkatAkun(ctx, tx, akunID)
 }
 
 // CekHapusAkun GET /api/account/hapus: {bisa, alasan}.
