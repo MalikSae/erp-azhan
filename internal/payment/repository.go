@@ -10,6 +10,7 @@ import (
 
 	"erp-azhan/api/internal/komisi"
 	"erp-azhan/api/internal/media"
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/shared"
 )
@@ -529,6 +530,8 @@ func SyncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error
 		return fmt.Errorf("payment: sinkron status, simpan status %s: %w", targetStatus, err)
 	}
 	notifikasi.StatusBooking(ctx, tx, bookingID, currentStatus, targetStatus)
+	// Konversi Meta (Purchase) diantrekan dalam transaksi yang sama: rollback = tanpa event.
+	metacapi.AntrekanStatusBooking(ctx, tx, bookingID, currentStatus, targetStatus, time.Now())
 	return sinkronKomisiTx(ctx, tx, bookingID, currentStatus, targetStatus)
 }
 

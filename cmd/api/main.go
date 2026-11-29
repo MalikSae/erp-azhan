@@ -39,6 +39,7 @@ import (
 	"erp-azhan/api/internal/mailer"
 	"erp-azhan/api/internal/manasik"
 	"erp-azhan/api/internal/media"
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/tabungan"
 	"erp-azhan/api/internal/payment"
@@ -175,6 +176,7 @@ func main() {
 	brandRepo := brand.NewRepository(db)
 	brandHandler := brand.NewHandler(brandRepo)
 	brandHandler.SetAktivasiJamaah(aktivasiCfg.Aktif)
+	metaCapiHandler := metacapi.NewHandler(db)
 	suratHandler := surat.NewHandler(surat.NewRepository(db))
 	bankAccountRepo := bankaccount.NewRepository(db)
 	bankAccountHandler := bankaccount.NewHandler(bankAccountRepo)
@@ -437,6 +439,10 @@ func main() {
 			r.With(identity.RequirePermission("brand.edit")).Post("/", brandHandler.CreateBrand)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}", brandHandler.UpdateBrand)
 			r.With(identity.RequirePermission("brand.edit")).Delete("/{id}", brandHandler.DeleteBrand)
+			// Meta Conversions API per brand (spek SPEK-META-CAPI-2026-11-28): token tulis-saja, hanya Super Admin.
+			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/meta-capi", metaCapiHandler.Get)
+			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/meta-capi", metaCapiHandler.Put)
+			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/meta-capi/uji", metaCapiHandler.Uji)
 		})
 
 		r.Route("/bank-accounts", func(r chi.Router) {
@@ -892,6 +898,8 @@ func mulaiWorker(db *sql.DB, scheduleRepo *schedule.Repository, bookingRepo *boo
 	go runSeatHoldExpiry(bookingRepo)
 	go runAktivasiCleanup(db)
 	go notifikasi.JalankanPengingat(context.Background(), db, time.Minute)
+	// Antrean Meta Conversions API: kirim tiap 30 detik, bersihkan data atribusi lama sekali sehari.
+	go metacapi.JalankanWorker(context.Background(), db, 30*time.Second)
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("PELUNASAN_AUTO_BATAL"))); v == "false" || v == "0" || v == "off" {
 		log.Printf("[INFO] pembatalan otomatis lewat batas pelunasan DIMATIKAN (PELUNASAN_AUTO_BATAL=%s)", v)
 	} else {
