@@ -9,7 +9,8 @@ import LoadingSpinner from 'shared/ui/LoadingSpinner';
 import { getMetaCapi, updateMetaCapi, ujiMetaCapi } from '../api/metaCapi';
 
 // Pengaturan Meta Conversions API satu brand (keputusan K-6: diisi Super Admin di sini).
-// Kode akses tulis-saja: server hanya memberi tahu tersimpan atau tidak dan 4 karakter terakhirnya.
+// Token Conversions API tulis-saja: server hanya memberi tahu tersimpan atau tidak dan 4 karakter terakhirnya.
+// Label "Token" sengaja mengikuti istilah Events Manager supaya admin tahu apa yang ditempel.
 const BrandMetaCapi = ({ brandId }) => {
   const [data, setData] = useState(null);
   const [pixel, setPixel] = useState('');
@@ -90,7 +91,7 @@ const BrandMetaCapi = ({ brandId }) => {
     <div className="space-y-4">
       {galat && <Alert variant="error" onClose={() => setGalat('')}>{galat}</Alert>}
       {pesan && <Alert variant="success" onClose={() => setPesan('')}>{pesan}</Alert>}
-      {!data.kunci_tersedia && <Alert variant="warning">Kunci enkripsi belum diatur di server.</Alert>}
+      {!data.kunci_tersedia && <Alert variant="warning">Kunci server belum diatur.</Alert>}
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -113,8 +114,8 @@ const BrandMetaCapi = ({ brandId }) => {
         />
         <div>
           <Input
-            label="Kode akses Conversions API"
-            name="meta_kode_akses"
+            label="Token Conversions API"
+            name="meta_token"
             type="password"
             autoComplete="off"
             value={kodeAkses}
@@ -124,7 +125,7 @@ const BrandMetaCapi = ({ brandId }) => {
             className="!mb-0"
           />
           {tersimpan && !kodeAkses && (
-            <TextButton className="mt-1" onClick={() => { setHapusKode(true); setAktif(false); setPesan(''); }}>Hapus kode akses</TextButton>
+            <TextButton className="mt-1" onClick={() => { setHapusKode(true); setAktif(false); setPesan(''); }}>Hapus token</TextButton>
           )}
         </div>
       </div>

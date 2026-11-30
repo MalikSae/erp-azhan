@@ -20,7 +20,7 @@ const tokenUji = "EAABtokenUjiRahasia1234567890"
 
 func aktifkanBrand(t *testing.T, tx *sql.Tx, brandID int64, aktif bool) {
 	t.Helper()
-	t.Setenv("META_CAPI_ENC_KEY", kunciUji)
+	t.Setenv("JWT_SECRET", kunciUji)
 	enc, err := enkripsi(tokenUji)
 	if err != nil {
 		t.Fatal(err)

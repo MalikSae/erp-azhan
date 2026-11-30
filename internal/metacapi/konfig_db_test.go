@@ -36,7 +36,7 @@ func panggil(t *testing.T, h http.HandlerFunc, method, path string, body any) (*
 func TestKonfigSimpanDanTokenTulisSaja(t *testing.T) {
 	db, tx := testdb.Tx(t)
 	_ = db
-	t.Setenv("META_CAPI_ENC_KEY", kunciUji)
+	t.Setenv("JWT_SECRET", kunciUji)
 	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 	h := &Handler{q: tx}
 	p := "/api/admin/brands/" + strconv.FormatInt(brand, 10) + "/meta-capi"
@@ -45,7 +45,7 @@ func TestKonfigSimpanDanTokenTulisSaja(t *testing.T) {
 	if rec, out := panggil(t, h.Put, http.MethodPut, p, map[string]any{"pixel_id": "12ab", "aktif": false}); rec.Code != 400 || out["error"] != "Pixel ID harus 8 sampai 20 angka." {
 		t.Fatalf("pixel salah: %d %v", rec.Code, out)
 	}
-	if rec, out := panggil(t, h.Put, http.MethodPut, p, map[string]any{"pixel_id": "123456789012", "aktif": true}); rec.Code != 400 || out["error"] != "Isi Pixel ID dan kode akses sebelum mengaktifkan." {
+	if rec, out := panggil(t, h.Put, http.MethodPut, p, map[string]any{"pixel_id": "123456789012", "aktif": true}); rec.Code != 400 || out["error"] != "Isi Pixel ID dan Conversions API sebelum mengaktifkan." {
 		t.Fatalf("aktif tanpa kode: %d %v", rec.Code, out)
 	}
 
@@ -79,7 +79,7 @@ func TestKonfigSimpanDanTokenTulisSaja(t *testing.T) {
 
 func TestKonfigEventUji(t *testing.T) {
 	_, tx := testdb.Tx(t)
-	t.Setenv("META_CAPI_ENC_KEY", kunciUji)
+	t.Setenv("JWT_SECRET", kunciUji)
 	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 	aktifkanBrand(t, tx, brand, true)
 	var dapat string

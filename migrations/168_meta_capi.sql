@@ -4,7 +4,7 @@
 -- bukan kolom brands, agar modul tidak menulis tabel milik modul brand.
 -- Catatan: CREATE TABLE tidak idempotent, jalankan sekali.
 
--- Konfigurasi CAPI per brand. Token dienkripsi AES-256-GCM (kunci env META_CAPI_ENC_KEY); token_akhir = 4 karakter
+-- Konfigurasi CAPI per brand. Token dienkripsi AES-256-GCM (kunci turunan JWT_SECRET); token_akhir = 4 karakter
 -- terakhir untuk ditampilkan di form ("Tersimpan, berakhir ...1234"). Token tidak pernah dikirim ke klien.
 CREATE TABLE meta_capi_brand (
   brand_id     BIGINT UNSIGNED NOT NULL,
