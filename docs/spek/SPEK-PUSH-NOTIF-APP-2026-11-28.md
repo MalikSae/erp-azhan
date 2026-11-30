@@ -147,6 +147,16 @@ Loop tiap menit di modul `tabungan` (`tabungan.JalankanPengingat`, terpisah dari
 | K-15 | Tanpa tampilan status push di ERP; cukup log server. |
 | K-16 | Android dulu. iOS setelah akun Apple Developer dibuat, tanpa perubahan kode. |
 
+Keputusan lanjutan (disepakati 2026-11-30, belum dibangun):
+
+| ID | Keputusan |
+|---|---|
+| K-17 | Token push diikat ke sesi yang mendaftarkannya. Push hanya ke token yang sesinya masih aktif; token ikut terhapus saat sesi dicabut atau kedaluwarsa (contoh: ganti kata sandi). Butuh migrasi kecil, app tidak berubah. |
+| K-18 | Ikon notifikasi Android dibuat dari logo resmi Hana yang dikirim pemilik proyek (siluet putih 96x96, transparan). Ikon app dan splash dibereskan terpisah. |
+| K-19 | Uji di HP Android lewat tunnel HTTPS ke ERP lokal (atau staging bila sudah ada); konfigurasi app tidak dilonggarkan untuk HTTP. |
+| K-20 | Push Alsha dipasang setelah Hana lolos uji di HP. |
+| K-21 | `PUSH_AKTIF=true` di VPS bersamaan dengan rilis pertama build app yang berisi push. |
+
 ## 9. Rencana kerja
 
 1. **ERP** (branch sendiri): pindahkan kode `perangkat_push` ke `notifikasi`, migrasi 169, jadwal kirim + jam tenang, worker kirim + tanda terima, pengingat tabungan, env, test.
