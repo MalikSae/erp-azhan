@@ -1,0 +1,2 @@
+# Skrip shell dijalankan di server Linux: wajib LF walau core.autocrlf=true di Windows.
+*.sh text eol=lf

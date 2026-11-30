@@ -1,0 +1,46 @@
+#!/bin/bash
+# Rilis web Hana (repo azhan-booking) di server production. Dijalankan oleh scripts/deploy-production.ps1
+# sebagai user deploy, lewat nohup karena build makan beberapa menit.
+# Masukan: ~/rilis/hana.tgz (git archive azhan-booking main).
+# Build di folder terpisah lalu disalin ke folder aplikasi dengan rsync, supaya situs yang berjalan tidak
+# membaca .next setengah jadi. Setelah SELESAI, restart Node project "hanatours" di aaPanel.
+set -euo pipefail
+umask 002
+# Baris terakhir log selalu "EXIT <kode>", dibaca deploy-production.ps1.
+trap 'echo "EXIT $?"' EXIT
+
+H=/www/wwwroot/hanatours.co.id
+B=$HOME/rilis/hana-build
+PAKET=$HOME/rilis/hana.tgz
+export PATH=/www/server/nodejs/v22.23.2/bin:$PATH
+# aaPanel mengarahkan cache npm ke folder sistem yang tidak bisa ditulis deploy.
+export npm_config_cache=$HOME/.npm npm_config_update_notifier=false
+
+[ -f "$PAKET" ] || { echo "Paket $PAKET tidak ada"; exit 1; }
+[ -f "$H/.env.local" ] || { echo "$H/.env.local belum ada. Lihat docs/deploy-production.md bagian Web Hana."; exit 1; }
+command -v rsync >/dev/null || { echo "rsync tidak ada"; exit 1; }
+echo "== Node $(node -v)"
+
+echo "== Ekstrak ke folder build"
+rm -rf "$B"; mkdir -p "$B"
+tar xzf "$PAKET" -C "$B"
+cp -p "$H/.env.local" "$B/.env.local"
+
+cd "$B"
+echo "== npm ci"
+npm ci --no-audit --no-fund 2>&1 | tail -3
+
+echo "== Migrasi CMS"
+set -a; . ./.env.local; set +a
+npm run db:migrate 2>&1 | grep -v -E "MODULE_TYPELESS|Reparsing|type.: .module|trace-warnings" | tail -20
+
+echo "== Build"
+npm run build 2>&1 | tail -15
+
+echo "== Salin ke folder aplikasi"
+# .env.local, .well-known (validasi SSL), dan .user.ini milik aaPanel tidak disentuh.
+rsync -a --delete --exclude /.env.local --exclude /.well-known --exclude /.user.ini "$B/" "$H/"
+chgrp -R www "$H/.next" 2>/dev/null || true
+find "$H/.next" -type d -exec chmod 2775 {} +
+rm -rf "$B" "$PAKET"
+echo "SELESAI. Restart Node project hanatours di aaPanel."
