@@ -88,7 +88,7 @@ func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) 
 	if err != nil {
 		return nil, err
 	}
-	_, errKunci := kunciEnv()
+	_, errKunci := kunciToken()
 	v := konfigView{PixelID: k.PixelID, Aktif: k.Aktif, TokenTersimpan: len(k.tokenEnc) > 0, TokenAkhir: k.TokenAkhir, KunciTersedia: errKunci == nil}
 	rows, err := h.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND dibuat_at >= ? GROUP BY status`,
 		brandID, time.Now().Add(-7*24*time.Hour))
@@ -178,12 +178,12 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		tokenBaru = strings.TrimSpace(*req.Token)
 	}
 	if tokenBaru != "" && !polaToken.MatchString(tokenBaru) {
-		shared.WriteError(w, http.StatusBadRequest, "Kode akses Conversions API tidak valid.")
+		shared.WriteError(w, http.StatusBadRequest, "Isian Conversions API tidak valid. Tempel ulang dari Events Manager.")
 		return
 	}
 	adaToken := (len(k.tokenEnc) > 0 && !req.HapusToken) || tokenBaru != ""
 	if req.Aktif && (pixel == "" || !adaToken) {
-		shared.WriteError(w, http.StatusBadRequest, "Isi Pixel ID dan kode akses sebelum mengaktifkan.")
+		shared.WriteError(w, http.StatusBadRequest, "Isi Pixel ID dan Conversions API sebelum mengaktifkan.")
 		return
 	}
 	enc, akhir := k.tokenEnc, k.TokenAkhir
@@ -193,7 +193,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	if tokenBaru != "" {
 		enc, err = enkripsi(tokenBaru)
 		if err != nil {
-			if errors.Is(err, errKunciTidakAda) || errors.Is(err, errKunciTidakSah) {
+			if errors.Is(err, errKunciTidakAda) {
 				shared.WriteError(w, http.StatusBadRequest, err.Error())
 				return
 			}
@@ -261,12 +261,12 @@ func (h *Handler) Uji(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if k.PixelID == "" || len(k.tokenEnc) == 0 {
-		shared.WriteError(w, http.StatusBadRequest, "Simpan Pixel ID dan kode akses dulu.")
+		shared.WriteError(w, http.StatusBadRequest, "Simpan Pixel ID dan Conversions API dulu.")
 		return
 	}
 	token, err := dekripsi(k.tokenEnc)
 	if err != nil {
-		shared.WriteError(w, http.StatusBadRequest, "Kode akses tersimpan tidak bisa dibuka. Simpan ulang kode akses.")
+		shared.WriteError(w, http.StatusBadRequest, "Conversions API tersimpan tidak bisa dibuka. Isi ulang Conversions API.")
 		return
 	}
 	now := time.Now()

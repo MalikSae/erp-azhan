@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-const kunciUji = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+// kunciUji dipakai sebagai JWT_SECRET di tes; kunci token diturunkan darinya.
+const kunciUji = "rahasia-jwt-uji-minimal-32-karakter-0123456789"
 
 func TestNormalTelepon(t *testing.T) {
 	for in, want := range map[string]string{
@@ -56,15 +57,11 @@ func TestRapikanAtribusi(t *testing.T) {
 }
 
 func TestEnkripsiToken(t *testing.T) {
-	t.Setenv("META_CAPI_ENC_KEY", "")
+	t.Setenv("JWT_SECRET", "")
 	if _, err := enkripsi("x"); err != errKunciTidakAda {
 		t.Fatalf("tanpa kunci: %v", err)
 	}
-	t.Setenv("META_CAPI_ENC_KEY", "pendek")
-	if _, err := enkripsi("x"); err != errKunciTidakSah {
-		t.Fatalf("kunci salah: %v", err)
-	}
-	t.Setenv("META_CAPI_ENC_KEY", kunciUji)
+	t.Setenv("JWT_SECRET", kunciUji)
 	enc, err := enkripsi("EAAB-token-rahasia")
 	if err != nil {
 		t.Fatal(err)
@@ -79,8 +76,9 @@ func TestEnkripsiToken(t *testing.T) {
 	if got, err := dekripsi(enc); err != nil || got != "EAAB-token-rahasia" {
 		t.Fatalf("dekripsi: %q %v", got, err)
 	}
-	t.Setenv("META_CAPI_ENC_KEY", strings.Repeat("ff", 32))
+	// JWT_SECRET diganti: token tersimpan tidak bisa dibuka (admin isi ulang di halaman Brand).
+	t.Setenv("JWT_SECRET", kunciUji+"-lain")
 	if _, err := dekripsi(enc); err == nil {
-		t.Fatal("kunci lain tidak boleh membuka token")
+		t.Fatal("JWT_SECRET lain tidak boleh membuka token")
 	}
 }

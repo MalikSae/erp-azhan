@@ -3,40 +3,38 @@ package metacapi
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/rand"
-	"encoding/base64"
-	"encoding/hex"
+	"crypto/sha256"
 	"errors"
 	"os"
 	"strings"
 )
 
-// Token CAPI disimpan terenkripsi AES-256-GCM. Kunci 32 byte dari env META_CAPI_ENC_KEY (hex 64 karakter atau base64).
+// Token CAPI disimpan terenkripsi AES-256-GCM. Kuncinya diturunkan (HKDF-SHA256) dari JWT_SECRET, jadi tidak ada
+// pengaturan server tambahan; token tetap tidak terbaca dari isi database saja. Mengganti JWT_SECRET membuat token
+// tersimpan tidak bisa dibuka: admin cukup mengisi ulang token di halaman Brand.
 // Format simpanan: nonce (12 byte) || ciphertext+tag.
 
+const infoKunci = "erp-azhan meta-capi token v1"
+
 var (
-	errKunciTidakAda = errors.New("Kunci enkripsi kode akses belum diatur di server (META_CAPI_ENC_KEY).")
-	errKunciTidakSah = errors.New("Kunci enkripsi kode akses di server tidak valid (META_CAPI_ENC_KEY harus 32 byte).")
+	errKunciTidakAda = errors.New("Kunci server belum diatur.")
 	errTokenRusak    = errors.New("token tersimpan tidak bisa dibuka")
 )
 
-// kunciEnv dibaca setiap kali agar perubahan env saat tes langsung berlaku.
-func kunciEnv() ([]byte, error) {
-	raw := strings.TrimSpace(os.Getenv("META_CAPI_ENC_KEY"))
-	if raw == "" {
+// kunciToken dibaca setiap kali agar perubahan env saat tes langsung berlaku. Panjang JWT_SECRET sudah divalidasi
+// saat API start.
+func kunciToken() ([]byte, error) {
+	rahasia := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	if rahasia == "" {
 		return nil, errKunciTidakAda
 	}
-	if k, err := hex.DecodeString(raw); err == nil && len(k) == 32 {
-		return k, nil
-	}
-	if k, err := base64.StdEncoding.DecodeString(raw); err == nil && len(k) == 32 {
-		return k, nil
-	}
-	return nil, errKunciTidakSah
+	return hkdf.Key(sha256.New, []byte(rahasia), nil, infoKunci, 32)
 }
 
-func enkripsi(teks string) ([]byte, error) {
-	k, err := kunciEnv()
+func aead() (cipher.AEAD, error) {
+	k, err := kunciToken()
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +42,11 @@ func enkripsi(teks string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	gcm, err := cipher.NewGCM(blok)
+	return cipher.NewGCM(blok)
+}
+
+func enkripsi(teks string) ([]byte, error) {
+	gcm, err := aead()
 	if err != nil {
 		return nil, err
 	}
@@ -56,15 +58,7 @@ func enkripsi(teks string) ([]byte, error) {
 }
 
 func dekripsi(data []byte) (string, error) {
-	k, err := kunciEnv()
-	if err != nil {
-		return "", err
-	}
-	blok, err := aes.NewCipher(k)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(blok)
+	gcm, err := aead()
 	if err != nil {
 		return "", err
 	}
