@@ -335,6 +335,8 @@ func TestAktivasiCekDanSimpanPublik(t *testing.T) {
 	sb := f.simpanBody(b)
 	sb["kode_referral"] = kodeLain
 	sb["kode_agen"] = "BUKAN1"
+	sb["atribusi"] = atribusiUji
+	metaCapiAktif(t, f.db, f.brand)
 	rec = kirim(h.Publik, ipBaru(), "", sb)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("simpan: %d %s", rec.Code, rec.Body)
@@ -348,6 +350,7 @@ func TestAktivasiCekDanSimpanPublik(t *testing.T) {
 		t.Fatalf("respons simpan = %s", rec.Body)
 	}
 	f.akun = append(f.akun, out.Account.ID)
+	cekEventDaftar(t, f.db, out.Account.ID)
 
 	var jamaahID, direkrut sql.NullInt64
 	var nama, jk, lahir string

@@ -107,8 +107,9 @@ func TestMasukDanDaftarGoogle(t *testing.T) {
 	if rec = post(h.DaftarGoogle, map[string]any{"brand_id": brandID, "id_token": "t"}, ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("daftar tanpa WA: %d %s", rec.Code, rec.Body)
 	}
+	metaCapiAktif(t, db, brandID)
 	rec = post(h.DaftarGoogle, map[string]any{"brand_id": brandID, "id_token": "t", "no_hp": hp,
-		"jenis_kelamin": "L", "domisili": "Bandung", "tanggal_lahir": "1990-05-01"}, "")
+		"jenis_kelamin": "L", "domisili": "Bandung", "tanggal_lahir": "1990-05-01", "atribusi": atribusiUji}, "")
 	var auth struct {
 		Account      Account `json:"account"`
 		SessionToken string  `json:"session_token"`
@@ -117,6 +118,7 @@ func TestMasukDanDaftarGoogle(t *testing.T) {
 	if rec.Code != http.StatusCreated || auth.SessionToken == "" || auth.Account.PunyaPassword || auth.Account.Email != emailBaru {
 		t.Fatalf("daftar google: %d %s", rec.Code, rec.Body)
 	}
+	cekEventDaftar(t, db, auth.Account.ID)
 	// Masuk lagi: langsung sesi.
 	rec = post(h.LoginGoogle, map[string]any{"brand_id": brandID, "id_token": "t"}, "")
 	if rec.Code != http.StatusOK || !json.Valid(rec.Body.Bytes()) || lengkapiDari(rec.Body.Bytes()) {

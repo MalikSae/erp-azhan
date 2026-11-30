@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/shared"
 )
 
@@ -34,6 +35,8 @@ type aktivasiRequest struct {
 	NoHP        string `json:"no_hp"`
 	Email       string `json:"email"`
 	Password    string `json:"password"`
+	// Atribusi Meta CAPI saat simpan=true (hanya bila pengguna menyetujui pemasaran).
+	Atribusi *metacapi.Atribusi `json:"atribusi,omitempty"`
 }
 
 // Publik POST /api/public/auth/aktivasi: cek (simpan=false) mengembalikan data jamaah; simpan=true membuat akun dan sesi.
@@ -49,10 +52,10 @@ func (h *AktivasiHandler) Publik(w http.ResponseWriter, r *http.Request) {
 	h.jalankan(w, r, AktivasiInput{
 		BrandID: req.BrandID, KodeBooking: req.KodeBooking, NIK: req.NIK, Simpan: req.Simpan,
 		NoHP: req.NoHP, Email: req.Email, Password: req.Password,
-	})
+	}, req.Atribusi)
 }
 
-func (h *AktivasiHandler) jalankan(w http.ResponseWriter, r *http.Request, in AktivasiInput) {
+func (h *AktivasiHandler) jalankan(w http.ResponseWriter, r *http.Request, in AktivasiInput, atr *metacapi.Atribusi) {
 	in.IP = NormalisasiIPAktivasi(shared.ClientIP(r))
 	if p := strings.TrimSpace(r.Header.Get("X-Perangkat-Id")); p != "" && len(p) <= 100 {
 		in.Perangkat = p
@@ -87,6 +90,7 @@ func (h *AktivasiHandler) jalankan(w http.ResponseWriter, r *http.Request, in Ak
 			writeError(w, http.StatusInternalServerError, "Permintaan gagal diproses. Coba lagi.")
 			return
 		}
+		metacapi.AntrekanDaftar(r.Context(), h.repo.db, hasil.AkunID, atr, shared.ClientIP(r), r.UserAgent(), time.Now())
 		writeJSON(w, http.StatusCreated, authResponse{Account: akun, SessionToken: hasil.Token})
 	}
 }

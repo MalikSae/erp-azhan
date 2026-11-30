@@ -9,15 +9,14 @@ package testdb
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"erp-azhan/api/internal/shared"
 	"github.com/joho/godotenv"
@@ -139,8 +138,7 @@ func NewBooking(t *testing.T, tx *sql.Tx, o BookingOpts) Booking {
 	}
 	mustExec(t, tx, `UPDATE schedules SET minimal_dp=?, seat_sisa=seat_sisa+100 WHERE id=?`, o.MinimalDP, b.ScheduleID)
 
-	// Akhiran dari uniq() (5 digit, bertambah per panggilan) seperti fixture lain. id_booking hanya VARCHAR(6), jadi
-	// prefiksnya satu huruf; akhiran 4 digit waktu yang dulu dipakai sesekali bentrok (Duplicate entry 'TS3400').
+	// Akhiran dari uniq() seperti fixture lain. id_booking hanya VARCHAR(6), jadi prefiksnya satu huruf.
 	u := uniq()
 	res := mustExec(t, tx, `INSERT INTO jamaah (brand_id, id_jamaah, kode_jamaah, nama_lengkap) VALUES (?,?,?,?)`,
 		brandID, "TST-"+u, "T"+u, "Jamaah Uji "+u)
@@ -156,13 +154,11 @@ func NewBooking(t *testing.T, tx *sql.Tx, o BookingOpts) Booking {
 	return b
 }
 
-var seq int64
-
-// uniq menghasilkan akhiran unik untuk kolom UNIQUE global (id_jamaah,
-// kode_jamaah, id_booking) di dalam satu proses test.
+// uniq menghasilkan akhiran 5 karakter untuk kolom UNIQUE global (id_jamaah, kode_jamaah, id_booking). Acak
+// huruf-angka (60 juta kemungkinan): paket tes berjalan paralel di proses terpisah, dan akhiran 5 digit dari jam
+// yang dulu dipakai sesekali kembar (Duplicate entry 'B14344', 'TS3400').
 func uniq() string {
-	seq++
-	return fmt.Sprintf("%05d", (time.Now().UnixNano()/1000+seq)%100000)
+	return acak(hurufAngka, 5)
 }
 
 // ScheduleOpts mengatur jadwal fixture. Nominal nil = tidak ikut program Syiar.
@@ -212,11 +208,13 @@ func NewAkun(t *testing.T, tx *sql.Tx, brandID int64, o AkunOpts) int64 {
 	if o.Upline > 0 {
 		upline = o.Upline
 	}
-	u := uniq()
+	// Acak, bukan uniq(): paket tes berjalan paralel di proses terpisah, dan 5 digit uniq() sesekali kembar di
+	// indeks unik email, no_hp, dan kode_referral (Duplicate entry 't80638@uji.test'). Kode agen tetap 6 karakter.
+	u := acak(digit, 10)
 	if o.StatusAgen == "aktif" || o.StatusAgen == "nonaktif" {
-		kode = "K" + u
+		kode = "K" + acak(hurufAngka, 5)
 	}
-	// no_hp unik per brand: 08 + 10 digit dari uniq.
+	// no_hp unik per brand: 0877 + 10 digit acak.
 	res := mustExec(t, tx, `INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash,
 		status_agen, kode_referral, direkrut_oleh_akun_id, upline_akun_id) VALUES (?,?,?,?,?,?,?,?,?,?)`,
 		brandID, o.Nama+" (uji)", "t"+u+"@uji.test", "t"+u+"@uji.test", hpUji(u), "x",
@@ -314,8 +312,25 @@ func mustExec(t *testing.T, tx *sql.Tx, q string, args ...any) sql.Result {
 	return res
 }
 
-// hpUji membentuk nomor WA fixture yang unik per akun dari akhiran uniq().
-func hpUji(u string) string { return "0877000" + u }
+// hpUji membentuk nomor WA fixture dari 10 digit acak.
+func hpUji(u string) string { return "0877" + u }
+
+const (
+	digit      = "0123456789"
+	hurufAngka = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+)
+
+// acak: n karakter acak kriptografis dari alfabet, untuk nilai unik fixture lintas proses tes.
+func acak(alfabet string, n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	for i := range b {
+		b[i] = alfabet[int(b[i])%len(alfabet)]
+	}
+	return string(b)
+}
 
 const kunciFixture = "erp_test_tx_fixture"
 

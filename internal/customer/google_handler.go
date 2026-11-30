@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"erp-azhan/api/internal/agen"
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/shared"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -202,6 +203,8 @@ type googleDaftarRequest struct {
 	TanggalLahir string `json:"tanggal_lahir"`
 	KodeReferral string `json:"kode_referral"`
 	KodeAgen     string `json:"kode_agen"`
+	// Atribusi Meta CAPI (hanya bila pengguna menyetujui pemasaran); tanpa ini tidak ada event CompleteRegistration.
+	Atribusi *metacapi.Atribusi `json:"atribusi,omitempty"`
 }
 
 // DaftarGoogle POST /api/public/auth/google/daftar: membuat akun dari akun Google (Lengkapi Data).
@@ -261,6 +264,7 @@ func (h *Handler) DaftarGoogle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Permintaan gagal diproses. Coba lagi.")
 		return
 	}
+	metacapi.AntrekanDaftar(r.Context(), h.repo.db, acc.ID, req.Atribusi, ip, r.UserAgent(), time.Now())
 	h.sesiBaru(w, r, acc, http.StatusCreated)
 }
 
