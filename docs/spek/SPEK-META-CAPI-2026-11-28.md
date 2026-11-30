@@ -40,7 +40,7 @@ Web (Next server) / App ──POST /api/account/bookings + atribusi──▶ ERP
 |---|---|---|---|---|
 | `Lead` | Booking mandiri dibuat (web/app, status `baru`) | `website` / `app` | — | `booking-{id}-lead` |
 | `Purchase` | Booking pertama kali masuk `dp` (pembayaran pertama dikonfirmasi admin) | `system_generated` | lihat keputusan K-4 | `booking-{id}-purchase` |
-| `CompleteRegistration` (K-5: ya) | Akun pelanggan dibuat lewat web atau app (daftar biasa, daftar agen, daftar dari app) | `website` / `app` | — | `akun-{id}-daftar` |
+| `CompleteRegistration` (K-5: ya) | Akun pelanggan dibuat lewat web atau app (daftar biasa, daftar agen, daftar dari app, daftar dengan Google, aktivasi akun jamaah; sejak 2026-11-30) | `website` / `app` | — | `akun-{id}-daftar` |
 
 - `event_time` = waktu kejadian di ERP (bukan waktu kirim). Meta menolak event lebih dari 7 hari: event yang tertahan lebih lama ditandai `kedaluwarsa`, tidak dikirim.
 - `event_id` deterministik dan UNIQUE di outbox: perpindahan status bolak-balik atau percobaan ulang tidak menghasilkan event ganda. Karena halaman checkout tanpa Pixel, tidak ada event browser yang perlu dideduplikasi untuk `Lead`/`Purchase`.
