@@ -2,6 +2,7 @@ package notifikasi
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -102,4 +103,62 @@ func (h *Handler) Pengumuman(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, p)
+}
+
+type perangkatReq struct {
+	Token    string `json:"token"`
+	Platform string `json:"platform"`
+}
+
+// SimpanPerangkat: PUT /api/account/perangkat-push -> 204.
+func (h *Handler) SimpanPerangkat(w http.ResponseWriter, r *http.Request) {
+	akun := identity.GetCustomerAccountID(r.Context())
+	var req perangkatReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		shared.WriteError(w, http.StatusBadRequest, "Data tidak valid.")
+		return
+	}
+	if !TokenValid(req.Token) {
+		shared.WriteError(w, http.StatusBadRequest, "Perangkat tidak dikenali. Buka ulang aplikasi.")
+		return
+	}
+	if req.Platform != "ios" && req.Platform != "android" {
+		shared.WriteError(w, http.StatusBadRequest, "Platform harus ios atau android.")
+		return
+	}
+	tx, err := h.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		h.gagalPerangkat(w, "simpan", akun, err)
+		return
+	}
+	defer tx.Rollback()
+	if err := SimpanPerangkat(r.Context(), tx, akun, req.Token, req.Platform); err != nil {
+		h.gagalPerangkat(w, "simpan", akun, err)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		h.gagalPerangkat(w, "simpan", akun, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// HapusPerangkat: DELETE /api/account/perangkat-push -> 204.
+func (h *Handler) HapusPerangkat(w http.ResponseWriter, r *http.Request) {
+	akun := identity.GetCustomerAccountID(r.Context())
+	var req perangkatReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+		shared.WriteError(w, http.StatusBadRequest, "Data tidak valid.")
+		return
+	}
+	if err := HapusPerangkat(r.Context(), h.db, akun, req.Token); err != nil {
+		h.gagalPerangkat(w, "hapus", akun, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) gagalPerangkat(w http.ResponseWriter, aksi string, akun int64, err error) {
+	log.Printf("[ERROR] notifikasi perangkat %s akun=%d: %v", aksi, akun, err)
+	shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan. Coba lagi.")
 }

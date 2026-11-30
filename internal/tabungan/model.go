@@ -20,7 +20,6 @@ const (
 	MaksBulanKeDepan  = 36
 	MaksNamaPaket     = 150
 	MaksJamaah        = 9
-	MaksTokenPerAkun  = 10
 	MaksDaftarCatatan = 200
 	KelipatanPerBulan = 1000
 )

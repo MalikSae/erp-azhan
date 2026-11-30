@@ -45,6 +45,7 @@ const (
 	JenisProspekHold         = "prospek_hold"
 	JenisPengumuman          = "pengumuman"
 	JenisTahapan             = "tahapan"
+	JenisTabunganPengingat   = "tabungan_pengingat"
 )
 
 // Tujuan layar app saat notifikasi ditap.
@@ -54,6 +55,7 @@ const (
 	RefDompet     = "dompet"     // dompet agen
 	RefAgen       = "agen"       // beranda agen
 	RefPengumuman = "pengumuman" // ref_id = pengumuman id
+	RefTabungan   = "tabungan"   // layar Tabungan Umroh
 )
 
 // MasaSimpan: notifikasi lebih tua dari ini dihapus.
