@@ -53,7 +53,9 @@ Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/produ
 
 Web Hana dibangun di server karena build membaca ERP dan database CMS, dan `sharp` butuh binari Linux.
 
-Setelah rilis `hana`, restart project di **aaPanel > Website > Node.js Project > hanatours > Restart**. User `deploy` tidak bisa me-restart proses milik `www`.
+Setelah rilis `hana`, restart project di **aaPanel > Website > Node.js Project > hanatours > Modify > Service status > Restart**. User `deploy` tidak bisa me-restart proses milik `www`. Jangan klik tulisan "Running" di daftar project: itu menghentikan project.
+
+Project `hanatours` memakai Run opt **Custom command** `npm run start -- -p 3100` dan Boot dicentang. Jangan kembali ke pilihan `start [next start]`: saat restart, aaPanel menulis ulang skrip start tanpa port, sehingga Next mencoba port 3000 yang sudah dipakai project lain dan gagal menyala (2026-12-01, situs 502 sekitar 5 menit). Jangan tambahkan `-H 127.0.0.1`: rewrite internal host `cms.` jadi dianggap alamat luar dan CMS menjawab 500. Port 3100 tetap tertutup dari luar oleh firewall.
 
 Urutan bila ada migrasi ERP yang dibutuhkan web Hana: `api` dulu, baru `hana`.
 
@@ -91,7 +93,7 @@ gunzip -c /www/backup/erp-production/<berkas>.sql.gz | docker exec -i -e MYSQL_P
 
 ## Konfigurasi Nginx web Hana
 
-Disunting di aaPanel > Node.js Project > hanatours > Config. aaPanel bisa menulis ulang berkas ini saat domain atau SSL diubah, jadi cek lagi setelah perubahan semacam itu.
+Disunting di aaPanel > Node.js Project > hanatours > Config. **aaPanel menulis ulang berkas ini setiap kali Project config, domain, atau SSL disimpan**, dan semua suntingan di bawah hilang. Ini terjadi 2026-12-01. Setelah menyimpan pengaturan semacam itu, cek `curl.exe -sI https://www.hanatours.co.id/` (harus 301) dan header `X-Robots-Tag` di `https://hanatours.co.id/`, lalu pasang ulang bila hilang.
 
 - `set_real_ip_from` rentang IP Cloudflare dan `real_ip_header CF-Connecting-IP`, sehingga `$remote_addr` berisi IP pengunjung.
 - `proxy_set_header X-Forwarded-For $remote_addr`, `X-Real-IP $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme` (menimpa nilai dari klien).
@@ -99,6 +101,43 @@ Disunting di aaPanel > Node.js Project > hanatours > Config. aaPanel bisa menuli
 - `add_header X-Robots-Tag "noindex, nofollow" always;` di `location /`. **Hapus baris ini saat situs siap diindeks** (lihat bagian 8 panduan deploy `azhan-booking`).
 - `location /.well-known/acme-challenge/` saja yang dilayani dari disk. Path `/.well-known/` lain (universal link app) dijawab aplikasi.
 - `client_max_body_size 4m` untuk semua host di situs ini (unggahan media CMS).
+
+Blok yang disisipkan tepat sebelum `#SSL-START`:
+
+```nginx
+    # IP asli pengunjung dari Cloudflare (daftar terbaru: https://www.cloudflare.com/ips/)
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    real_ip_header CF-Connecting-IP;
+
+    client_max_body_size 4m;
+
+    if ($host = www.hanatours.co.id) {
+        return 301 https://hanatours.co.id$request_uri;
+    }
+```
+
+Di dalam `location / { ... }`: ganti `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` dengan tiga baris `X-Forwarded-For $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme`. Setelah `add_header X-Cache ...;` tambahkan `add_header X-Robots-Tag "noindex, nofollow" always;` dan `add_header Strict-Transport-Security "max-age=31536000" always;`. Terakhir, ganti `location /.well-known/ {` menjadi `location /.well-known/acme-challenge/ {`.
 
 ## Pemasangan pertama (sudah dilakukan 2026-11-30 dan 2026-12-01)
 

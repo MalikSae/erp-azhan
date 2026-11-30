@@ -39,8 +39,17 @@ npm run build 2>&1 | tail -15
 
 echo "== Salin ke folder aplikasi"
 # .env.local, .well-known (validasi SSL), dan .user.ini milik aaPanel tidak disentuh.
-rsync -a --delete --exclude /.env.local --exclude /.well-known --exclude /.user.ini "$B/" "$H/"
-chgrp -R www "$H/.next" 2>/dev/null || true
-find "$H/.next" -type d -exec chmod 2775 {} +
+# aaPanel menjadikan folder project milik www:www. deploy (grup www) boleh menulis berkas, tetapi tidak
+# boleh mengubah pemilik, grup, izin, atau waktu folder/symlink milik www, jadi rsync tidak menyalin atribut
+# itu (-O folder, -J symlink). Berkas yang berubah diganti lewat rename sehingga menjadi milik deploy.
+# Cache runtime Next (.next/cache, .next/server/route-cache) ditulis proses www dengan izin 755 dan tidak
+# bisa dihapus deploy; dibiarkan, kuncinya memuat build ID sehingga tidak tercampur dengan build baru.
+rsync -rlt -O -J --delete \
+  --exclude /.env.local --exclude /.well-known --exclude /.user.ini \
+  --exclude /.next/cache --exclude /.next/server/route-cache \
+  "$B/" "$H/"
+# Hanya berkas milik deploy yang bisa diubah; milik www dibiarkan.
+find "$H" -user deploy ! -group www -exec chgrp www {} +
+find "$H/.next" -user deploy -type d -exec chmod 2775 {} +
 rm -rf "$B" "$PAKET"
 echo "SELESAI. Restart Node project hanatours di aaPanel."

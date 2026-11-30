@@ -137,7 +137,7 @@ try {
         ($log -split "`n") | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
         if ($Matches[1] -ne '0') { throw 'Build web Hana gagal. Situs tetap memakai versi lama.' }
         Write-Host ''
-        Write-Host 'Langkah terakhir: aaPanel > Website > Node.js Project > hanatours > Restart.' -ForegroundColor Yellow
+        Write-Host 'Langkah terakhir: aaPanel > Website > Node.js Project > hanatours > Modify > Service status > Restart.' -ForegroundColor Yellow
         break
       }
       Write-Host "   menunggu build web Hana ($i menit)"
