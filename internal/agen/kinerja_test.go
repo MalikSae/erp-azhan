@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"erp-azhan/api/internal/komisi"
+	"erp-azhan/api/internal/shared"
 	"erp-azhan/api/internal/testdb"
 )
 
@@ -98,7 +99,9 @@ func TestKinerjaAgen(t *testing.T) {
 			t.Fatalf("rentang lampau Nuh = %+v", a)
 		}
 	}
-	hariIni := time.Now().Format("2006-01-02")
+	// Tanggal di zona bisnis (sama dengan NOW() di MySQL), bukan zona mesin: runner CI memakai UTC,
+	// sehingga pukul 00.00 sampai 07.00 WIB "hari ini" UTC masih tanggal kemarin.
+	hariIni := time.Now().In(shared.LoadConfig().Location()).Format("2006-01-02")
 	kini, err := listAgen(ctx, tx, &brand, "(uji)", RentangAgen{Dari: hariIni, Sampai: hariIni})
 	must(t, "list agen rentang hari ini", err)
 	for _, a := range kini {
