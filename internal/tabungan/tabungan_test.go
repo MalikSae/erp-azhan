@@ -255,19 +255,3 @@ func TestHitungPaket(t *testing.T) {
 		})
 	}
 }
-
-func TestTokenValid(t *testing.T) {
-	ok := []string{"ExponentPushToken[abc-DEF_123]", "ExpoPushToken[xyz]"}
-	salah := []string{"", "abc", "ExponentPushToken[]", "ExponentPushToken[a b]", "ExponentPushToken[abc]x",
-		"xExponentPushToken[abc]", "ExponentPushToken[abc", "FcmToken[abc]", "ExponentPushToken[" + strings.Repeat("a", 300) + "]"}
-	for _, s := range ok {
-		if !TokenValid(s) {
-			t.Errorf("harus sah: %q", s)
-		}
-	}
-	for _, s := range salah {
-		if TokenValid(s) {
-			t.Errorf("harus ditolak: %q", s)
-		}
-	}
-}

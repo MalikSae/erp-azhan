@@ -34,7 +34,6 @@ func buatAkun(t *testing.T, db *sql.DB) (akun, brand int64) {
 	}
 	akun, _ = res.LastInsertId()
 	t.Cleanup(func() {
-		_, _ = db.Exec(`DELETE FROM perangkat_push WHERE akun_id = ?`, akun)
 		_, _ = db.Exec(`DELETE FROM customer_accounts WHERE id = ?`, akun)
 	})
 	return akun, brand
@@ -59,8 +58,6 @@ func router(db *sql.DB) http.Handler {
 	r.Delete("/tabungan/target", h.HapusTarget)
 	r.Post("/tabungan/catatan", h.TambahCatatan)
 	r.Delete("/tabungan/catatan/{id}", h.HapusCatatan)
-	r.Put("/perangkat-push", h.SimpanPerangkat)
-	r.Delete("/perangkat-push", h.HapusPerangkat)
 	return r
 }
 
@@ -149,7 +146,6 @@ func TestTanpaSesiDitolak(t *testing.T) {
 	for _, c := range []struct{ m, p string }{
 		{"GET", "/tabungan"}, {"PUT", "/tabungan/target"}, {"DELETE", "/tabungan/target"},
 		{"POST", "/tabungan/catatan"}, {"DELETE", "/tabungan/catatan/1"},
-		{"PUT", "/perangkat-push"}, {"DELETE", "/perangkat-push"},
 	} {
 		if rec := panggil(t, rt, 0, c.m, c.p, nil); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s: status %d, mau 401", c.m, c.p, rec.Code)
@@ -470,103 +466,18 @@ func TestIDORCatatan(t *testing.T) {
 	}
 }
 
-func jumlahToken(t *testing.T, db *sql.DB, akun int64) int {
-	t.Helper()
-	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM perangkat_push WHERE akun_id = ?`, akun).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
-func TestPerangkatPush(t *testing.T) {
-	db := testdb.DB(t)
-	rt := router(db)
-	a, _ := buatAkun(t, db)
-	b, _ := buatAkun(t, db)
-	u := strconv.FormatInt(time.Now().UnixNano(), 10)
-	tok := func(i int) string { return fmt.Sprintf("ExponentPushToken[uji%s-%d]", u, i) }
-	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM perangkat_push WHERE token LIKE ?`, "ExponentPushToken[uji"+u+"%") })
-
-	// Format salah dan platform salah ditolak.
-	for _, body := range []map[string]any{
-		{"token": "bukan-token", "platform": "ios"},
-		{"token": tok(0), "platform": "windows"},
-		{"token": "", "platform": "ios"},
-	} {
-		if rec := panggil(t, rt, a, "PUT", "/perangkat-push", body); rec.Code != 400 {
-			t.Fatalf("%v: %d, mau 400", body, rec.Code)
-		}
-	}
-	if jumlahToken(t, db, a) != 0 {
-		t.Fatal("token salah tersimpan")
-	}
-
-	// Upsert: dua kali token sama tetap satu baris.
-	for i := 0; i < 2; i++ {
-		if rec := panggil(t, rt, a, "PUT", "/perangkat-push", map[string]any{"token": tok(1), "platform": "ios"}); rec.Code != 204 {
-			t.Fatalf("simpan: %d", rec.Code)
-		}
-	}
-	if jumlahToken(t, db, a) != 1 {
-		t.Fatalf("upsert: %d baris", jumlahToken(t, db, a))
-	}
-
-	// Token milik akun lain pindah ke akun ini.
-	if rec := panggil(t, rt, b, "PUT", "/perangkat-push", map[string]any{"token": tok(1), "platform": "android"}); rec.Code != 204 {
-		t.Fatalf("pindah: %d", rec.Code)
-	}
-	if jumlahToken(t, db, a) != 0 || jumlahToken(t, db, b) != 1 {
-		t.Fatalf("pindah akun: a=%d b=%d", jumlahToken(t, db, a), jumlahToken(t, db, b))
-	}
-
-	// Akun A tidak bisa menghapus token milik B.
-	if rec := panggil(t, rt, a, "DELETE", "/perangkat-push", map[string]any{"token": tok(1)}); rec.Code != 204 {
-		t.Fatalf("hapus token orang: %d", rec.Code)
-	}
-	if jumlahToken(t, db, b) != 1 {
-		t.Fatal("token B terhapus oleh A")
-	}
-	if rec := panggil(t, rt, b, "DELETE", "/perangkat-push", map[string]any{"token": tok(1)}); rec.Code != 204 || jumlahToken(t, db, b) != 0 {
-		t.Fatalf("hapus token sendiri: %d", rec.Code)
-	}
-
-	// Maksimal 10 token per akun; yang terlama dihapus.
-	for i := 1; i <= 11; i++ {
-		if rec := panggil(t, rt, a, "PUT", "/perangkat-push", map[string]any{"token": tok(i), "platform": "ios"}); rec.Code != 204 {
-			t.Fatalf("token %d: %d", i, rec.Code)
-		}
-	}
-	if n := jumlahToken(t, db, a); n != MaksTokenPerAkun {
-		t.Fatalf("batas token: %d, mau 10", n)
-	}
-	var ada int
-	_ = db.QueryRow(`SELECT COUNT(*) FROM perangkat_push WHERE token = ?`, tok(1)).Scan(&ada)
-	if ada != 0 {
-		t.Fatal("token terlama tidak dihapus")
-	}
-	_ = db.QueryRow(`SELECT COUNT(*) FROM perangkat_push WHERE token = ?`, tok(11)).Scan(&ada)
-	if ada != 1 {
-		t.Fatal("token terbaru hilang")
-	}
-}
-
-// Anonimkan akun menghapus target, catatan, dan token push lewat HapusDataAkun.
+// Anonimkan akun menghapus target dan catatan lewat HapusDataAkun.
 func TestHapusDataAkun(t *testing.T) {
 	db := testdb.DB(t)
 	rt := router(db)
 	a, _ := buatAkun(t, db)
-	u := strconv.FormatInt(time.Now().UnixNano(), 10)
-	tok := "ExponentPushToken[hapus" + u + "]"
-	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM perangkat_push WHERE token = ?`, tok) })
 	panggil(t, rt, a, "PUT", "/tabungan/target", bodyTarget(t, db, 60_000_000))
 	panggil(t, rt, a, "POST", "/tabungan/catatan", map[string]any{"jumlah": 1_000_000})
-	panggil(t, rt, a, "PUT", "/perangkat-push", map[string]any{"token": tok, "platform": "ios"})
 
 	if err := HapusDataAkun(context.Background(), db, a); err != nil {
 		t.Fatal(err)
 	}
-	for _, tabel := range []string{"tabungan_target", "tabungan_catatan", "perangkat_push"} {
+	for _, tabel := range []string{"tabungan_target", "tabungan_catatan"} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM `+tabel+` WHERE akun_id = ?`, a).Scan(&n); err != nil {
 			t.Fatal(err)

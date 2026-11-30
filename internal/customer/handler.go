@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"erp-azhan/api/internal/mailer"
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/shared"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -230,6 +231,8 @@ type registerRequest struct {
 	JenisKelamin string `json:"jenis_kelamin"`
 	Domisili     string `json:"domisili"`
 	TanggalLahir string `json:"tanggal_lahir"`
+	// Atribusi: persetujuan pemasaran dan atribusi iklan dari web/app (opsional; spek Meta CAPI, keputusan K-5).
+	Atribusi *metacapi.Atribusi `json:"atribusi,omitempty"`
 }
 
 // modeDaftar membedakan pendaftaran akun biasa dari pendaftaran lewat form agen (K2): form agen tanpa captcha.
@@ -334,6 +337,8 @@ func (h *Handler) daftar(w http.ResponseWriter, r *http.Request, mode modeDaftar
 		writeError(w, http.StatusInternalServerError, "Permintaan gagal diproses. Coba lagi.")
 		return
 	}
+	// Konversi Meta (CompleteRegistration) hanya dengan persetujuan pemasaran; kegagalannya tidak memengaruhi pendaftaran.
+	metacapi.AntrekanDaftar(r.Context(), h.repo.db, acc.ID, req.Atribusi, ip, r.UserAgent(), time.Now())
 	writeJSON(w, http.StatusCreated, authResponse{Account: acc, SessionToken: token})
 }
 

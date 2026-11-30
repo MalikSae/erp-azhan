@@ -4,6 +4,7 @@ import PageHeader from 'shared/ui/PageHeader';
 import { FormTabs, FormSection } from 'shared/ui/FormLayout';
 import BrandBankAccounts from '../components/BrandBankAccounts';
 import BrandSurat from '../components/BrandSurat';
+import BrandMetaCapi from '../components/BrandMetaCapi';
 import FormField from 'shared/ui/FormField';
 import Input from 'shared/ui/Input';
 import FileInput from 'shared/ui/FileInput';
@@ -29,6 +30,7 @@ const SECTION_LINKS = [
   { id: 'sec-agen', label: 'Aturan Agen' },
   { id: 'sec-rekening', label: 'Rekening Bank' },
   { id: 'sec-surat', label: 'Surat Jamaah' },
+  { id: 'sec-meta', label: 'Meta Ads' },
 ];
 
 const initialFormData = {
@@ -819,6 +821,12 @@ const BrandFormPage = () => {
             {isEditMode
               ? <BrandSurat brandId={id} />
               : <p className="text-sm text-neutral-500">Simpan brand terlebih dahulu, lalu atur kop, tanda tangan, dan penomoran surat di sini.</p>}
+          </FormSection>
+
+          <FormSection id="sec-meta" title="Meta Conversions API">
+            {isEditMode
+              ? <BrandMetaCapi brandId={id} />
+              : <p className="text-sm text-neutral-500">Simpan brand terlebih dahulu.</p>}
           </FormSection>
         </FormTabs>
       </form>

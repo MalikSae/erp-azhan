@@ -13,6 +13,7 @@ import (
 
 	"erp-azhan/api/internal/customer"
 	"erp-azhan/api/internal/mailer"
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/shared"
 
@@ -286,6 +287,11 @@ func (h *Handler) buatBooking(w http.ResponseWriter, r *http.Request, jalur jalu
 		// Agen yang mengikat akun ini mendapat "Prospek baru" (spek prospek agen).
 		if h.repo != nil && h.repo.db != nil {
 			notifikasi.ProspekBaru(r.Context(), h.repo.db, resp.Booking.BookingID)
+			// Konversi Meta (Lead) hanya untuk booking mandiri dengan persetujuan pemasaran; booking oleh agen tidak
+			// (persetujuan agen tidak mewakili jamaah, spek Meta CAPI bagian 6).
+			if jalur != jalurPortalAgen && !agenAktif {
+				metacapi.AntrekanLead(r.Context(), h.repo.db, resp.Booking.BookingID, req.Atribusi, shared.ClientIP(r), r.UserAgent(), time.Now())
+			}
 		}
 	}
 

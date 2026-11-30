@@ -1,5 +1,7 @@
 package selfbooking
 
+import "erp-azhan/api/internal/metacapi"
+
 // PICInput adalah data pendaftar utama (kontak utama).
 type PICInput struct {
 	NamaLengkap  string  `json:"nama_lengkap"`
@@ -35,6 +37,8 @@ func tipeKamarValid(t string) bool {
 }
 
 type BookingRequest struct {
+	// Atribusi: persetujuan pemasaran dan atribusi iklan dari web/app (opsional; spek Meta CAPI). Tanpa persetujuan = tanpa event.
+	Atribusi *metacapi.Atribusi `json:"atribusi,omitempty"`
 	RequestKey    string   `json:"request_key"`
 	TermsVersion  string   `json:"terms_version"`
 	TermsAccepted bool     `json:"terms_accepted"`
