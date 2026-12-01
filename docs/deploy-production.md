@@ -17,13 +17,16 @@ Satu VPS aaPanel (Ubuntu 22, Nginx) yang juga melayani situs lain: crm.azhan.id,
 
 MariaDB bawaan aaPanel tetap dipakai situs lain. ERP dan CMS memakai MySQL 8.4 di Docker.
 
-Semua domain lewat Cloudflare (proxied). api.azhan.id dan hanatours.co.id memakai sertifikat Let's Encrypt dari aaPanel. office.azhan.id memakai Cloudflare Origin Certificate.
+Semua domain lewat Cloudflare (proxied). api.azhan.id dan hanatours.co.id memakai sertifikat Let's Encrypt dari aaPanel. office.azhan.id memakai Cloudflare Origin Certificate. Mode SSL Cloudflare: `hanatours.co.id` **Full (strict)**, `azhan.id` **Full** (lihat bagian SSL Cloudflare). Zona `azhan.id` dan `hanatours.co.id` berada di akun Cloudflare yang berbeda.
 
 Rahasia di server, semuanya mode 600 atau 640 dan tidak pernah disalin ke laptop:
 
 - `~deploy/.erp-secrets/mysql.env`: password root MySQL, user `erp_app`, dan user `cms_hana`.
 - `/www/wwwroot/api.azhan.id/.env`: konfigurasi API, termasuk `JWT_SECRET`.
 - `/www/wwwroot/hanatours.co.id/.env.local`: konfigurasi web Hana, termasuk `CMS_SYNC_KEY`.
+- `/root/.config/rclone/rclone.conf` dan `/root/erp-offsite/healthcheck.url`: kunci Backblaze B2, kata sandi enkripsi backup (tersamar rclone), dan URL ping healthchecks. Hanya root.
+
+Kata sandi enkripsi backup **juga disimpan pemilik di password manager**. Tanpa kata sandi itu backup di luar server tidak bisa dipulihkan.
 
 ## Akses
 
@@ -83,13 +86,95 @@ Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana 200 d
 | Tugas | Jadwal | Tempat |
 |---|---|---|
 | Backup `erp_azhan`, `azhan_cms_hana` (mysqldump), `/www/erp-data/uploads`, `/www/hana-data/cms-media` | tiap hari 02.00, simpan 14 hari di `/www/backup/erp-production` | aaPanel Cron "Backup ERP production" (root) |
+| Kirim backup ke Backblaze B2 (terenkripsi) | tiap hari 02.30 | crontab root, `/root/erp-offsite/kirim-luar.sh` (salinan di `scripts/production/`), log `/root/erp-offsite/kirim-luar.log` |
 | Sinkronisasi paket ERP ke CMS Hana | tiap 5 menit | crontab `deploy`, `~/cms-sync-hana.sh` (salinan di `scripts/production/`), log `~/cms-sync-hana.log` |
 
-Pulihkan backup database:
+Pulihkan backup database dari backup lokal:
 
 ```bash
 gunzip -c /www/backup/erp-production/<berkas>.sql.gz | docker exec -i -e MYSQL_PWD="<password root>" erp-mysql mysql -uroot erp_azhan
 ```
+
+## Backup di luar server (Backblaze B2)
+
+Backup lokal hanya ada di VPS yang sama. Salinannya dikirim ke bucket privat Backblaze B2 (paket gratis 10 GB, tanpa kartu kredit). Cloudflare R2 tidak dipakai karena mewajibkan kartu kredit.
+
+- **Enkripsi:** `rclone crypt` di server sebelum diunggah (remote `luarcrypt` di atas remote `luar`). Isi berkas terenkripsi, nama berkas tetap terbaca.
+- **Masa simpan:** folder `harian/<tanggal>` 30 hari; salinan tanggal 1 tiap bulan di `bulanan/<bulan>` 12 bulan. `hard_delete` aktif, jadi berkas yang lewat masa simpan benar-benar terhapus.
+- **Peringatan:** `kirim-luar.sh` mengirim ping `/start`, sukses, atau `/fail` ke healthchecks.io. Bila satu malam tidak ada ping sukses, healthchecks mengirim email. Skrip juga gagal bila backup lokal hari itu kurang dari 3 berkas.
+- **Application key B2:** hanya untuk satu bucket, akses Read and Write.
+- **Belum ikut:** database CRM (beda akun Cloudflare, ditunda).
+
+Pemasangan (sekali, sebagai pemilik server):
+
+```bash
+sudo apt install -y rclone
+sudo bash ~/pasang-backup-luar.sh
+```
+
+Skrip menanyakan nama bucket, keyID, applicationKey, kata sandi enkripsi (minimal 16 karakter), dan URL ping healthchecks lewat input tersembunyi, menulis konfigurasi root (600), lalu memasang cron 02.30.
+
+Uji kirim dan uji pulih (dijalankan 2026-12-01, lolos):
+
+```bash
+sudo /root/erp-offsite/kirim-luar.sh
+sudo rclone ls luarcrypt:harian/$(date +%F)
+```
+
+Memulihkan dari B2:
+
+```bash
+# 1. Lihat tanggal yang tersedia
+sudo rclone lsd luarcrypt:harian
+sudo rclone lsd luarcrypt:bulanan
+# 2. Unduh dan dekripsi ke folder sementara
+sudo rclone copy luarcrypt:harian/<YYYY-MM-DD> /root/pulih-<YYYY-MM-DD>
+# 3. Periksa berkas, lalu pulihkan database seperti backup lokal di atas
+gunzip -t /root/pulih-<YYYY-MM-DD>/erp_azhan_*.sql.gz
+```
+
+Bila server hilang total: pasang `rclone` di server baru, tulis ulang `rclone.conf` dengan application key B2 (buat key baru di Backblaze bila perlu) dan **kata sandi enkripsi yang sama**, lalu jalankan langkah 2 dan 3. Arsip `uploads_*.tgz` diekstrak ke `/www/erp-data/uploads`, `cms-media_*.tgz` ke `/www/hana-data/cms-media`.
+
+## Email
+
+| Kebutuhan | Cara |
+|---|---|
+| Email otomatis ERP (lupa password, booking, data jamaah) | SMTP Brevo `smtp-relay.brevo.com:587` STARTTLS, pengirim `Hana Tours <noreply@hanatours.co.id>`. Isi `SMTP_*` di `.env` API, lalu restart `erp-api` |
+| Kotak masuk `cs@` dan `hiring@hanatours.co.id` | Cloudflare Email Routing (zona `hanatours.co.id`) meneruskan ke Gmail kantor. Catch-all mati (Drop) |
+| Membalas sebagai `cs@`/`hiring@` | Gmail "Kirim email sebagai" memakai SMTP Brevo (kunci SMTP terpisah dari ERP), pilihan "Balas dari alamat yang sama dengan tujuan pesan" |
+
+DNS `hanatours.co.id` untuk email:
+
+- Brevo: TXT `@` `brevo-code:…`, CNAME `brevo1._domainkey` dan `brevo2._domainkey` ke `b1`/`b2.hanatours-co-id.dkim.brevo.com` (**DNS only**), TXT `_dmarc` `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com`.
+- Cloudflare Email Routing: MX `route1/2/3.mx.cloudflare.net` dan SPF `v=spf1 include:_spf.mx.cloudflare.net ~all` (dikunci Cloudflare). Brevo tidak membutuhkan SPF: email Brevo lolos DMARC lewat DKIM `hanatours.co.id`.
+- Sender terverifikasi di Brevo: `noreply@`, `cs@`, `hiring@hanatours.co.id`. Kuota gratis Brevo dipakai bersama ERP dan balasan Gmail.
+
+Uji login SMTP tanpa mengirim email (di server, nilai dibaca dari `.env`):
+
+```bash
+F=/www/wwwroot/api.azhan.id/.env; H=$(grep '^SMTP_HOST=' $F|cut -d= -f2-); U=$(grep '^SMTP_USER=' $F|cut -d= -f2-); P=$(grep '^SMTP_PASSWORD=' $F|cut -d= -f2-)
+curl -s --ssl-reqd --url "smtp://$H:587" --user "$U:$P" --request NOOP -o /dev/null -w '%{response_code}\n'   # 250 = login diterima
+```
+
+Mengganti kunci SMTP: buat kunci baru di Brevo, ganti `SMTP_PASSWORD` di `.env`, restart `erp-api`, uji login, **baru** hapus kunci lama. Jangan tempel kunci ke chat atau ketik sebagai perintah terminal (tersimpan di riwayat bash).
+
+## Pemantauan
+
+UptimeRobot (paket gratis, cek tiap 5 menit, peringatan email ke Gmail kantor) memantau: `api.azhan.id/api/health`, `office.azhan.id`, `hanatours.co.id`, `crm.azhan.id`, `athia.azhan.id`, `azhan.id`, `mysba.id`. Kegagalan backup dipantau terpisah oleh healthchecks.io (bagian Backup di luar server).
+
+## SSL Cloudflare
+
+- `hanatours.co.id`: **Full (strict)** sejak 2026-12-01. Ketiga host memakai Let's Encrypt dari aaPanel yang diperpanjang otomatis.
+- `azhan.id`: masih **Full**. Semua subdomain yang di-proxy siap strict kecuali `www.azhan.id`: situs `azhan.id` memakai sertifikat yang hanya mencakup `azhan.id`, dan di aaPanel menambah `www` ke sertifikat aktif berarti mematikan SSL sementara. Pilihan saat menyelesaikannya: aturan redirect `www.azhan.id` ke `azhan.id` di Cloudflare (permintaan tidak sampai ke server), atau terbitkan ulang sertifikat di jam sepi.
+- Cek sertifikat yang dilayani server untuk satu host (di server): `echo | openssl s_client -connect 127.0.0.1:443 -servername <host> -verify_hostname <host> 2>/dev/null | grep "Verify return code"`. `0 (ok)` atau Cloudflare Origin Certificate berarti aman untuk strict.
+
+## Reboot dan layanan saat boot
+
+Yang menyala sendiri setelah boot (dicek 2026-12-01): nginx, php-fpm-83, MariaDB (`mysqld`), Docker (`erp-mysql` dan kontainer lain dengan `unless-stopped`), `erp-api`, `csumroh-api`, `csumroh-wa`, redis, supervisord, `pm2-root`/`pm2-www` (project `creative-azhan`), fail2ban, ufw, panel aaPanel, dan Node project `hanatours` (Boot dicentang).
+
+**Tidak menyala sendiri:** Node project `ziaro_staging` (web athia.azhan.id, port 3105). Setelah reboot, nyalakan lewat aaPanel > Node.js Project > ziaro_staging > Modify > Service status > Start. Jangan menyimpan Project config-nya untuk mencentang Boot tanpa cek dulu, karena aaPanel menulis ulang konfigurasi Nginx project saat Project config disimpan.
+
+Reboot di jam sepi setelah backup 02.00 dan kiriman B2 02.30, lalu jalankan bagian Cek setelah rilis dan pastikan perangkat WhatsApp CRM tersambung.
 
 ## Konfigurasi Nginx web Hana
 
@@ -167,12 +252,14 @@ Ringkasan untuk server baru. Langkah dengan `sudo` dijalankan pemilik server.
    - `CMS_SYNC_KEY` acak
    - `CMS_MEDIA_DIR=/www/hana-data/cms-media`
 
-   Rilis `hana` sekali. Buat Node.js Project `hanatours` (run opt `start`, port 3100, user www, Node v22) dengan tiga domain, pasang SSL Let's Encrypt, sunting Nginx seperti bagian di atas, lalu pasang cron sinkronisasi.
+   Rilis `hana` sekali. Buat Node.js Project `hanatours` (run opt **Custom command** `npm run start -- -p 3100`, user www, Node v22, Boot dicentang) dengan tiga domain, pasang SSL Let's Encrypt, sunting Nginx seperti bagian di atas, lalu pasang cron sinkronisasi.
 6. **Pengamanan.** Login SSH password dimatikan, Fail2Ban aktif, firewall hanya membuka 22, 80, 443, 8888. Port FTP 21 dan phpMyAdmin 887/888 ditutup 2026-12-01.
+7. **Email, backup luar server, pemantauan, SSL strict.** Lihat bagian masing-masing di atas (dipasang 2026-12-01).
 
 ## Belum selesai
 
-- SMTP di `.env` API masih kosong.
-- `seo_tier` kategori paket diisi setelah kategori dibuat (bagian 7b panduan deploy `azhan-booking`).
-- Cloudflare SSL/TLS ke Full (strict) diatur pemilik akun Cloudflare.
-- Pemantau uptime.
+- Kunci SMTP ERP masih kunci yang sempat terbuka saat pemasangan; ganti mengikuti bagian Email.
+- SSL Full (strict) untuk `azhan.id` (masalah `www.azhan.id`, bagian SSL Cloudflare).
+- Backup database CRM ke luar server.
+- `seo_tier` kategori paket diisi setelah kategori dibuat (bagian 7b panduan deploy `azhan-booking`), lalu go-live SEO web Hana (hapus `X-Robots-Tag`, daftarkan sitemap).
+- Reboot server untuk pembaruan kernel (dijadwalkan dini hari 2 Desember 2026).
