@@ -168,6 +168,7 @@ UptimeRobot (paket gratis, cek tiap 5 menit, peringatan email ke Gmail kantor) m
 ## SSL Cloudflare
 
 - `hanatours.co.id`: **Full (strict)** sejak 2026-12-01. Ketiga host memakai Let's Encrypt dari aaPanel yang diperpanjang otomatis.
+- `alsha.travel`: **Full (strict)** sejak 2026-12-02, Let's Encrypt untuk ketiga host. Zona ada di akun Cloudflare yang sama dengan `hanatours.co.id`; nameserver di Rumahweb.
 - `azhan.id`: masih **Full**. Semua subdomain yang di-proxy siap strict kecuali `www.azhan.id`: situs `azhan.id` memakai sertifikat yang hanya mencakup `azhan.id`, dan di aaPanel menambah `www` ke sertifikat aktif berarti mematikan SSL sementara. Pilihan saat menyelesaikannya: aturan redirect `www.azhan.id` ke `azhan.id` di Cloudflare (permintaan tidak sampai ke server), atau terbitkan ulang sertifikat di jam sepi.
 - Cek sertifikat yang dilayani server untuk satu host (di server): `echo | openssl s_client -connect 127.0.0.1:443 -servername <host> -verify_hostname <host> 2>/dev/null | grep "Verify return code"`. `0 (ok)` atau Cloudflare Origin Certificate berarti aman untuk strict.
 
@@ -270,7 +271,8 @@ Ringkasan untuk server baru. Langkah dengan `sudo` dijalankan pemilik server.
 
 ## Belum selesai
 
-- `alsha.travel`: nameserver domain di Rumahweb harus diganti ke Cloudflare. Setelah zona aktif, pasang SSL Let's Encrypt di project `alsha`, pasang ulang suntingan Nginx (ditulis ulang saat SSL disimpan), lalu set SSL Cloudflare zona itu ke Full (strict) dan tambahkan `alsha.travel` ke UptimeRobot.
+- Tambahkan `alsha.travel` ke UptimeRobot.
+- Pengalihan `www.hanatours.co.id` di Nginx Hana ikut mengalihkan `/.well-known/acme-challenge/`, sehingga perpanjangan otomatis sertifikat www Hana bisa gagal. Alsha sudah memakai pengecualian (`$alihkan_www`); samakan blok Hana.
 - Profil brand Alsha di ERP belum lengkap: WhatsApp, email, alamat, logo, ketentuan pembatalan, jam kantor, DP minimal, aturan agen.
 
 - Kunci SMTP ERP masih kunci yang sempat terbuka saat pemasangan; ganti mengikuti bagian Email.
