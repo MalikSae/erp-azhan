@@ -40,6 +40,7 @@ import (
 	"erp-azhan/api/internal/manasik"
 	"erp-azhan/api/internal/media"
 	"erp-azhan/api/internal/metacapi"
+	"erp-azhan/api/internal/versiapp"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/tabungan"
 	"erp-azhan/api/internal/payment"
@@ -177,6 +178,13 @@ func main() {
 	brandHandler := brand.NewHandler(brandRepo)
 	brandHandler.SetAktivasiJamaah(aktivasiCfg.Aktif)
 	metaCapiHandler := metacapi.NewHandler(db)
+	versiAppHandler := versiapp.NewHandler(db, func(ctx context.Context, domain string) (int64, error) {
+		b, err := brandRepo.GetByDomain(ctx, domain)
+		if err != nil || b == nil {
+			return 0, err
+		}
+		return int64(b.ID), nil
+	})
 	suratHandler := surat.NewHandler(surat.NewRepository(db))
 	bankAccountRepo := bankaccount.NewRepository(db)
 	bankAccountHandler := bankaccount.NewHandler(bankAccountRepo)
@@ -255,6 +263,8 @@ func main() {
 	r.With(requireDB(db), shared.PublicCache(60)).Get("/api/public/categories", categoryHandler.ListPublicCategories)
 	// Tanpa data per pengguna: cache publik 60 detik seperti API v1 (perubahan admin tampil paling lambat 1 menit).
 	r.With(requireDB(db), shared.PublicCache(60)).Get("/api/public/brand", brandHandler.ResolveDomain)
+	// Versi minimum app mobile per platform: app di bawahnya menampilkan layar Perbarui App.
+	r.With(requireDB(db), shared.PublicCache(60)).Get("/api/public/versi-app", versiAppHandler.Publik)
 	// Publik: wajib brand, hanya rekening aktif dan field untuk pelanggan (handler admin terpisah).
 	r.With(requireDB(db)).Get("/api/public/bank-accounts", bankAccountHandler.ListPublic)
 	// Klik link referral agen dari situs publik (satu per pengunjung per hari).
@@ -443,6 +453,9 @@ func main() {
 			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/meta-capi", metaCapiHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/meta-capi", metaCapiHandler.Put)
 			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/meta-capi/uji", metaCapiHandler.Uji)
+			// Versi minimum app mobile (layar Perbarui App).
+			r.With(identity.RequirePermission("brand.view")).Get("/{id}/versi-app", versiAppHandler.Get)
+			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/versi-app", versiAppHandler.Put)
 		})
 
 		r.Route("/bank-accounts", func(r chi.Router) {
