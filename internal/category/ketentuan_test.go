@@ -45,25 +45,30 @@ func TestKetentuanTidakTerkirimDiDaftarPublik(t *testing.T) {
 func TestDPKategoriDanLogKetentuan(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
-	sched, _ := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
+	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	testdb.Exec(t, tx, `UPDATE schedules SET harga_quad=20000000, harga_triple=22000000, harga_double=25000000 WHERE id=?`, sched)
 	var kat int64
 	if err := tx.QueryRow(`SELECT category_id FROM schedules WHERE id=?`, sched).Scan(&kat); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, tc := range []struct {
-		dp  float64
-		mau int
-	}{{20_000_000, 0}, {20_000_001, 1}} {
-		n, err := paketDiBawahDPTx(ctx, tx, kat, tc.dp)
+	cek := func(label string, dp *float64, dpBrand float64, mau int) {
+		t.Helper()
+		testdb.Exec(t, tx, `UPDATE brands SET minimal_dp=? WHERE id=?`, dpBrand, brand)
+		n, err := paketDiBawahDPTx(ctx, tx, kat, dp)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n != tc.mau {
-			t.Fatalf("DP %v: %d paket di bawah DP, mau %d", tc.dp, n, tc.mau)
+		if n != mau {
+			t.Fatalf("%s: %d paket di bawah DP, mau %d", label, n, mau)
 		}
 	}
+	cek("DP kategori pas kamar termurah", nominal(20_000_000), 0, 0)
+	cek("DP kategori melebihi kamar termurah", nominal(20_000_001), 0, 1)
+	// DP kategori dikosongkan: paket beralih ke DP brand, jadi DP brand yang dicek.
+	cek("kosong, DP brand aman", nil, 5_000_000, 0)
+	cek("kosong, DP brand melebihi kamar termurah", nil, 20_000_001, 1)
+	cek("DP kategori menang atas DP brand", nominal(5_000_000), 20_000_001, 0)
 
 	hitungLog := func() int {
 		t.Helper()

@@ -335,14 +335,13 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 		return nil, err
 	}
 
-	if req.MinimalDP != nil {
-		n, err := paketDiBawahDPTx(ctx, tx, id, *req.MinimalDP)
-		if err != nil {
-			return nil, fmt.Errorf("category.Update cek DP paket: %w", err)
-		}
-		if n > 0 {
-			return nil, ErrDPMelebihiHarga
-		}
+	// Selalu dicek: DP kosong membuat paket kategori ini beralih ke DP brand masing-masing.
+	n, err := paketDiBawahDPTx(ctx, tx, id, req.MinimalDP)
+	if err != nil {
+		return nil, fmt.Errorf("category.Update cek DP paket: %w", err)
+	}
+	if n > 0 {
+		return nil, ErrDPMelebihiHarga
 	}
 
 	tertinggal, err := paketDiLuarBrandTx(ctx, tx, id, req.BrandIDs)
@@ -430,10 +429,11 @@ func (r *Repository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-// paketDiBawahDPTx menghitung paket kategori ini yang harga kamar termurahnya di bawah DP baru.
-func paketDiBawahDPTx(ctx context.Context, tx *sql.Tx, id int64, dp float64) (int, error) {
+// paketDiBawahDPTx menghitung paket kategori ini yang harga kamar termurahnya di bawah DP yang akan berlaku:
+// DP baru kategori, atau DP brand paket bila DP kategori dikosongkan (nil).
+func paketDiBawahDPTx(ctx context.Context, tx *sql.Tx, id int64, dp *float64) (int, error) {
 	var n int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules
-		WHERE category_id = ? AND LEAST(harga_quad, harga_triple, harga_double) < ?`, id, dp).Scan(&n)
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules s JOIN brands br ON br.id = s.brand_id
+		WHERE s.category_id = ? AND LEAST(s.harga_quad, s.harga_triple, s.harga_double) < COALESCE(?, br.minimal_dp, 0)`, id, dp).Scan(&n)
 	return n, err
 }

@@ -92,11 +92,14 @@ func (h *Handler) checkHotelCity(ctx context.Context, w http.ResponseWriter, id 
 func (r *Repository) CategoryMinimalDP(ctx context.Context, id int64) (*float64, error) {
 	var dp sql.NullFloat64
 	err := r.db.QueryRowContext(ctx, `SELECT minimal_dp FROM package_categories WHERE id=?`, id).Scan(&dp)
-	if errors.Is(err, sql.ErrNoRows) || !dp.Valid {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !dp.Valid {
+		return nil, nil
 	}
 	return &dp.Float64, nil
 }
