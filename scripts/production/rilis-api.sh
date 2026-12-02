@@ -16,6 +16,8 @@ PAKET=$HOME/rilis/api.tgz
 rm -rf "$KERJA"; mkdir -p "$KERJA"
 tar xzf "$PAKET" -C "$KERJA"
 cd "$KERJA"
+# Paket dibuat dengan tar di Windows: hak eksekusi tidak ikut (migrate gagal "Permission denied" saat migrasi 170, 2026-12-02).
+chmod 755 bin/erp-api bin/migrate
 
 echo "== Migrasi baru"
 # shellcheck disable=SC1091
