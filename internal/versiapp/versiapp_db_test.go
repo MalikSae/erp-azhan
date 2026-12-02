@@ -49,7 +49,7 @@ func TestVersiAppSimpanDanPublik(t *testing.T) {
 		t.Fatalf("belum diatur: %d %v", rec.Code, out)
 	}
 
-	if rec, out := panggil(t, h.Put, http.MethodPut, polaAdmin, p, map[string]any{"android": "1.0.x", "ios": ""}); rec.Code != 400 || out["error"] != "Versi Android tidak valid. Contoh: 1.0.0" {
+	if rec, out := panggil(t, h.Put, http.MethodPut, polaAdmin, p, map[string]any{"android": "1.0.x", "ios": ""}); rec.Code != 400 || out["error"] != "Versi Android tidak valid. Contoh: 1.0.0." {
 		t.Fatalf("versi salah: %d %v", rec.Code, out)
 	}
 	rec, out := panggil(t, h.Put, http.MethodPut, polaAdmin, p, map[string]any{"android": " 1.2.0 ", "ios": "1.1"})

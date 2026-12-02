@@ -108,11 +108,11 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	req.Android = strings.TrimSpace(req.Android)
 	req.IOS = strings.TrimSpace(req.IOS)
 	if req.Android != "" && !polaVersi.MatchString(req.Android) {
-		shared.WriteError(w, http.StatusBadRequest, "Versi Android tidak valid. Contoh: 1.0.0")
+		shared.WriteError(w, http.StatusBadRequest, "Versi Android tidak valid. Contoh: 1.0.0.")
 		return
 	}
 	if req.IOS != "" && !polaVersi.MatchString(req.IOS) {
-		shared.WriteError(w, http.StatusBadRequest, "Versi iOS tidak valid. Contoh: 1.0.0")
+		shared.WriteError(w, http.StatusBadRequest, "Versi iOS tidak valid. Contoh: 1.0.0.")
 		return
 	}
 	var admin any
