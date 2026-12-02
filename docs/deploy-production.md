@@ -13,7 +13,8 @@ Satu VPS aaPanel (Ubuntu 22, Nginx) yang juga melayani situs lain: crm.azhan.id,
 | API ERP | api.azhan.id | systemd `erp-api`, user `www`, 127.0.0.1:9090 | `/www/wwwroot/api.azhan.id` (`bin/erp-api`, `.env`, `uploads` → `/www/erp-data/uploads`) |
 | Dashboard ERP | office.azhan.id | situs statis aaPanel | `/www/wwwroot/office.azhan.id` |
 | Web Hana | hanatours.co.id, www (dialihkan), cms.hanatours.co.id | aaPanel Node.js Project `hanatours`, user `www`, port 3100, Node 22 | `/www/wwwroot/hanatours.co.id` (`.env.local`), media CMS `/www/hana-data/cms-media` |
-| Database | - | Docker `erp-mysql` (MySQL 8.4), 127.0.0.1:3307 | volume `/www/erp-data/mysql`, database `erp_azhan` dan `azhan_cms_hana` |
+| Web Alsha | alsha.travel, www (dialihkan), cms.alsha.travel | aaPanel Node.js Project `alsha`, user `www`, port 3101, Node 22 | `/www/wwwroot/alsha.travel` (`.env.local`), media CMS `/www/alsha-data/cms-media` |
+| Database | - | Docker `erp-mysql` (MySQL 8.4), 127.0.0.1:3307 | volume `/www/erp-data/mysql`, database `erp_azhan`, `azhan_cms_hana`, dan `azhan_cms_alsha` |
 
 MariaDB bawaan aaPanel tetap dipakai situs lain. ERP dan CMS memakai MySQL 8.4 di Docker.
 
@@ -43,7 +44,7 @@ Rilis selalu dari `origin/main`. Gabungkan PR `dev-malik` ke `main` lebih dulu.
 ```powershell
 $env:ERP_PROD_SSH = "deploy@<ip-server>"
 .\scripts\deploy-production.ps1 -Bagian api,office
-.\scripts\deploy-production.ps1 -Bagian hana
+.\scripts\deploy-production.ps1 -Bagian hana,alsha
 ```
 
 Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/production/*.sh` di server.
@@ -52,15 +53,15 @@ Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/produ
 |---|---|---|
 | `api` | `go build` (linux/amd64) `erp-api` dan `migrate` dari worktree `origin/main` | `rilis-api.sh`: migrasi baru, ganti binary, restart, cek `/api/health`. Bila health gagal, binary lama dipasang lagi |
 | `office` | `npm ci` dan `npm run build:master` dengan `VITE_API_BASE_URL=https://api.azhan.id` | `rilis-office.sh`: salin aset, `index.html` terakhir. Aset lama dihapus setelah 7 hari |
-| `hana` | `git archive origin/main` repo `azhan-booking` (default `..\azhan-booking`) | `rilis-hana.sh`: `npm ci`, migrasi CMS, `next build` di folder terpisah, lalu disalin ke folder aplikasi dengan `rsync` |
+| `hana`, `alsha` | `git archive origin/main` repo `azhan-booking` (default `..\azhan-booking`), satu paket per brand | `rilis-web.sh <brand>`: `npm ci`, migrasi CMS, `next build` di folder terpisah, lalu disalin ke folder aplikasi dengan `rsync`. Bila dua brand dirilis bersama, build berjalan berurutan |
 
-Web Hana dibangun di server karena build membaca ERP dan database CMS, dan `sharp` butuh binari Linux.
+Web publik dibangun di server karena build membaca ERP dan database CMS, dan `sharp` butuh binari Linux.
 
-Setelah rilis `hana`, restart project di **aaPanel > Website > Node.js Project > hanatours > Modify > Service status > Restart**. User `deploy` tidak bisa me-restart proses milik `www`. Jangan klik tulisan "Running" di daftar project: itu menghentikan project.
+Setelah rilis web, restart project brand itu di **aaPanel > Website > Node.js Project > `hanatours` atau `alsha` > Modify > Service status > Restart**. User `deploy` tidak bisa me-restart proses milik `www`. Jangan klik tulisan "Running" di daftar project: itu menghentikan project.
 
-Project `hanatours` memakai Run opt **Custom command** `npm run start -- -p 3100` dan Boot dicentang. Jangan kembali ke pilihan `start [next start]`: saat restart, aaPanel menulis ulang skrip start tanpa port, sehingga Next mencoba port 3000 yang sudah dipakai project lain dan gagal menyala (2026-12-01, situs 502 sekitar 5 menit). Jangan tambahkan `-H 127.0.0.1`: rewrite internal host `cms.` jadi dianggap alamat luar dan CMS menjawab 500. Port 3100 tetap tertutup dari luar oleh firewall.
+Project `hanatours` memakai Run opt **Custom command** `npm run start -- -p 3100`, project `alsha` `npm run start -- -p 3101`; keduanya Boot dicentang. Jangan kembali ke pilihan `start [next start]`: saat restart, aaPanel menulis ulang skrip start tanpa port, sehingga Next mencoba port 3000 yang sudah dipakai project lain dan gagal menyala (2026-12-01, situs 502 sekitar 5 menit). Jangan tambahkan `-H 127.0.0.1`: rewrite internal host `cms.` jadi dianggap alamat luar dan CMS menjawab 500. Port 3100 dan 3101 tetap tertutup dari luar oleh firewall.
 
-Urutan bila ada migrasi ERP yang dibutuhkan web Hana: `api` dulu, baru `hana`.
+Urutan bila ada migrasi ERP yang dibutuhkan web publik: `api` dulu, baru `hana`/`alsha`.
 
 ### Migrasi ERP
 
@@ -77,17 +78,19 @@ curl.exe -s https://api.azhan.id/api/health
 curl.exe -sI https://office.azhan.id/ | Select-String "^HTTP"
 curl.exe -sI https://hanatours.co.id/ | Select-String "^HTTP|X-Robots"
 curl.exe -sI https://cms.hanatours.co.id/ | Select-String "^HTTP|location"
+curl.exe -sI https://alsha.travel/ | Select-String "^HTTP|X-Robots"
+curl.exe -sI https://cms.alsha.travel/ | Select-String "^HTTP|location"
 ```
 
-Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana 200 dengan `X-Robots-Tag: noindex, nofollow`, CMS 307 ke `/masuk`. Pastikan juga crm.azhan.id, athia.azhan.id, azhan.id, dan mysba.id tetap 200.
+Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana dan Alsha 200 dengan `X-Robots-Tag: noindex, nofollow`, CMS 307 ke `/masuk`. Pastikan juga crm.azhan.id, athia.azhan.id, azhan.id, dan mysba.id tetap 200.
 
 ## Tugas terjadwal
 
 | Tugas | Jadwal | Tempat |
 |---|---|---|
-| Backup `erp_azhan`, `azhan_cms_hana` (mysqldump), `/www/erp-data/uploads`, `/www/hana-data/cms-media` | tiap hari 02.00, simpan 14 hari di `/www/backup/erp-production` | aaPanel Cron "Backup ERP production" (root) |
+| Backup `erp_azhan`, `azhan_cms_hana`, `azhan_cms_alsha` (mysqldump), `/www/erp-data/uploads`, `/www/hana-data/cms-media`, `/www/alsha-data/cms-media` (arsip `alsha-cms-media_*.tgz`) | tiap hari 02.00, simpan 14 hari di `/www/backup/erp-production` | aaPanel Cron "Backup ERP production" (root) |
 | Kirim backup ke Backblaze B2 (terenkripsi) | tiap hari 02.30 | crontab root, `/root/erp-offsite/kirim-luar.sh` (salinan di `scripts/production/`), log `/root/erp-offsite/kirim-luar.log` |
-| Sinkronisasi paket ERP ke CMS Hana | tiap 5 menit | crontab `deploy`, `~/cms-sync-hana.sh` (salinan di `scripts/production/`), log `~/cms-sync-hana.log` |
+| Sinkronisasi paket ERP ke CMS Hana dan Alsha | tiap 5 menit | crontab `deploy`, `~/cms-sync-web.sh hana` dan `~/cms-sync-web.sh alsha` (salinan di `scripts/production/`), log `~/cms-sync-<brand>.log` |
 
 Pulihkan backup database dari backup lokal:
 
@@ -165,20 +168,23 @@ UptimeRobot (paket gratis, cek tiap 5 menit, peringatan email ke Gmail kantor) m
 ## SSL Cloudflare
 
 - `hanatours.co.id`: **Full (strict)** sejak 2026-12-01. Ketiga host memakai Let's Encrypt dari aaPanel yang diperpanjang otomatis.
+- `alsha.travel`: **Full (strict)** sejak 2026-12-02, Let's Encrypt untuk ketiga host. Zona ada di akun Cloudflare yang sama dengan `hanatours.co.id`; nameserver di Rumahweb.
 - `azhan.id`: masih **Full**. Semua subdomain yang di-proxy siap strict kecuali `www.azhan.id`: situs `azhan.id` memakai sertifikat yang hanya mencakup `azhan.id`, dan di aaPanel menambah `www` ke sertifikat aktif berarti mematikan SSL sementara. Pilihan saat menyelesaikannya: aturan redirect `www.azhan.id` ke `azhan.id` di Cloudflare (permintaan tidak sampai ke server), atau terbitkan ulang sertifikat di jam sepi.
 - Cek sertifikat yang dilayani server untuk satu host (di server): `echo | openssl s_client -connect 127.0.0.1:443 -servername <host> -verify_hostname <host> 2>/dev/null | grep "Verify return code"`. `0 (ok)` atau Cloudflare Origin Certificate berarti aman untuk strict.
 
 ## Reboot dan layanan saat boot
 
-Yang menyala sendiri setelah boot (dicek 2026-12-01): nginx, php-fpm-83, MariaDB (`mysqld`), Docker (`erp-mysql` dan kontainer lain dengan `unless-stopped`), `erp-api`, `csumroh-api`, `csumroh-wa`, redis, supervisord, `pm2-root`/`pm2-www` (project `creative-azhan`), fail2ban, ufw, panel aaPanel, dan Node project `hanatours` (Boot dicentang).
+Yang menyala sendiri setelah boot (dicek 2026-12-01): nginx, php-fpm-83, MariaDB (`mysqld`), Docker (`erp-mysql` dan kontainer lain dengan `unless-stopped`), `erp-api`, `csumroh-api`, `csumroh-wa`, redis, supervisord, `pm2-root`/`pm2-www` (project `creative-azhan`), fail2ban, ufw, panel aaPanel, dan Node project `hanatours` (Boot dicentang). Node project `alsha` (dibuat 2026-12-02) juga Boot dicentang.
 
 **Tidak menyala sendiri:** Node project `ziaro_staging` (web athia.azhan.id, port 3105). Setelah reboot, nyalakan lewat aaPanel > Node.js Project > ziaro_staging > Modify > Service status > Start. Jangan menyimpan Project config-nya untuk mencentang Boot tanpa cek dulu, karena aaPanel menulis ulang konfigurasi Nginx project saat Project config disimpan.
 
 Reboot di jam sepi setelah backup 02.00 dan kiriman B2 02.30, lalu jalankan bagian Cek setelah rilis dan pastikan perangkat WhatsApp CRM tersambung.
 
-## Konfigurasi Nginx web Hana
+## Konfigurasi Nginx web Hana dan Alsha
 
-Disunting di aaPanel > Node.js Project > hanatours > Config. **aaPanel menulis ulang berkas ini setiap kali Project config, domain, atau SSL disimpan**, dan semua suntingan di bawah hilang. Ini terjadi 2026-12-01. Setelah menyimpan pengaturan semacam itu, cek `curl.exe -sI https://www.hanatours.co.id/` (harus 301) dan header `X-Robots-Tag` di `https://hanatours.co.id/`, lalu pasang ulang bila hilang.
+Isi suntingan sama untuk kedua project; untuk Alsha ganti `hanatours.co.id` dengan `alsha.travel` (pengalihan `www.alsha.travel`).
+
+Disunting di aaPanel > Node.js Project > `hanatours` atau `alsha` > Config. **aaPanel menulis ulang berkas ini setiap kali Project config, domain, atau SSL disimpan**, dan semua suntingan di bawah hilang. Ini terjadi 2026-12-01. Setelah menyimpan pengaturan semacam itu, cek `curl.exe -sI https://www.hanatours.co.id/` (harus 301) dan header `X-Robots-Tag` di `https://hanatours.co.id/`, lalu pasang ulang bila hilang.
 
 - `set_real_ip_from` rentang IP Cloudflare dan `real_ip_header CF-Connecting-IP`, sehingga `$remote_addr` berisi IP pengunjung.
 - `proxy_set_header X-Forwarded-For $remote_addr`, `X-Real-IP $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme` (menimpa nilai dari klien).
@@ -253,10 +259,21 @@ Ringkasan untuk server baru. Langkah dengan `sudo` dijalankan pemilik server.
    - `CMS_MEDIA_DIR=/www/hana-data/cms-media`
 
    Rilis `hana` sekali. Buat Node.js Project `hanatours` (run opt **Custom command** `npm run start -- -p 3100`, user www, Node v22, Boot dicentang) dengan tiga domain, pasang SSL Let's Encrypt, sunting Nginx seperti bagian di atas, lalu pasang cron sinkronisasi.
+   **Web Alsha (2026-12-02)** mengikuti langkah yang sama dengan nilai berikut:
+   - brand ERP id 2 dengan domain `alsha.travel`;
+   - database `azhan_cms_alsha`, user `cms_alsha` dengan hak yang sama seperti `cms_hana`, password di `mysql.env` sebagai `CMS_ALSHA_DB_PASSWORD`;
+   - folder `/www/wwwroot/alsha.travel` (www:www, 775) dan `/www/alsha-data/cms-media` (www:www, 770), dibuat lewat File manager aaPanel;
+   - `.env.local` dengan `SITE_URL=https://alsha.travel`, `CMS_BRAND_ID=2`, dan `CMS_MEDIA_DIR=/www/alsha-data/cms-media`;
+   - Node project `alsha` di port 3101;
+   - tiga domain Alsha ditambahkan ke `CORS_ALLOWED_ORIGINS` API.
 6. **Pengamanan.** Login SSH password dimatikan, Fail2Ban aktif, firewall hanya membuka 22, 80, 443, 8888. Port FTP 21 dan phpMyAdmin 887/888 ditutup 2026-12-01.
 7. **Email, backup luar server, pemantauan, SSL strict.** Lihat bagian masing-masing di atas (dipasang 2026-12-01).
 
 ## Belum selesai
+
+- Tambahkan `alsha.travel` ke UptimeRobot.
+- Pengalihan `www.hanatours.co.id` di Nginx Hana ikut mengalihkan `/.well-known/acme-challenge/`, sehingga perpanjangan otomatis sertifikat www Hana bisa gagal. Alsha sudah memakai pengecualian (`$alihkan_www`); samakan blok Hana.
+- Profil brand Alsha di ERP belum lengkap: WhatsApp, email, alamat, logo, ketentuan pembatalan, jam kantor, DP minimal, aturan agen.
 
 - Kunci SMTP ERP masih kunci yang sempat terbuka saat pemasangan; ganti mengikuti bagian Email.
 - SSL Full (strict) untuk `azhan.id` (masalah `www.azhan.id`, bagian SSL Cloudflare).

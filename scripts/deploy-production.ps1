@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Rilis production ERP Azhan: API (api.azhan.id), dashboard (office.azhan.id), dan web Hana (hanatours.co.id).
+  Rilis production ERP Azhan: API (api.azhan.id), dashboard (office.azhan.id), web Hana (hanatours.co.id),
+  dan web Alsha (alsha.travel).
 
 .DESCRIPTION
   Membangun dari origin/main di laptop, mengirim SATU berkas ke server, lalu menjalankan skrip di
@@ -14,11 +15,11 @@
   .\scripts\deploy-production.ps1 -Bagian api,office
 
 .EXAMPLE
-  .\scripts\deploy-production.ps1 -Bagian hana
+  .\scripts\deploy-production.ps1 -Bagian hana,alsha
 #>
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('api', 'office', 'hana')]
+  [ValidateSet('api', 'office', 'hana', 'alsha')]
   [string[]]$Bagian,
 
   # user@host server production. Tidak ditulis di repo (repo publik).
@@ -42,6 +43,8 @@ if (-not $HanyaBangun) {
   if (-not (Test-Path $Kunci)) { throw "Kunci SSH tidak ditemukan: $Kunci" }
 }
 
+$proyekWeb = @{ hana = 'hanatours'; alsha = 'alsha' }
+$web = @('hana', 'alsha') | Where-Object { $Bagian -contains $_ }
 $repo = Split-Path $PSScriptRoot -Parent
 $ssh = @('-i', $Kunci, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15')
 $kerja = Join-Path ([IO.Path]::GetTempPath()) ("rilis-erp-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -99,11 +102,13 @@ try {
     Invoke-Cek 'Paket office' { tar -czf (Join-Path $paket 'office.tgz') -C (Join-Path $fe 'master-dashboard\dist') . }
   }
 
-  if ($Bagian -contains 'hana') {
+  if ($web) {
     if (-not (Test-Path (Join-Path $RepoWeb '.git'))) { throw "Repo azhan-booking tidak ditemukan: $RepoWeb" }
     Invoke-Cek "Ambil $Ref azhan-booking" { git -C $RepoWeb fetch --quiet origin }
     Write-Host "   azhan-booking: $(git -C $RepoWeb log --oneline -1 $Ref)"
-    Invoke-Cek 'Paket hana' { git -C $RepoWeb archive --format=tar.gz -o (Join-Path $paket 'hana.tgz') $Ref }
+    foreach ($w in $web) {
+      Invoke-Cek "Paket $w" { git -C $RepoWeb archive --format=tar.gz -o (Join-Path $paket "$w.tgz") $Ref }
+    }
   }
 
   Copy-Item (Join-Path $repo 'scripts\production\*.sh') $paket
@@ -122,26 +127,28 @@ try {
   $perintah = 'set -e; mkdir -p ~/rilis; tar xf ~/rilis-bundel.tar -C ~/rilis; rm -f ~/rilis-bundel.tar; chmod 700 ~/rilis/*.sh'
   if ($Bagian -contains 'api') { $perintah += '; bash ~/rilis/rilis-api.sh' }
   if ($Bagian -contains 'office') { $perintah += '; bash ~/rilis/rilis-office.sh' }
-  if ($Bagian -contains 'hana') {
+  if ($web) {
+    # Build web berurutan (satu per satu, memori server terbatas); brand berikutnya dilewati bila satu gagal.
     # Tanpa tanda kutip ganda: PowerShell 5.1 merusaknya saat meneruskan argumen ke ssh.
-    $perintah += '; nohup bash ~/rilis/rilis-hana.sh > ~/rilis/hana.log 2>&1 < /dev/null & echo Build web Hana berjalan di latar belakang'
+    $daftar = $web -join ' '
+    $perintah += "; rm -f ~/rilis/*.log; nohup bash -c 'for w in $daftar; do bash ~/rilis/rilis-web.sh `$w > ~/rilis/`$w.log 2>&1 < /dev/null || break; done' > /dev/null 2>&1 & echo Build web $daftar berjalan di latar belakang"
   }
   Invoke-Cek 'Jalankan di server' { ssh @ssh $Server $perintah }
 
-  if ($Bagian -contains 'hana') {
-    # Satu koneksi per menit, maksimal 15 menit.
+  foreach ($w in $web) {
+    # Satu koneksi per menit, maksimal 15 menit per brand.
     for ($i = 1; $i -le 15; $i++) {
       Start-Sleep -Seconds 60
-      $log = (ssh @ssh $Server 'cat ~/rilis/hana.log') -join "`n"
+      $log = (ssh @ssh $Server "cat ~/rilis/$w.log 2>/dev/null") -join "`n"
       if ($log -match '(?m)^EXIT (\d+)') {
         ($log -split "`n") | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
-        if ($Matches[1] -ne '0') { throw 'Build web Hana gagal. Situs tetap memakai versi lama.' }
+        if ($Matches[1] -ne '0') { throw "Build web $w gagal. Situs tetap memakai versi lama." }
         Write-Host ''
-        Write-Host 'Langkah terakhir: aaPanel > Website > Node.js Project > hanatours > Modify > Service status > Restart.' -ForegroundColor Yellow
+        Write-Host "Langkah terakhir: aaPanel > Website > Node.js Project > $($proyekWeb[$w]) > Modify > Service status > Restart." -ForegroundColor Yellow
         break
       }
-      Write-Host "   menunggu build web Hana ($i menit)"
-      if ($i -eq 15) { throw 'Build web Hana belum selesai setelah 15 menit. Cek ~/rilis/hana.log di server.' }
+      Write-Host "   menunggu build web $w ($i menit)"
+      if ($i -eq 15) { throw "Build web $w belum selesai setelah 15 menit. Cek ~/rilis/$w.log di server." }
     }
   }
   Write-Host 'Rilis selesai.' -ForegroundColor Green
