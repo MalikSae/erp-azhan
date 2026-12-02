@@ -108,7 +108,7 @@ func TestSyncPaidDowngradeKeepsSeatWithoutExpiry(t *testing.T) {
 	b := testdb.NewBooking(t, tx, testdb.BookingOpts{Status: "dp", TotalHarga: 20000000, MinimalDP: 5000000, Blocked: true})
 	testdb.AddPayment(t, tx, b.ID, 6000000, "confirmed")
 	// Minimal DP naik di atas jumlah yang dibayar -> status turun ke baru.
-	testdb.Exec(t, tx, `UPDATE schedules SET minimal_dp=8000000 WHERE id=?`, b.ScheduleID)
+	testdb.UbahKetentuan(t, tx, b.ScheduleID, "minimal_dp=8000000")
 	if err := NewRepository(db).syncBookingStatusTx(context.Background(), tx, b.ID); err != nil {
 		t.Fatal(err)
 	}

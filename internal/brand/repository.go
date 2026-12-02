@@ -253,6 +253,8 @@ func (r *Repository) Delete(ctx context.Context, id uint64) error {
 
 func (r *Repository) ValidateMinimalDP(ctx context.Context, id uint64, dp float64) (bool, error) {
 	var invalid int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules WHERE brand_id=? AND minimal_dp IS NULL AND LEAST(harga_quad,harga_triple,harga_double) < ?`, id, dp).Scan(&invalid)
+	// Hanya paket yang DP-nya ikut brand: tanpa kategori, atau kategorinya tidak mengisi DP (migrasi 170).
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules s LEFT JOIN package_categories pc ON pc.id = s.category_id
+		WHERE s.brand_id=? AND pc.minimal_dp IS NULL AND LEAST(s.harga_quad,s.harga_triple,s.harga_double) < ?`, id, dp).Scan(&invalid)
 	return invalid == 0, err
 }

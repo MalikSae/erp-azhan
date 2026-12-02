@@ -222,7 +222,7 @@ func TestAgenNonaktifDanJadwalTanpaProgram(t *testing.T) {
 	expect(t, "agen nonaktif", ledger(t, tx, b1, nama), "Upline:pembinaan:300000")
 
 	// Jadwal tanpa nominal (NULL) -> tidak ikut program, ledger kosong.
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL WHERE id=?`, sched)
+	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL")
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET status_agen='aktif' WHERE id=?`, agen)
 	y := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Y", Direkrut: agen})
 	b3, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: y})
@@ -257,7 +257,7 @@ func TestSnapshotTidakBerubahSaatJadwalDiedit(t *testing.T) {
 	if err := komisi.SnapshotNominal(context.Background(), tx, b); err != nil {
 		t.Fatalf("snapshot: %v", err)
 	}
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=5000000 WHERE id=?`, sched)
+	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=5000000")
 	testdb.Exec(t, tx, `UPDATE bookings SET status='lunas' WHERE id=?`, b)
 	if err := komisi.ProcessBookingLunas(context.Background(), tx, b); err != nil {
 		t.Fatalf("ProcessBookingLunas: %v", err)

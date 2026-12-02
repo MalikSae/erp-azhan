@@ -21,7 +21,8 @@ func TestRentangUjrohDariJadwalTayang(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	s1, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{KomisiLangsung: rp(750_000), BonusPembinaan: rp(200_000), BerangkatTanggal: "2099-01-01"})
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL WHERE brand_id=? AND id<>?`, brand, s1)
+	// Jadwal lain brand ini ikut brand (tanpa kategori); bawaan brand fixture 0 = tidak ikut program.
+	testdb.Exec(t, tx, `UPDATE schedules SET category_id=NULL WHERE brand_id=? AND id<>?`, brand, s1)
 	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, s1)
 
 	u, err := rentangUjroh(ctx, tx, brand)
@@ -32,12 +33,12 @@ func TestRentangUjrohDariJadwalTayang(t *testing.T) {
 	}
 
 	// Jadwal kedua dengan nominal lebih besar memperlebar rentang; tanpa pembinaan tidak mengubah rentang pembinaan.
-	res, err := tx.Exec(`UPDATE schedules SET status='published', berangkat_tanggal='2099-02-01', nominal_komisi_langsung=1500000, nominal_bonus_pembinaan=NULL
-		WHERE brand_id=? AND id<>? ORDER BY id LIMIT 1`, brand, s1)
-	must(t, "jadwal kedua", err)
-	if n, _ := res.RowsAffected(); n == 0 {
+	var s2 int64
+	if err := tx.QueryRow(`SELECT id FROM schedules WHERE brand_id=? AND id<>? ORDER BY id LIMIT 1`, brand, s1).Scan(&s2); err != nil {
 		t.Skip("butuh minimal dua jadwal di brand fixture")
 	}
+	testdb.Exec(t, tx, `UPDATE schedules SET status='published', berangkat_tanggal='2099-02-01' WHERE id=?`, s2)
+	testdb.Ketentuan(t, tx, s2, nil, rp(1_500_000), nil)
 	u, err = rentangUjroh(ctx, tx, brand)
 	must(t, "rentang 2", err)
 	if u.JumlahJadwal != 2 || u.KomisiLangsung.Min != 750_000 || u.KomisiLangsung.Max != 1_500_000 || u.BonusPembinaan.Min != 200_000 || u.BonusPembinaan.Max != 200_000 {
@@ -45,14 +46,14 @@ func TestRentangUjrohDariJadwalTayang(t *testing.T) {
 	}
 
 	// Bawaan brand (audit Paket T-01): jadwal tayang yang kosong ikut brand, jadwal 0 tidak dihitung.
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL WHERE id=?`, s1)
+	testdb.UbahKetentuan(t, tx, s1, "nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL")
 	testdb.Exec(t, tx, `UPDATE brands SET ujroh_closing=400000, ujroh_pembinaan=50000 WHERE id=?`, brand)
 	u, err = rentangUjroh(ctx, tx, brand)
 	must(t, "rentang bawaan brand", err)
 	if u.KomisiLangsung == nil || u.KomisiLangsung.Min != 400_000 || u.BonusPembinaan == nil || u.BonusPembinaan.Min != 50_000 {
 		t.Fatalf("jadwal kosong harus ikut brand: %+v", u)
 	}
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=0, nominal_bonus_pembinaan=0 WHERE id=?`, s1)
+	testdb.UbahKetentuan(t, tx, s1, "nominal_komisi_langsung=0, nominal_bonus_pembinaan=0")
 	u, err = rentangUjroh(ctx, tx, brand)
 	must(t, "rentang jadwal nol", err)
 	if u.KomisiLangsung != nil && u.KomisiLangsung.Min == 0 {

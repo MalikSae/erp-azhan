@@ -47,13 +47,13 @@ func TestCheckoutRejectsChangedQuote(t *testing.T) {
 
 func TestCheckoutSnapshotsDP(t *testing.T) {
 	tx, scheduleID, brandID, agentID := setupAgenBooking(t)
-	testdb.Exec(t, tx, `UPDATE schedules SET minimal_dp=1000000 WHERE id=?`, scheduleID)
+	testdb.UbahKetentuan(t, tx, scheduleID, "minimal_dp=1000000")
 	req := BookingRequest{TermsVersion: TermsVersion, ScheduleID: scheduleID, PemesanTidakIkut: true, PIC: PICInput{NamaLengkap: "Snapshot PIC", NoHP: nomorUji(982), JenisKelamin: "L", RoomType: "Quad"}}
 	response, err := processBookingTx(context.Background(), tx, brandID, req, inisiatorAgen(agentID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	testdb.Exec(t, tx, `UPDATE schedules SET minimal_dp=2000000 WHERE id=?`, scheduleID)
+	testdb.UbahKetentuan(t, tx, scheduleID, "minimal_dp=2000000")
 	var snapshot float64
 	if err = tx.QueryRow(`SELECT c.dp_per_pax FROM booking_checkout c JOIN bookings b ON b.id=c.booking_id WHERE b.id_booking=?`, response.Booking.BookingCode).Scan(&snapshot); err != nil {
 		t.Fatal(err)

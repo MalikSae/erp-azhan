@@ -20,9 +20,11 @@ func TestKomisiPaketAgen(t *testing.T) {
 	testdb.Exec(t, tx, `UPDATE brands SET ujroh_closing=500000 WHERE id=?`, brand)
 
 	ikutBrand := testdb.CloneSchedule(t, tx, a)
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=NULL, status='published' WHERE id=?`, ikutBrand)
+	testdb.UbahKetentuan(t, tx, ikutBrand, "nominal_komisi_langsung=NULL")
+	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, ikutBrand)
 	tanpaKomisi := testdb.CloneSchedule(t, tx, a)
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=?, status='published' WHERE id=?`, nol, tanpaKomisi)
+	testdb.UbahKetentuan(t, tx, tanpaKomisi, "nominal_komisi_langsung=?", nol)
+	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, tanpaKomisi)
 	draft := testdb.CloneSchedule(t, tx, a)
 	testdb.Exec(t, tx, `UPDATE schedules SET status='draft' WHERE id=?`, draft)
 	lampau := testdb.CloneSchedule(t, tx, a)

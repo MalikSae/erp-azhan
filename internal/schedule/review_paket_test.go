@@ -14,19 +14,6 @@ func TestPesanNominalPaketBulat(t *testing.T) {
 	}
 }
 
-func TestValidateDPMenolakPecahan(t *testing.T) {
-	pecahan, bulat := 1_500_000.5, 1_500_000.0
-	if err := validateDP(&pecahan, 25_000_000); err == nil {
-		t.Fatal("minimal_dp pecahan harus ditolak")
-	}
-	if err := validateDP(&bulat, 25_000_000); err != nil {
-		t.Fatalf("minimal_dp bulat ditolak: %v", err)
-	}
-	if err := validateDP(nil, 25_000_000); err != nil {
-		t.Fatalf("minimal_dp kosong ditolak: %v", err)
-	}
-}
-
 func TestAlasanUbahTanggalBatasPanjang(t *testing.T) {
 	pas := make([]rune, maxAlasanTanggal)
 	for i := range pas {

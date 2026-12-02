@@ -33,8 +33,21 @@ const initialForm = {
   badge_color: '',
   seo_tier: '',
   is_active: true,
-  brand_ids: []
+  brand_ids: [],
+  // DP dan komisi untuk semua paket kategori ini (digit saja); kosong = ikut bawaan brand, 0 = tanpa komisi.
+  minimal_dp: '',
+  nominal_komisi_langsung: '',
+  nominal_bonus_pembinaan: ''
 };
+
+const KETENTUAN_FIELDS = [
+  { name: 'minimal_dp', label: 'Minimal DP' },
+  { name: 'nominal_komisi_langsung', label: 'Komisi agen' },
+  { name: 'nominal_bonus_pembinaan', label: 'Bonus pembinaan upline' },
+];
+const keDigit = (v) => (v === null || v === undefined ? '' : String(Math.round(Number(v))));
+const keRibuan = (v) => (v === '' ? '' : Number(v).toLocaleString('id-ID'));
+const keNominal = (v) => (v === '' ? null : Number(v));
 
 const SEO_TIER_LABELS = { hemat: 'Hemat', reguler: 'Reguler', comfort: 'Comfort', premium: 'Premium' };
 
@@ -128,7 +141,10 @@ const CategoriesPage = () => {
         badge_color: cat.badge_color || '',
         seo_tier: cat.seo_tier || '',
         is_active: cat.is_active !== undefined ? cat.is_active : true,
-        brand_ids: cat.brands ? cat.brands.map(b => b.id) : []
+        brand_ids: cat.brands ? cat.brands.map(b => b.id) : [],
+        minimal_dp: keDigit(cat.minimal_dp),
+        nominal_komisi_langsung: keDigit(cat.nominal_komisi_langsung),
+        nominal_bonus_pembinaan: keDigit(cat.nominal_bonus_pembinaan)
       });
     } else {
       setEditingCategory(null);
@@ -190,7 +206,10 @@ const CategoriesPage = () => {
         badge_color: formData.badge_color || null,
         seo_tier: formData.seo_tier || null,
         is_active: formData.is_active,
-        brand_ids: formData.brand_ids
+        brand_ids: formData.brand_ids,
+        minimal_dp: keNominal(formData.minimal_dp),
+        nominal_komisi_langsung: keNominal(formData.nominal_komisi_langsung),
+        nominal_bonus_pembinaan: keNominal(formData.nominal_bonus_pembinaan)
       };
 
       let categoryId = editingCategory?.id;
@@ -408,6 +427,28 @@ const CategoriesPage = () => {
             <option value="comfort">Comfort</option>
             <option value="premium">Premium</option>
           </Select>
+
+          {/* DP dan komisi semua paket kategori ini; kosong = ikut bawaan brand (migrasi 170) */}
+          <div className="space-y-2 pt-1 border-t border-neutral-100">
+            <div className="text-xs font-semibold text-neutral-800 font-heading">DP dan komisi</div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {KETENTUAN_FIELDS.map(({ name, label }) => (
+                <Input
+                  key={name}
+                  label={label}
+                  className="!mb-0"
+                  name={name}
+                  value={keRibuan(formData[name])}
+                  onChange={(e) => {
+                    const digit = e.target.value.replace(/\D/g, '');
+                    setFormData(prev => ({ ...prev, [name]: digit }));
+                  }}
+                  placeholder="Ikut brand"
+                  inputMode="numeric"
+                />
+              ))}
+            </div>
+          </div>
 
           {/* Warna badge */}
           <div className="space-y-2 pt-1 border-t border-neutral-100">

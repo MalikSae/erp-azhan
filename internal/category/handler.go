@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -77,7 +78,7 @@ func handleRepoError(w http.ResponseWriter, err error) {
 		shared.WriteError(w, http.StatusNotFound, "Kategori tidak ditemukan.")
 	case errors.Is(err, ErrSlugDuplicate):
 		shared.WriteError(w, http.StatusConflict, "Slug kategori sudah digunakan.")
-	case errors.Is(err, ErrConflict), errors.Is(err, ErrDipakai):
+	case errors.Is(err, ErrConflict), errors.Is(err, ErrDipakai), errors.Is(err, ErrDPMelebihiHarga):
 		shared.WriteError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrForbidden):
 		shared.WriteError(w, http.StatusForbidden, err.Error())
@@ -193,6 +194,11 @@ func (h *Handler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if pesan := pesanKetentuanTidakSah(req.KetentuanPaket); pesan != "" {
+		shared.WriteError(w, http.StatusBadRequest, pesan)
+		return
+	}
+
 	// Kategori wajib bertaut ke minimal satu brand (keputusan 11 November 2026).
 	if len(req.BrandIDs) == 0 {
 		shared.WriteError(w, http.StatusBadRequest, pesanBrandWajib)
@@ -207,7 +213,7 @@ func (h *Handler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cat, err := h.repo.Create(r.Context(), req)
+	cat, err := h.repo.Create(r.Context(), req, identity.GetAdminUserID(r.Context()))
 	if err != nil {
 		handleRepoError(w, err)
 		return
@@ -282,6 +288,11 @@ func (h *Handler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if pesan := pesanKetentuanTidakSah(req.KetentuanPaket); pesan != "" {
+		shared.WriteError(w, http.StatusBadRequest, pesan)
+		return
+	}
+
 	if len(req.BrandIDs) == 0 {
 		shared.WriteError(w, http.StatusBadRequest, pesanBrandWajib)
 		return
@@ -299,7 +310,7 @@ func (h *Handler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cat, err := h.repo.Update(r.Context(), id, req)
+	cat, err := h.repo.Update(r.Context(), id, req, identity.GetAdminUserID(r.Context()))
 	if err != nil {
 		handleRepoError(w, err)
 		return
@@ -378,4 +389,29 @@ func (h *Handler) ListPublicCategories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	shared.WriteJSON(w, http.StatusOK, items)
+}
+
+// pesanKetentuanTidakSah memeriksa DP minimal dan nominal komisi kategori (kosong boleh = ikut brand).
+// String kosong berarti lolos.
+func pesanKetentuanTidakSah(k KetentuanPaket) string {
+	isian := []struct {
+		nilai *float64
+		nama  string
+	}{
+		{k.MinimalDP, "DP minimal"},
+		{k.NominalKomisiLangsung, "Komisi agen"},
+		{k.NominalBonusPembinaan, "Bonus pembinaan"},
+	}
+	for _, i := range isian {
+		if i.nilai == nil {
+			continue
+		}
+		if math.IsNaN(*i.nilai) || math.IsInf(*i.nilai, 0) || *i.nilai < 0 {
+			return i.nama + " tidak boleh kurang dari 0."
+		}
+		if !shared.RupiahBulat(*i.nilai) {
+			return i.nama + " harus bilangan bulat rupiah."
+		}
+	}
+	return ""
 }

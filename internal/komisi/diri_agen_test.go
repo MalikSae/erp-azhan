@@ -130,7 +130,8 @@ func TestKomisiKeberangkatanBerbedaDibayarLagi(t *testing.T) {
 	if err := f.tx.QueryRow(`SELECT id FROM schedules WHERE brand_id=? AND id<>? ORDER BY id LIMIT 1`, f.brand, f.sched).Scan(&sched2); err != nil {
 		t.Fatal(err)
 	}
-	testdb.Exec(t, f.tx, `UPDATE schedules SET nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000, berangkat_tanggal='2099-02-01' WHERE id=?`, sched2)
+	testdb.UbahKetentuan(t, f.tx, sched2, "nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000")
+	testdb.Exec(t, f.tx, `UPDATE schedules SET berangkat_tanggal='2099-02-01' WHERE id=?`, sched2)
 
 	b1, _ := testdb.NewBookingPax(t, f.tx, f.sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	b2, _ := testdb.NewBookingPax(t, f.tx, sched2, "dp", 1000, testdb.Pax{JamaahID: j})

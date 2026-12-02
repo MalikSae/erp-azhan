@@ -390,8 +390,7 @@ func (h *Handler) validateScheduleInput(ctx context.Context, w http.ResponseWrit
 
 	if pesan := pesanNominalPaketBulat(
 		nominalPaket{"harga_quad", &req.HargaQuad}, nominalPaket{"harga_triple", &req.HargaTriple}, nominalPaket{"harga_double", &req.HargaDouble},
-		nominalPaket{"harga_infant", req.HargaInfant}, nominalPaket{"nominal_komisi_langsung", req.NominalKomisiLangsung},
-		nominalPaket{"nominal_bonus_pembinaan", req.NominalBonusPembinaan},
+		nominalPaket{"harga_infant", req.HargaInfant},
 	); pesan != "" {
 		shared.WriteError(w, http.StatusBadRequest, pesan)
 		return nil, false
@@ -432,12 +431,22 @@ func (h *Handler) validateScheduleInput(ctx context.Context, w http.ResponseWrit
 		shared.WriteError(w, http.StatusInternalServerError, "Permintaan gagal diproses. Coba lagi.")
 		return nil, false
 	}
-	effectiveDP := req.MinimalDP
-	if effectiveDP == nil {
-		effectiveDP = &brandDP
+	// DP yang berlaku: DP kategori bila diisi, selain itu DP brand (migrasi 170). Kategori tak dikenal
+	// ditolak di Gate 15.2, jadi di sini cukup dilewati.
+	effectiveDP := brandDP
+	if req.CategoryID != nil && *req.CategoryID > 0 {
+		catDP, err := h.repo.CategoryMinimalDP(ctx, *req.CategoryID)
+		if err != nil {
+			log.Printf("[ERROR] schedule: cek DP kategori: %v", err)
+			shared.WriteError(w, http.StatusInternalServerError, "Permintaan gagal diproses. Coba lagi.")
+			return nil, false
+		}
+		if catDP != nil {
+			effectiveDP = *catDP
+		}
 	}
-	if err := validateDP(effectiveDP, req.HargaQuad, req.HargaTriple, req.HargaDouble); err != nil {
-		shared.WriteError(w, http.StatusBadRequest, err.Error())
+	if pesan := pesanHargaDiBawahDP(effectiveDP, req.HargaQuad, req.HargaTriple, req.HargaDouble); pesan != "" {
+		shared.WriteError(w, http.StatusBadRequest, pesan)
 		return nil, false
 	}
 
@@ -453,16 +462,6 @@ func (h *Handler) validateScheduleInput(ctx context.Context, w http.ResponseWrit
 			return nil, false
 		}
 		finalHargaInfant = req.HargaInfant
-	}
-
-	// Gate 14.3: Nominal komisi Syiar (opsional; kosong = jadwal tidak ikut program)
-	if req.NominalKomisiLangsung != nil && *req.NominalKomisiLangsung < 0 {
-		shared.WriteError(w, http.StatusBadRequest, "Komisi langsung tidak boleh kurang dari 0.")
-		return nil, false
-	}
-	if req.NominalBonusPembinaan != nil && *req.NominalBonusPembinaan < 0 {
-		shared.WriteError(w, http.StatusBadRequest, "Bonus pembinaan tidak boleh kurang dari 0.")
-		return nil, false
 	}
 
 	// Gate 15: itinerary_id opsional, tapi kalau dikirim harus ada di DB
@@ -635,9 +634,6 @@ func (h *Handler) validateScheduleInput(ctx context.Context, w http.ResponseWrit
 		HargaTriple:              req.HargaTriple,
 		HargaDouble:              req.HargaDouble,
 		HargaInfant:              finalHargaInfant,
-		MinimalDP:                req.MinimalDP,
-		NominalKomisiLangsung:    req.NominalKomisiLangsung,
-		NominalBonusPembinaan:    req.NominalBonusPembinaan,
 		ItineraryID:              req.ItineraryID,
 		ItineraryKhusus:          req.ItineraryKhusus,
 		IncludeItems:             includeItems,

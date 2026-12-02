@@ -112,9 +112,10 @@ func (e *ErrSeatNotEnough) Error() string {
 	return e.Message
 }
 
-// sqlEffectiveDP adalah subquery DP per pax efektif paket (override paket atau
-// default brand) untuk satu schedule_id; dipakai sebagai snapshot bookings.dp_per_pax.
-const sqlEffectiveDP = `SELECT COALESCE(s.minimal_dp, br.minimal_dp, 0) FROM schedules s JOIN brands br ON br.id = s.brand_id WHERE s.id = ?`
+// sqlEffectiveDP adalah subquery DP per pax efektif paket (DP kategori paket atau
+// bawaan brand) untuk satu schedule_id; dipakai sebagai snapshot bookings.dp_per_pax.
+const sqlEffectiveDP = `SELECT COALESCE(pc.minimal_dp, br.minimal_dp, 0) FROM schedules s JOIN brands br ON br.id = s.brand_id
+	LEFT JOIN package_categories pc ON pc.id = s.category_id WHERE s.id = ?`
 
 // Status yang menandakan kursi sudah terkunci (pernah dp/lebih).
 var lockedStatuses = map[string]bool{

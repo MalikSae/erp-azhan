@@ -110,7 +110,7 @@ func Serialize(t *testing.T, db *sql.DB, name string) {
 }
 
 // Booking adalah fixture booking satu pax di jadwal pertama yang brand-nya
-// punya kode_brand. Minimal DP jadwal di-set ke MinimalDP dan kuota kursi
+// punya kode_brand. Minimal DP jadwal di-set ke MinimalDP lewat kategori uji dan kuota kursi
 // ditambah 100 (semua di dalam transaksi, ikut di-rollback).
 type Booking struct {
 	ID         int64
@@ -122,7 +122,7 @@ type Booking struct {
 type BookingOpts struct {
 	Status     string  // baru | dp | lunas | batal
 	TotalHarga float64 // total tagihan
-	MinimalDP  float64 // minimal DP per pax (schedules.minimal_dp)
+	MinimalDP  float64 // minimal DP per pax (package_categories.minimal_dp kategori uji)
 	Blocked    bool    // is_seat_blocked
 }
 
@@ -136,7 +136,8 @@ func NewBooking(t *testing.T, tx *sql.Tx, o BookingOpts) Booking {
 		WHERE br.kode_brand IS NOT NULL ORDER BY s.id LIMIT 1`).Scan(&b.ScheduleID, &brandID); err != nil {
 		t.Fatalf("fixture schedule: %v", err)
 	}
-	mustExec(t, tx, `UPDATE schedules SET minimal_dp=?, seat_sisa=seat_sisa+100 WHERE id=?`, o.MinimalDP, b.ScheduleID)
+	Ketentuan(t, tx, b.ScheduleID, Nominal(o.MinimalDP), nil, nil)
+	mustExec(t, tx, `UPDATE schedules SET seat_sisa=seat_sisa+100 WHERE id=?`, b.ScheduleID)
 
 	// Akhiran dari uniq() seperti fixture lain. id_booking hanya VARCHAR(6), jadi prefiksnya satu huruf.
 	u := uniq()
@@ -177,13 +178,58 @@ func Schedule(t *testing.T, tx *sql.Tx, o ScheduleOpts) (scheduleID, brandID int
 		WHERE br.kode_brand IS NOT NULL ORDER BY s.id LIMIT 1`).Scan(&scheduleID, &brandID); err != nil {
 		t.Fatalf("fixture schedule: %v", err)
 	}
-	mustExec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=?, nominal_bonus_pembinaan=?,
-		berangkat_tanggal=?, minimal_dp=0, seat_sisa=seat_sisa+100 WHERE id=?`,
-		o.KomisiLangsung, o.BonusPembinaan, o.BerangkatTanggal, scheduleID)
-	// Komisi bawaan brand dinolkan supaya nominal jadwal di atas satu-satunya sumber; test yang menguji
+	Ketentuan(t, tx, scheduleID, Nominal(0), o.KomisiLangsung, o.BonusPembinaan)
+	mustExec(t, tx, `UPDATE schedules SET berangkat_tanggal=?, seat_sisa=seat_sisa+100 WHERE id=?`,
+		o.BerangkatTanggal, scheduleID)
+	// Komisi bawaan brand dinolkan supaya nominal kategori di atas satu-satunya sumber; test yang menguji
 	// bawaan brand mengisinya sendiri.
 	mustExec(t, tx, `UPDATE brands SET ujroh_closing=0, ujroh_pembinaan=0 WHERE id=?`, brandID)
 	return scheduleID, brandID
+}
+
+// Nominal mengembalikan pointer nominal rupiah untuk isian yang boleh kosong.
+func Nominal(v float64) *float64 { return &v }
+
+// Ketentuan mengatur DP minimal dan komisi paket lewat kategori uji baru (migrasi 170): kategori dibuat untuk
+// brand paket, diisi nilai yang diberikan (nil = ikut brand), lalu dipasang ke paket. Mengembalikan id kategori.
+func Ketentuan(t *testing.T, tx *sql.Tx, scheduleID int64, dp, komisiLangsung, bonusPembinaan *float64) int64 {
+	t.Helper()
+	u := uniq()
+	res := mustExec(t, tx, `INSERT INTO package_categories (name, slug, minimal_dp, nominal_komisi_langsung, nominal_bonus_pembinaan)
+		VALUES (?,?,?,?,?)`, "Kategori Uji "+u, "uji-"+strings.ToLower(u), dp, komisiLangsung, bonusPembinaan)
+	id, _ := res.LastInsertId()
+	mustExec(t, tx, `INSERT INTO category_brands (category_id, brand_id) SELECT ?, brand_id FROM schedules WHERE id=?`, id, scheduleID)
+	mustExec(t, tx, `UPDATE schedules SET category_id=? WHERE id=?`, id, scheduleID)
+	return id
+}
+
+// UbahKetentuan menjalankan "UPDATE package_categories SET <set>" pada kategori uji paket. Paket yang belum
+// memakai kategori uji sendiri (termasuk salinan CloneSchedule) dipindah dulu ke kategori uji baru berisi
+// nilai kategori lamanya, supaya paket lain tidak ikut berubah. Contoh: UbahKetentuan(t, tx, id, "nominal_komisi_langsung=?", 750000).
+func UbahKetentuan(t *testing.T, tx *sql.Tx, scheduleID int64, set string, args ...any) {
+	t.Helper()
+	var catID sql.NullInt64
+	var slug sql.NullString
+	var dipakaiLain int
+	var dp, langsung, pembinaan sql.NullFloat64
+	if err := tx.QueryRowContext(context.Background(), `
+		SELECT pc.id, pc.slug, pc.minimal_dp, pc.nominal_komisi_langsung, pc.nominal_bonus_pembinaan,
+		       (SELECT COUNT(*) FROM schedules o WHERE o.category_id = s.category_id AND o.id <> s.id)
+		FROM schedules s LEFT JOIN package_categories pc ON pc.id = s.category_id WHERE s.id = ?`, scheduleID).
+		Scan(&catID, &slug, &dp, &langsung, &pembinaan, &dipakaiLain); err != nil {
+		t.Fatalf("UbahKetentuan baca kategori paket %d: %v", scheduleID, err)
+	}
+	id := catID.Int64
+	if !catID.Valid || !strings.HasPrefix(slug.String, "uji-") || dipakaiLain > 0 {
+		ptr := func(n sql.NullFloat64) *float64 {
+			if !n.Valid {
+				return nil
+			}
+			return &n.Float64
+		}
+		id = Ketentuan(t, tx, scheduleID, ptr(dp), ptr(langsung), ptr(pembinaan))
+	}
+	mustExec(t, tx, `UPDATE package_categories SET `+set+` WHERE id=?`, append(args, id)...)
 }
 
 // AkunOpts mengatur akun fixture. Direkrut/Upline (id akun agen) 0 = NULL. Akun berstatus agen aktif

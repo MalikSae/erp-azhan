@@ -251,7 +251,8 @@ func TestSkenarioIbrahimAhmadIstri(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	b1, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
-	testdb.Exec(t, tx, `UPDATE schedules SET status='published', nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000 WHERE id=?`, b1)
+	testdb.UbahKetentuan(t, tx, b1, "nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000")
+	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, b1)
 	ibrahim := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Ibrahim", StatusAgen: "aktif"})
 	nikAhmad := nikUji()
 

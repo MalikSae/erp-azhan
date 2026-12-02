@@ -24,13 +24,15 @@ import (
 // di kode produksi.
 var OnBookingLunas = ProcessBookingLunas
 
-// Nominal efektif komisi satu paket (tabel schedules): nilai paket bila diisi (termasuk 0 = sengaja tanpa
-// komisi), selain itu komisi bawaan brand. Bawaan brand kosong (tersimpan 0) berarti brand belum ikut
-// program, sehingga hasilnya NULL.
-// Dipakai dengan alias tabel s (schedules) dan br (brands).
+// Nominal efektif komisi satu paket: nilai kategori paket bila diisi (termasuk 0 = sengaja tanpa komisi),
+// selain itu komisi bawaan brand. Paket tanpa kategori ikut brand. Bawaan brand kosong (tersimpan 0) berarti
+// brand belum ikut program, sehingga hasilnya NULL (migrasi 170).
+// Dipakai dengan alias tabel br (brands) dan pc (package_categories); sambungkan pc lewat SQLJoinKategori.
 const (
-	SQLKomisiLangsungEfektif = `COALESCE(s.nominal_komisi_langsung, NULLIF(br.ujroh_closing, 0))`
-	SQLBonusPembinaanEfektif = `COALESCE(s.nominal_bonus_pembinaan, NULLIF(br.ujroh_pembinaan, 0))`
+	SQLKomisiLangsungEfektif = `COALESCE(pc.nominal_komisi_langsung, NULLIF(br.ujroh_closing, 0))`
+	SQLBonusPembinaanEfektif = `COALESCE(pc.nominal_bonus_pembinaan, NULLIF(br.ujroh_pembinaan, 0))`
+	// SQLJoinKategori menyambung kategori paket s (schedules) sebagai pc.
+	SQLJoinKategori = ` LEFT JOIN package_categories pc ON pc.id = s.category_id`
 )
 
 // SnapshotNominal menyalin nominal efektif komisi jadwal ke booking (keputusan D9).
@@ -41,7 +43,7 @@ func SnapshotNominal(ctx context.Context, tx *sql.Tx, bookingID int64) error {
 	_, err := tx.ExecContext(ctx, `
 		UPDATE bookings b
 		JOIN schedules s ON s.id = b.schedule_id
-		JOIN brands br ON br.id = s.brand_id
+		JOIN brands br ON br.id = s.brand_id`+SQLJoinKategori+`
 		SET b.snapshot_komisi_langsung = `+SQLKomisiLangsungEfektif+`,
 		    b.snapshot_bonus_pembinaan = `+SQLBonusPembinaanEfektif+`
 		WHERE b.id = ?`, bookingID)

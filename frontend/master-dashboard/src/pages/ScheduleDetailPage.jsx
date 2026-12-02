@@ -32,6 +32,7 @@ import { getItinerary } from '../api/itineraries';
 import { listBrandOptions } from '../api/brands';
 import { STATUS_LABEL, formatTanggal as formatDate, formatTanggalPendek as formatDateShort, formatJam as formatTime, formatRupiah, assetUrl } from '../utils/paketFormat';
 import { transitUtama } from '../utils/paketTransit';
+import { ketentuanBerlaku, teksKetentuan } from '../utils/ketentuanPaket';
 
 // Status paket memakai Badge bersama (satu gaya status, lihat Badge.jsx);
 // atribut lain (brand, kategori) memakai pil netral.
@@ -319,7 +320,7 @@ const ScheduleDetailPage = ({ tab = 'detail' }) => {
     const hargaMulai = [schedule.harga_quad, schedule.harga_triple, schedule.harga_double]
       .map(Number).filter(v => v > 0).sort((a, b) => a - b)[0];
     const catatanHarga = [
-      Number(schedule.minimal_dp) > 0 ? `DP minimal ${formatRupiah(schedule.minimal_dp)}` : '',
+      Number(schedule.effective_minimal_dp) > 0 ? `DP minimal ${formatRupiah(schedule.effective_minimal_dp)}` : '',
     ].filter(Boolean).join(' · ');
 
     printPackage({
@@ -569,6 +570,16 @@ const ScheduleDetailPage = ({ tab = 'detail' }) => {
                     </div>
                   ))}
                 </dl>
+                {brand && (
+                  <p className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500 tabular-nums">
+                    {teksKetentuan(ketentuanBerlaku(schedule.category ? {
+                      name: schedule.category.name,
+                      minimal_dp: schedule.minimal_dp,
+                      nominal_komisi_langsung: schedule.nominal_komisi_langsung,
+                      nominal_bonus_pembinaan: schedule.nominal_bonus_pembinaan,
+                    } : null, brand))}
+                  </p>
+                )}
               </div>
             </Section>
 

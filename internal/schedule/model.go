@@ -94,21 +94,25 @@ type Schedule struct {
 	// LokasiIDs: linked Jelajah Haramain places in admin order (inactive included); [] when none.
 	LokasiIDs []int64 `json:"lokasi_ids"`
 	// Lokasi: same places with name, city, photo and active flag, so the dashboard needs no haramain.manage.
-	Lokasi                []LokasiAdmin `json:"lokasi"`
-	HargaQuad             float64       `json:"harga_quad"`
-	HargaTriple           float64       `json:"harga_triple"`
-	HargaDouble           float64       `json:"harga_double"`
-	HargaInfant           *float64      `json:"harga_infant"`
-	MinimalDP             *float64      `json:"minimal_dp"`
-	NominalKomisiLangsung *float64      `json:"nominal_komisi_langsung"`
-	NominalBonusPembinaan *float64      `json:"nominal_bonus_pembinaan"`
-	ItineraryID           *int64        `json:"itinerary_id"`
-	IncludeItems          []string      `json:"include_items"`
-	ExcludeItems          []string      `json:"exclude_items"`
-	BrosurURL             string        `json:"brosur_url"`
-	BrosurThumbURL        string        `json:"brosur_thumb_url"`
-	CreatedAt             time.Time     `json:"created_at"`
-	UpdatedAt             time.Time     `json:"updated_at"`
+	Lokasi      []LokasiAdmin `json:"lokasi"`
+	HargaQuad   float64       `json:"harga_quad"`
+	HargaTriple float64       `json:"harga_triple"`
+	HargaDouble float64       `json:"harga_double"`
+	HargaInfant *float64      `json:"harga_infant"`
+	// MinimalDP dan dua nominal komisi: nilai kategori paket (nil = ikut brand), baca saja sejak migrasi 170.
+	MinimalDP             *float64 `json:"minimal_dp"`
+	NominalKomisiLangsung *float64 `json:"nominal_komisi_langsung"`
+	NominalBonusPembinaan *float64 `json:"nominal_bonus_pembinaan"`
+	// Nominal komisi efektif (kategori, lalu bawaan brand); nil = paket tidak ikut program.
+	EffectiveKomisiLangsung *float64  `json:"effective_komisi_langsung"`
+	EffectiveBonusPembinaan *float64  `json:"effective_bonus_pembinaan"`
+	ItineraryID             *int64    `json:"itinerary_id"`
+	IncludeItems            []string  `json:"include_items"`
+	ExcludeItems            []string  `json:"exclude_items"`
+	BrosurURL               string    `json:"brosur_url"`
+	BrosurThumbURL          string    `json:"brosur_thumb_url"`
+	CreatedAt               time.Time `json:"created_at"`
+	UpdatedAt               time.Time `json:"updated_at"`
 }
 
 // PublicSchedule adalah response publik — field status TIDAK ditampilkan.
@@ -263,15 +267,12 @@ type ScheduleInput struct {
 	// BenefitIDs: nil berarti tautan benefit tidak diubah; daftar (boleh kosong) berarti diganti.
 	BenefitIDs *[]int64
 	// LokasiIDs: nil = locations unchanged; a list (may be empty) replaces them.
-	LokasiIDs             *[]int64
-	HargaQuad             float64
-	HargaTriple           float64
-	HargaDouble           float64
-	HargaInfant           *float64
-	MinimalDP             *float64
-	NominalKomisiLangsung *float64
-	NominalBonusPembinaan *float64
-	ItineraryID           *int64
+	LokasiIDs   *[]int64
+	HargaQuad   float64
+	HargaTriple float64
+	HargaDouble float64
+	HargaInfant *float64
+	ItineraryID *int64
 	// ItineraryKhusus: nil = tidak diubah; isi = simpan salinan pribadi paket dan tunjuk ke sana.
 	ItineraryKhusus *itinerary.KhususRequest
 	IncludeItems    []string
@@ -313,15 +314,12 @@ type CreateScheduleRequest struct {
 	// BenefitIDs: highlight benefit terurut. Kunci tidak dikirim = tautan lama dipertahankan.
 	BenefitIDs *[]int64 `json:"benefit_ids"`
 	// LokasiIDs: ordered Jelajah Haramain place ids. Absent or null = unchanged on update.
-	LokasiIDs             *[]int64 `json:"lokasi_ids"`
-	HargaQuad             float64  `json:"harga_quad"`
-	HargaTriple           float64  `json:"harga_triple"`
-	HargaDouble           float64  `json:"harga_double"`
-	HargaInfant           *float64 `json:"harga_infant"`
-	MinimalDP             *float64 `json:"minimal_dp"`
-	NominalKomisiLangsung *float64 `json:"nominal_komisi_langsung"`
-	NominalBonusPembinaan *float64 `json:"nominal_bonus_pembinaan"`
-	ItineraryID           *int64   `json:"itinerary_id"`
+	LokasiIDs   *[]int64 `json:"lokasi_ids"`
+	HargaQuad   float64  `json:"harga_quad"`
+	HargaTriple float64  `json:"harga_triple"`
+	HargaDouble float64  `json:"harga_double"`
+	HargaInfant *float64 `json:"harga_infant"`
+	ItineraryID *int64   `json:"itinerary_id"`
 	// ItineraryKhusus: absent or null = unchanged; object = private itinerary copy of this paket.
 	ItineraryKhusus *itinerary.KhususRequest `json:"itinerary_khusus"`
 	IncludeItems    []string                 `json:"include_items"`

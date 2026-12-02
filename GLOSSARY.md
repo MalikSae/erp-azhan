@@ -104,11 +104,13 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **Bonus pembinaan**: nominal flat per pax berangkat untuk upline agen pemilik kunci.
 
-**Komisi bawaan brand**: nominal komisi langsung dan bonus pembinaan yang diatur per brand. Berlaku untuk paket yang nominalnya dikosongkan. Bawaan kosong berarti brand belum ikut program agen.
+**Komisi bawaan brand**: nominal komisi langsung dan bonus pembinaan yang diatur per brand. Berlaku untuk paket tanpa kategori atau yang kategorinya tidak mengisi nominal. Bawaan kosong berarti brand belum ikut program agen.
 
-**Nominal efektif komisi**: nominal yang benar-benar dipakai sebuah paket: nilai paket bila diisi (0 berarti sengaja tanpa komisi), selain itu komisi bawaan brand.
+**Nominal efektif komisi**: nominal yang benar-benar dipakai sebuah paket: nilai kategori paket bila diisi (0 berarti sengaja tanpa komisi), selain itu komisi bawaan brand. Tidak ada nominal per paket (migrasi 170).
 
-**Snapshot komisi**: salinan nominal efektif komisi ke booking saat booking dibuat. Perubahan paket atau bawaan brand tidak memengaruhi booking lama.
+**Snapshot komisi**: salinan nominal efektif komisi ke booking saat booking dibuat. Perubahan kategori atau bawaan brand tidak memengaruhi booking lama.
+
+**DP minimal paket**: DP per jamaah dewasa yang berlaku untuk sebuah paket: DP kategori paket bila diisi, selain itu DP brand. Dibekukan ke booking saat booking dibuat (`dp_per_pax`). Spek: `docs/spek/SPEK-DP-KOMISI-KATEGORI-2026-12-02.md`.
 
 **Saldo tersedia / tertahan**: komisi aktif yang sudah / belum lewat 3 hari kalender dari tanggal berangkat jadwalnya. Saldo tersedia dikurangi pencairan dan boleh negatif.
 

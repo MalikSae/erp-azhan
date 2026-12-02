@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"erp-azhan/api/internal/shared"
-	"math"
 	"strings"
 	"time"
 )
@@ -21,22 +20,15 @@ func remainingAfterCapacityChange(dipegang, nextTotal int) (int, error) {
 	return nextTotal - dipegang, nil
 }
 
-func validateDP(dp *float64, prices ...float64) error {
-	if dp == nil {
-		return nil
-	}
-	if math.IsNaN(*dp) || math.IsInf(*dp, 0) || *dp < 0 {
-		return errors.New("minimal_dp harus berupa angka tidak negatif")
-	}
-	if !shared.RupiahBulat(*dp) {
-		return errors.New("minimal_dp harus bilangan bulat rupiah")
-	}
+// pesanHargaDiBawahDP menolak harga kamar yang lebih murah dari DP minimal yang berlaku untuk paket
+// (DP kategori atau DP brand). String kosong berarti lolos.
+func pesanHargaDiBawahDP(dp float64, prices ...float64) string {
 	for _, price := range prices {
-		if *dp > price {
-			return errors.New("minimal_dp tidak boleh melebihi harga kamar termurah")
+		if dp > price {
+			return "Harga kamar tidak boleh di bawah DP minimal " + shared.FormatRupiah(dp) + "."
 		}
 	}
-	return nil
+	return ""
 }
 
 // Batas kolom schedules (migrations/001_init.sql dan 026): nilai yang lebih panjang
