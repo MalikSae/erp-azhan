@@ -1,23 +1,27 @@
 #!/bin/bash
-# Rilis web Hana (repo azhan-booking) di server production. Dijalankan oleh scripts/deploy-production.ps1
-# sebagai user deploy, lewat nohup karena build makan beberapa menit.
-# Masukan: ~/rilis/hana.tgz (git archive azhan-booking main).
+# Rilis web publik satu brand (repo azhan-booking) di server production: bash rilis-web.sh hana|alsha.
+# Dijalankan oleh scripts/deploy-production.ps1 sebagai user deploy, lewat nohup karena build makan beberapa menit.
+# Masukan: ~/rilis/<brand>.tgz (git archive azhan-booking main).
 # Build di folder terpisah lalu disalin ke folder aplikasi dengan rsync, supaya situs yang berjalan tidak
-# membaca .next setengah jadi. Setelah SELESAI, restart Node project "hanatours" di aaPanel.
+# membaca .next setengah jadi. Setelah SELESAI, restart Node project brand itu di aaPanel.
 set -euo pipefail
 umask 002
 # Baris terakhir log selalu "EXIT <kode>", dibaca deploy-production.ps1.
 trap 'echo "EXIT $?"' EXIT
 
-H=/www/wwwroot/hanatours.co.id
-B=$HOME/rilis/hana-build
-PAKET=$HOME/rilis/hana.tgz
+case "${1:-}" in
+  hana) H=/www/wwwroot/hanatours.co.id; PROJECT=hanatours ;;
+  alsha) H=/www/wwwroot/alsha.travel; PROJECT=alsha ;;
+  *) echo "Pakai: rilis-web.sh hana|alsha"; exit 1 ;;
+esac
+B=$HOME/rilis/$1-build
+PAKET=$HOME/rilis/$1.tgz
 export PATH=/www/server/nodejs/v22.23.2/bin:$PATH
 # aaPanel mengarahkan cache npm ke folder sistem yang tidak bisa ditulis deploy.
 export npm_config_cache=$HOME/.npm npm_config_update_notifier=false
 
 [ -f "$PAKET" ] || { echo "Paket $PAKET tidak ada"; exit 1; }
-[ -f "$H/.env.local" ] || { echo "$H/.env.local belum ada. Lihat docs/deploy-production.md bagian Web Hana."; exit 1; }
+[ -f "$H/.env.local" ] || { echo "$H/.env.local belum ada. Lihat docs/deploy-production.md bagian Pemasangan pertama."; exit 1; }
 command -v rsync >/dev/null || { echo "rsync tidak ada"; exit 1; }
 echo "== Node $(node -v)"
 
@@ -52,4 +56,4 @@ rsync -rlt -O -J --delete \
 find "$H" -user deploy ! -group www -exec chgrp www {} +
 find "$H/.next" -user deploy -type d -exec chmod 2775 {} +
 rm -rf "$B" "$PAKET"
-echo "SELESAI. Restart Node project hanatours di aaPanel."
+echo "SELESAI. Restart Node project $PROJECT di aaPanel."

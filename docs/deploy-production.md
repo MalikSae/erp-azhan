@@ -13,7 +13,8 @@ Satu VPS aaPanel (Ubuntu 22, Nginx) yang juga melayani situs lain: crm.azhan.id,
 | API ERP | api.azhan.id | systemd `erp-api`, user `www`, 127.0.0.1:9090 | `/www/wwwroot/api.azhan.id` (`bin/erp-api`, `.env`, `uploads` → `/www/erp-data/uploads`) |
 | Dashboard ERP | office.azhan.id | situs statis aaPanel | `/www/wwwroot/office.azhan.id` |
 | Web Hana | hanatours.co.id, www (dialihkan), cms.hanatours.co.id | aaPanel Node.js Project `hanatours`, user `www`, port 3100, Node 22 | `/www/wwwroot/hanatours.co.id` (`.env.local`), media CMS `/www/hana-data/cms-media` |
-| Database | - | Docker `erp-mysql` (MySQL 8.4), 127.0.0.1:3307 | volume `/www/erp-data/mysql`, database `erp_azhan` dan `azhan_cms_hana` |
+| Web Alsha | alsha.travel, www (dialihkan), cms.alsha.travel | aaPanel Node.js Project `alsha`, user `www`, port 3101, Node 22 | `/www/wwwroot/alsha.travel` (`.env.local`), media CMS `/www/alsha-data/cms-media` |
+| Database | - | Docker `erp-mysql` (MySQL 8.4), 127.0.0.1:3307 | volume `/www/erp-data/mysql`, database `erp_azhan`, `azhan_cms_hana`, dan `azhan_cms_alsha` |
 
 MariaDB bawaan aaPanel tetap dipakai situs lain. ERP dan CMS memakai MySQL 8.4 di Docker.
 
@@ -43,7 +44,7 @@ Rilis selalu dari `origin/main`. Gabungkan PR `dev-malik` ke `main` lebih dulu.
 ```powershell
 $env:ERP_PROD_SSH = "deploy@<ip-server>"
 .\scripts\deploy-production.ps1 -Bagian api,office
-.\scripts\deploy-production.ps1 -Bagian hana
+.\scripts\deploy-production.ps1 -Bagian hana,alsha
 ```
 
 Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/production/*.sh` di server.
@@ -52,15 +53,15 @@ Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/produ
 |---|---|---|
 | `api` | `go build` (linux/amd64) `erp-api` dan `migrate` dari worktree `origin/main` | `rilis-api.sh`: migrasi baru, ganti binary, restart, cek `/api/health`. Bila health gagal, binary lama dipasang lagi |
 | `office` | `npm ci` dan `npm run build:master` dengan `VITE_API_BASE_URL=https://api.azhan.id` | `rilis-office.sh`: salin aset, `index.html` terakhir. Aset lama dihapus setelah 7 hari |
-| `hana` | `git archive origin/main` repo `azhan-booking` (default `..\azhan-booking`) | `rilis-hana.sh`: `npm ci`, migrasi CMS, `next build` di folder terpisah, lalu disalin ke folder aplikasi dengan `rsync` |
+| `hana`, `alsha` | `git archive origin/main` repo `azhan-booking` (default `..\azhan-booking`), satu paket per brand | `rilis-web.sh <brand>`: `npm ci`, migrasi CMS, `next build` di folder terpisah, lalu disalin ke folder aplikasi dengan `rsync`. Bila dua brand dirilis bersama, build berjalan berurutan |
 
-Web Hana dibangun di server karena build membaca ERP dan database CMS, dan `sharp` butuh binari Linux.
+Web publik dibangun di server karena build membaca ERP dan database CMS, dan `sharp` butuh binari Linux.
 
-Setelah rilis `hana`, restart project di **aaPanel > Website > Node.js Project > hanatours > Modify > Service status > Restart**. User `deploy` tidak bisa me-restart proses milik `www`. Jangan klik tulisan "Running" di daftar project: itu menghentikan project.
+Setelah rilis web, restart project brand itu di **aaPanel > Website > Node.js Project > `hanatours` atau `alsha` > Modify > Service status > Restart**. User `deploy` tidak bisa me-restart proses milik `www`. Jangan klik tulisan "Running" di daftar project: itu menghentikan project.
 
-Project `hanatours` memakai Run opt **Custom command** `npm run start -- -p 3100` dan Boot dicentang. Jangan kembali ke pilihan `start [next start]`: saat restart, aaPanel menulis ulang skrip start tanpa port, sehingga Next mencoba port 3000 yang sudah dipakai project lain dan gagal menyala (2026-12-01, situs 502 sekitar 5 menit). Jangan tambahkan `-H 127.0.0.1`: rewrite internal host `cms.` jadi dianggap alamat luar dan CMS menjawab 500. Port 3100 tetap tertutup dari luar oleh firewall.
+Project `hanatours` memakai Run opt **Custom command** `npm run start -- -p 3100`, project `alsha` `npm run start -- -p 3101`; keduanya Boot dicentang. Jangan kembali ke pilihan `start [next start]`: saat restart, aaPanel menulis ulang skrip start tanpa port, sehingga Next mencoba port 3000 yang sudah dipakai project lain dan gagal menyala (2026-12-01, situs 502 sekitar 5 menit). Jangan tambahkan `-H 127.0.0.1`: rewrite internal host `cms.` jadi dianggap alamat luar dan CMS menjawab 500. Port 3100 dan 3101 tetap tertutup dari luar oleh firewall.
 
-Urutan bila ada migrasi ERP yang dibutuhkan web Hana: `api` dulu, baru `hana`.
+Urutan bila ada migrasi ERP yang dibutuhkan web publik: `api` dulu, baru `hana`/`alsha`.
 
 ### Migrasi ERP
 
@@ -77,9 +78,11 @@ curl.exe -s https://api.azhan.id/api/health
 curl.exe -sI https://office.azhan.id/ | Select-String "^HTTP"
 curl.exe -sI https://hanatours.co.id/ | Select-String "^HTTP|X-Robots"
 curl.exe -sI https://cms.hanatours.co.id/ | Select-String "^HTTP|location"
+curl.exe -sI https://alsha.travel/ | Select-String "^HTTP|X-Robots"
+curl.exe -sI https://cms.alsha.travel/ | Select-String "^HTTP|location"
 ```
 
-Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana 200 dengan `X-Robots-Tag: noindex, nofollow`, CMS 307 ke `/masuk`. Pastikan juga crm.azhan.id, athia.azhan.id, azhan.id, dan mysba.id tetap 200.
+Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana dan Alsha 200 dengan `X-Robots-Tag: noindex, nofollow`, CMS 307 ke `/masuk`. Pastikan juga crm.azhan.id, athia.azhan.id, azhan.id, dan mysba.id tetap 200.
 
 ## Tugas terjadwal
 
@@ -87,7 +90,7 @@ Harapan: health `{"status":"ok","database":"connected"}`, office 200, Hana 200 d
 |---|---|---|
 | Backup `erp_azhan`, `azhan_cms_hana` (mysqldump), `/www/erp-data/uploads`, `/www/hana-data/cms-media` | tiap hari 02.00, simpan 14 hari di `/www/backup/erp-production` | aaPanel Cron "Backup ERP production" (root) |
 | Kirim backup ke Backblaze B2 (terenkripsi) | tiap hari 02.30 | crontab root, `/root/erp-offsite/kirim-luar.sh` (salinan di `scripts/production/`), log `/root/erp-offsite/kirim-luar.log` |
-| Sinkronisasi paket ERP ke CMS Hana | tiap 5 menit | crontab `deploy`, `~/cms-sync-hana.sh` (salinan di `scripts/production/`), log `~/cms-sync-hana.log` |
+| Sinkronisasi paket ERP ke CMS Hana dan Alsha | tiap 5 menit | crontab `deploy`, `~/cms-sync-web.sh hana` dan `~/cms-sync-web.sh alsha` (salinan di `scripts/production/`), log `~/cms-sync-<brand>.log` |
 
 Pulihkan backup database dari backup lokal:
 
