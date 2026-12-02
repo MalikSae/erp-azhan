@@ -47,7 +47,7 @@ $env:ERP_PROD_SSH = "deploy@<ip-server>"
 .\scripts\deploy-production.ps1 -Bagian hana,alsha
 ```
 
-Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/production/*.sh` di server.
+Skrip membangun di laptop, mengirim satu berkas, lalu menjalankan `scripts/production/*.sh` di server. Unggahan yang ditolak sesaat (scp exit 255) dicoba ulang otomatis sampai tiga kali dengan jeda 20 dan 40 detik; langkah ssh yang menjalankan rilis tidak diulang.
 
 | Bagian | Di laptop | Di server |
 |---|---|---|

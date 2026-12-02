@@ -63,6 +63,21 @@ function Invoke-Cek([string]$Langkah, [scriptblock]$Blok) {
   if ($LASTEXITCODE -ne 0) { throw "$Langkah gagal (exit $LASTEXITCODE)" }
 }
 
+# Koneksi ke server kadang ditolak sesaat (exit 255), biasanya di unggahan pertama rilis (tiga kali pada 2026-12-02;
+# percobaan berikutnya selalu lolos). Hanya untuk langkah yang aman diulang (scp); exit selain 255 langsung gagal.
+# Jangan dipakai untuk ssh yang menjalankan skrip rilis: koneksi yang putus di tengah jalan juga exit 255.
+function Invoke-Ulang([string]$Langkah, [scriptblock]$Blok, [int]$Maks = 3) {
+  for ($i = 1; $i -le $Maks; $i++) {
+    try { Invoke-Cek $Langkah $Blok; return }
+    catch {
+      if ($LASTEXITCODE -ne 255 -or $i -eq $Maks) { throw }
+      $jeda = 20 * $i
+      Write-Host "   koneksi ditolak (exit 255), dicoba lagi dalam $jeda detik (percobaan $($i + 1) dari $Maks)"
+      Start-Sleep -Seconds $jeda
+    }
+  }
+}
+
 try {
   $butuhErp = ($Bagian -contains 'api') -or ($Bagian -contains 'office')
   if ($butuhErp) {
@@ -122,7 +137,7 @@ try {
     return
   }
 
-  Invoke-Cek 'Unggah' { scp @ssh $bundel "${Server}:rilis-bundel.tar" }
+  Invoke-Ulang 'Unggah' { scp @ssh $bundel "${Server}:rilis-bundel.tar" }
 
   $perintah = 'set -e; mkdir -p ~/rilis; tar xf ~/rilis-bundel.tar -C ~/rilis; rm -f ~/rilis-bundel.tar; chmod 700 ~/rilis/*.sh'
   if ($Bagian -contains 'api') { $perintah += '; bash ~/rilis/rilis-api.sh' }
