@@ -34,17 +34,18 @@ func TestCapacityChangePreservesAllocatedSeats(t *testing.T) {
 	}
 }
 
-func TestMinimalDPContract(t *testing.T) {
+// Harga kamar paket tidak boleh di bawah DP yang berlaku (DP kategori atau brand, migrasi 170).
+func TestHargaDiBawahDP(t *testing.T) {
 	for _, tc := range []struct {
-		value   float64
+		dp      float64
 		invalid bool
-	}{{-1, true}, {0, false}, {5_000_000, false}, {20_000_000, false}, {20_000_001, true}} {
-		if err := validateDP(&tc.value, 20_000_000, 22_000_000, 25_000_000); (err != nil) != tc.invalid {
-			t.Fatalf("DP %v: %v", tc.value, err)
+	}{{0, false}, {5_000_000, false}, {20_000_000, false}, {20_000_001, true}} {
+		if pesan := pesanHargaDiBawahDP(tc.dp, 20_000_000, 22_000_000, 25_000_000); (pesan != "") != tc.invalid {
+			t.Fatalf("DP %v: %q", tc.dp, pesan)
 		}
 	}
-	if err := validateDP(nil, 20_000_000); err != nil {
-		t.Fatal(err)
+	if pesan := pesanHargaDiBawahDP(20_000_001, 20_000_000); pesan != "Harga kamar tidak boleh di bawah DP minimal Rp 20.000.001." {
+		t.Fatalf("pesan = %q", pesan)
 	}
 }
 
@@ -66,12 +67,16 @@ func TestPublicScheduleEffectiveDPProjection(t *testing.T) {
 	if err := tx.QueryRow(`SELECT id, brand_id FROM schedules ORDER BY id LIMIT 1`).Scan(&id, &brandID); err != nil {
 		t.Fatal(err)
 	}
-	testdb.Exec(t, tx, `UPDATE brands SET minimal_dp=7000000 WHERE id=?`, brandID)
+	testdb.Exec(t, tx, `UPDATE brands SET minimal_dp=7000000, ujroh_closing=500000 WHERE id=?`, brandID)
 	for _, tc := range []struct {
 		override any
 		want     float64
-	}{{nil, 7000000}, {0, 0}, {5000000, 5000000}} {
-		testdb.Exec(t, tx, `UPDATE schedules SET minimal_dp=? WHERE id=?`, tc.override, id)
+	}{{nil, 7000000}, {0, 0}, {5000000, 5000000}, {"tanpa kategori", 7000000}} {
+		if tc.override == "tanpa kategori" {
+			testdb.Exec(t, tx, `UPDATE schedules SET category_id=NULL WHERE id=?`, id)
+		} else {
+			testdb.UbahKetentuan(t, tx, id, "minimal_dp=?, nominal_komisi_langsung=NULL", tc.override)
+		}
 		rows, err := tx.Query(selectFull+` WHERE s.id=?`, id)
 		if err != nil {
 			t.Fatal(err)
@@ -87,6 +92,10 @@ func TestPublicScheduleEffectiveDPProjection(t *testing.T) {
 		}
 		if got := schedule.ToPublic().EffectiveMinimalDP; got != tc.want {
 			t.Fatalf("override %v: got %v want %v", tc.override, got, tc.want)
+		}
+		// Komisi kategori kosong ikut bawaan brand.
+		if k := schedule.EffectiveKomisiLangsung; k == nil || *k != 500000 {
+			t.Fatalf("override %v: komisi efektif %v, mau 500000", tc.override, k)
 		}
 	}
 }

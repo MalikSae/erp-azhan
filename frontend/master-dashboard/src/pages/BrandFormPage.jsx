@@ -763,7 +763,7 @@ const BrandFormPage = () => {
                 />
               </div>
               <p className="text-xs text-neutral-500 font-body">
-                Berlaku untuk semua paket brand ini yang komisinya tidak diisi sendiri. Kosongkan bila brand belum ikut
+                Berlaku untuk paket brand ini yang kategorinya tidak mengisi komisi. Kosongkan bila brand belum ikut
                 program agen. Perubahan hanya berlaku untuk booking baru; booking yang sudah ada memakai nominal saat
                 booking dibuat.
               </p>

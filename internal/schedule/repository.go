@@ -64,10 +64,12 @@ const selectFull = `
 		s.harga_triple,
 		s.harga_double,
 		s.harga_infant,
-		s.minimal_dp,
-		COALESCE(s.minimal_dp, br.minimal_dp, 0),
-		s.nominal_komisi_langsung,
-		s.nominal_bonus_pembinaan,
+		cat.minimal_dp,
+		COALESCE(cat.minimal_dp, br.minimal_dp, 0),
+		cat.nominal_komisi_langsung,
+		cat.nominal_bonus_pembinaan,
+		COALESCE(cat.nominal_komisi_langsung, NULLIF(br.ujroh_closing, 0)),
+		COALESCE(cat.nominal_bonus_pembinaan, NULLIF(br.ujroh_pembinaan, 0)),
 		s.itinerary_id,
 		COALESCE(s.include_items, '[]') AS include_items,
 		COALESCE(s.exclude_items, '[]') AS exclude_items,
@@ -289,11 +291,10 @@ func (r *Repository) Create(ctx context.Context, inp ScheduleInput) (*Schedule, 
 			maskapai_id, berangkat_tanggal, berangkat_jam, berangkat_kode_penerbangan, berangkat_bandara_asal, berangkat_bandara_tujuan,
 			pulang_tanggal, pulang_jam, pulang_kode_penerbangan, pulang_bandara_asal, pulang_bandara_tujuan, transit_bandara,
 			hotel_mekkah_id, hotel_madinah_id,
-			harga_quad, harga_triple, harga_double, harga_infant, minimal_dp,
-			nominal_komisi_langsung, nominal_bonus_pembinaan,
+			harga_quad, harga_triple, harga_double, harga_infant,
 			itinerary_id, include_items, exclude_items,
 			brosur_url, brosur_thumb_url
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	res, err := tx.ExecContext(ctx, q,
 		inp.BrandID, nullInt64Ptr(inp.CategoryID), inp.JadwalNama, inp.Status, 0, inp.IsDirectFlight, inp.SeatTotal, inp.SeatSisa,
@@ -303,8 +304,7 @@ func (r *Repository) Create(ctx context.Context, inp ScheduleInput) (*Schedule, 
 		inp.PulangTanggal, nullString(inp.PulangJam), nullString(inp.PulangKodePenerbangan),
 		nullString(inp.PulangBandaraAsal), nullString(inp.PulangBandaraTujuan), nullString(inp.TransitBandara),
 		nullInt64(inp.HotelMekkahID), nullInt64(inp.HotelMadinahID),
-		inp.HargaQuad, inp.HargaTriple, inp.HargaDouble, inp.HargaInfant, inp.MinimalDP,
-		inp.NominalKomisiLangsung, inp.NominalBonusPembinaan,
+		inp.HargaQuad, inp.HargaTriple, inp.HargaDouble, inp.HargaInfant,
 		inp.ItineraryID, includeJSON, excludeJSON,
 		nullString(inp.BrosurURL), nullString(inp.BrosurThumbURL),
 	)
@@ -387,8 +387,7 @@ func (r *Repository) Update(ctx context.Context, id int64, inp ScheduleInput, br
 			maskapai_id=?, berangkat_tanggal=?, berangkat_jam=?, berangkat_kode_penerbangan=?, berangkat_bandara_asal=?, berangkat_bandara_tujuan=?,
 			pulang_tanggal=?, pulang_jam=?, pulang_kode_penerbangan=?, pulang_bandara_asal=?, pulang_bandara_tujuan=?, transit_bandara=?,
 			hotel_mekkah_id=?, hotel_madinah_id=?,
-			harga_quad=?, harga_triple=?, harga_double=?, harga_infant=?, minimal_dp=?,
-			nominal_komisi_langsung=?, nominal_bonus_pembinaan=?,
+			harga_quad=?, harga_triple=?, harga_double=?, harga_infant=?,
 			itinerary_id=?, include_items=?, exclude_items=?,
 			brosur_url=?, brosur_thumb_url=?
 		WHERE id=?`
@@ -401,8 +400,7 @@ func (r *Repository) Update(ctx context.Context, id int64, inp ScheduleInput, br
 		inp.PulangTanggal, nullString(inp.PulangJam), nullString(inp.PulangKodePenerbangan),
 		nullString(inp.PulangBandaraAsal), nullString(inp.PulangBandaraTujuan), nullString(inp.TransitBandara),
 		nullInt64(inp.HotelMekkahID), nullInt64(inp.HotelMadinahID),
-		inp.HargaQuad, inp.HargaTriple, inp.HargaDouble, inp.HargaInfant, inp.MinimalDP,
-		inp.NominalKomisiLangsung, inp.NominalBonusPembinaan,
+		inp.HargaQuad, inp.HargaTriple, inp.HargaDouble, inp.HargaInfant,
 		inp.ItineraryID, includeJSON, excludeJSON,
 		nullString(inp.BrosurURL), nullString(inp.BrosurThumbURL),
 		id,
@@ -719,10 +717,13 @@ func scanRow(rows *sql.Rows) (*Schedule, error) {
 		minimalDP      sql.NullFloat64
 		komisiLangsung sql.NullFloat64
 		bonusPembinaan sql.NullFloat64
-		itineraryID    sql.NullInt64
-		includeJSON    []byte
-		seatTampil     sql.NullInt64
-		excludeJSON    []byte
+		// Nominal komisi efektif: kategori, lalu bawaan brand (NULL = tidak ikut program).
+		komisiLangsungEfektif sql.NullFloat64
+		bonusPembinaanEfektif sql.NullFloat64
+		itineraryID           sql.NullInt64
+		includeJSON           []byte
+		seatTampil            sql.NullInt64
+		excludeJSON           []byte
 	)
 
 	err := rows.Scan(
@@ -736,7 +737,7 @@ func scanRow(rows *sql.Rows) (*Schedule, error) {
 		&hotelMekkahID, &hmName, &hmStar, &hmDist, &hmPhoto, &hmVideo,
 		&hotelMadinahID, &hmdName, &hmdStar, &hmdDist, &hmdPhoto, &hmdVideo,
 		&s.HargaQuad, &s.HargaTriple, &s.HargaDouble, &hargaInfant, &minimalDP, &s.EffectiveMinimalDP,
-		&komisiLangsung, &bonusPembinaan,
+		&komisiLangsung, &bonusPembinaan, &komisiLangsungEfektif, &bonusPembinaanEfektif,
 		&itineraryID, &includeJSON, &excludeJSON,
 		&s.BrosurURL, &s.BrosurThumbURL,
 		&s.CreatedAt, &s.UpdatedAt,
@@ -807,7 +808,15 @@ func scanRow(rows *sql.Rows) (*Schedule, error) {
 		s.HargaInfant = &v
 	}
 
-	// Minimal DP nullable
+	// DP dan komisi kategori (nullable = ikut brand), plus komisi efektif.
+	if komisiLangsungEfektif.Valid {
+		v := komisiLangsungEfektif.Float64
+		s.EffectiveKomisiLangsung = &v
+	}
+	if bonusPembinaanEfektif.Valid {
+		v := bonusPembinaanEfektif.Float64
+		s.EffectiveBonusPembinaan = &v
+	}
 	if komisiLangsung.Valid {
 		v := komisiLangsung.Float64
 		s.NominalKomisiLangsung = &v

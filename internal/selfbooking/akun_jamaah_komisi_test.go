@@ -29,15 +29,16 @@ func jadwalKedua(t *testing.T, tx *sql.Tx, brand, pertama int64) int64 {
 	if err := tx.QueryRow(`SELECT id FROM schedules WHERE brand_id=? AND id<>? ORDER BY id LIMIT 1`, brand, pertama).Scan(&id); err != nil {
 		t.Fatalf("jadwal kedua: %v", err)
 	}
-	testdb.Exec(t, tx, `UPDATE schedules SET status='published', berangkat_tanggal='2099-02-01', minimal_dp=0, seat_sisa=100,
+	testdb.Exec(t, tx, `UPDATE schedules SET status='published', berangkat_tanggal='2099-02-01', seat_sisa=100,
 		harga_quad=1000, harga_triple=1000, harga_double=1000 WHERE id=?`, id)
+	testdb.Ketentuan(t, tx, id, testdb.Nominal(0), nil, nil)
 	return id
 }
 
 func setKomisiJadwal(t *testing.T, tx *sql.Tx, ids ...int64) {
 	t.Helper()
 	for _, id := range ids {
-		testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=?, nominal_bonus_pembinaan=? WHERE id=?`, komisiLangsungUji, bonusPembinaanUji, id)
+		testdb.UbahKetentuan(t, tx, id, "nominal_komisi_langsung=?, nominal_bonus_pembinaan=?", komisiLangsungUji, bonusPembinaanUji)
 	}
 }
 

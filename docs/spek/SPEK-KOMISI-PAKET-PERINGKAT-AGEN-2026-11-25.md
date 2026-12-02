@@ -9,7 +9,7 @@ Agen tidak tahu berapa komisinya saat memilih paket untuk dibagikan atau dibooki
 
 ### Keputusan
 - Angka yang tampil: **komisi langsung saja**, per jamaah. Bonus pembinaan (hak upline) tidak ditampilkan.
-- Nilai efektif sama dengan snapshot saat booking dibuat: `COALESCE(schedules.nominal_komisi_langsung, NULLIF(brands.ujroh_closing, 0))` (migrasi 127).
+- Nilai efektif sama dengan snapshot saat booking dibuat: `COALESCE(package_categories.nominal_komisi_langsung, NULLIF(brands.ujroh_closing, 0))` (migrasi 127, sumber kategori sejak migrasi 170).
 - Paket berkomisi 0 atau kosong: label tidak tampil.
 - Hanya untuk agen aktif. Tidak lewat endpoint publik `/api/public/v1` (kontrak web publik tetap).
 - Lokasi:

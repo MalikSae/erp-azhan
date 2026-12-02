@@ -44,14 +44,14 @@ func TestKomisiBawaanBrandDanOverrideJadwal(t *testing.T) {
 	}
 
 	// Override per kolom: komisi langsung jadwal menang, bonus pembinaan tetap ikut brand.
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=750000 WHERE id=?`, sched)
+	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=750000")
 	l, p = snapshot(t, tx, b)
 	if l.Float64 != 750_000 || p.Float64 != 100_000 {
 		t.Fatalf("override langsung: dapat %v %v", l, p)
 	}
 
 	// Jadwal 0 = sengaja tanpa komisi walau brand punya bawaan: snapshot 0, bukan NULL, dan ledger kosong.
-	testdb.Exec(t, tx, `UPDATE schedules SET nominal_komisi_langsung=0, nominal_bonus_pembinaan=0 WHERE id=?`, sched)
+	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=0, nominal_bonus_pembinaan=0")
 	l, p = snapshot(t, tx, b)
 	if !l.Valid || l.Float64 != 0 || !p.Valid || p.Float64 != 0 {
 		t.Fatalf("jadwal 0: dapat %v %v", l, p)

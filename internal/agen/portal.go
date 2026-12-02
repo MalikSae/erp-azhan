@@ -96,7 +96,7 @@ func rentangUjroh(ctx context.Context, q querier, brandID int64) (*UjrohPublik, 
 		FROM (
 			SELECT `+komisi.SQLKomisiLangsungEfektif+` AS langsung,
 			       `+komisi.SQLBonusPembinaanEfektif+` AS pembinaan
-			FROM schedules s JOIN brands br ON br.id = s.brand_id
+			FROM schedules s JOIN brands br ON br.id = s.brand_id`+komisi.SQLJoinKategori+`
 			WHERE s.brand_id = ? AND s.status = 'published' AND s.berangkat_tanggal >= CURRENT_DATE
 		) efektif
 		WHERE langsung > 0 OR pembinaan > 0`, brandID).

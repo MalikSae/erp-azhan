@@ -7,7 +7,6 @@ import CustomDropdown from 'shared/ui/CustomDropdown';
 import FormField from 'shared/ui/FormField';
 import AutocompleteInput from 'shared/ui/AutocompleteInput';
 import Button from 'shared/ui/Button';
-import Toggle from 'shared/ui/Toggle';
 import FormLayout, { FormSection, SidebarSection, FormAside } from 'shared/ui/FormLayout';
 import Alert from 'shared/ui/Alert';
 import LoadingSpinner from 'shared/ui/LoadingSpinner';
@@ -35,14 +34,14 @@ import { uploadMediaWithOptions } from '../api/media';
 import FlightLegFields from '../components/paket/FlightLegFields';
 import { parseTransit, buildTransit } from '../utils/paketTransit';
 import { STATUS_OPTIONS, assetUrl } from '../utils/paketFormat';
+import { ketentuanBerlaku, teksKetentuan } from '../utils/ketentuanPaket';
 
 // Nama field yang dipakai backend di awal pesan error ("harga_quad wajib ...").
 const SERVER_ERROR_FIELDS = new Set([
   'jadwal_nama', 'seat_total', 'brand_id', 'maskapai_id', 'berangkat_tanggal', 'berangkat_jam',
   'berangkat_kode_penerbangan', 'pulang_tanggal', 'pulang_jam', 'pulang_kode_penerbangan',
   'hotel_mekkah_id', 'hotel_madinah_id', 'harga_quad', 'harga_triple', 'harga_double',
-  'harga_infant', 'minimal_dp', 'nominal_komisi_langsung',
-  'nominal_bonus_pembinaan',
+  'harga_infant',
 ]);
 
 const serverErrorField = (msg) => {
@@ -88,8 +87,6 @@ const ScheduleFormPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingBrosur, setIsUploadingBrosur] = useState(false);
   const [formError, setFormError] = useState(null);
-  // DP dan komisi khusus: mati = ikut brand; nilai tersimpan hanya bila dinyalakan.
-  const [aturKhusus, setAturKhusus] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const errorRef = useRef(null);
   // Snapshot isian setelah data awal selesai dimuat, untuk peringatan "belum disimpan".
@@ -166,9 +163,6 @@ const ScheduleFormPage = () => {
     harga_triple: '',
     harga_double: '',
     harga_infant: '',
-    minimal_dp: '',
-    nominal_komisi_langsung: '',
-    nominal_bonus_pembinaan: '',
     itinerary_id: '',
     include_items: [''],
     exclude_items: [''],
@@ -312,9 +306,6 @@ const ScheduleFormPage = () => {
             harga_triple: scheduleData.harga_triple || '',
             harga_double: scheduleData.harga_double || '',
             harga_infant: scheduleData.harga_infant ?? '',
-            minimal_dp: scheduleData.minimal_dp ?? '',
-            nominal_komisi_langsung: scheduleData.nominal_komisi_langsung ?? '',
-            nominal_bonus_pembinaan: scheduleData.nominal_bonus_pembinaan ?? '',
             itinerary_id: scheduleData.itinerary_khusus ? '' : (scheduleData.itinerary?.id || scheduleData.itinerary_id || ''),
             include_items: safeArray(scheduleData.include_items),
             exclude_items: safeArray(scheduleData.exclude_items),
@@ -330,7 +321,6 @@ const ScheduleFormPage = () => {
           setLokasiTersimpan(Array.isArray(scheduleData.lokasi) ? scheduleData.lokasi : []);
 
           // Salinan: tanggal diisi ulang, seat terisi direset, dan selalu mulai sebagai draft.
-          setAturKhusus([scheduleData.minimal_dp, scheduleData.nominal_komisi_langsung, scheduleData.nominal_bonus_pembinaan].some((v) => v !== null && v !== undefined));
           setFormData(isEditMode ? loadedForm : {
             ...loadedForm,
             jadwal_nama: `${loadedForm.jadwal_nama} (Salinan)`.trim(),
@@ -671,13 +661,14 @@ const ScheduleFormPage = () => {
       const hargaTriple = parseCurrency(formData.harga_triple);
       const hargaDouble = parseCurrency(formData.harga_double);
       const hargaInfant = formData.harga_infant !== '' ? parseCurrency(formData.harga_infant) : null;
-      const minimalDP = aturKhusus && formData.minimal_dp !== '' ? parseCurrency(formData.minimal_dp) : null;
-      // Kosong = ikut komisi bawaan brand (NULL); 0 tetap disimpan sebagai 0 = sengaja tanpa komisi.
-      const komisiLangsung = aturKhusus && formData.nominal_komisi_langsung !== '' ? parseCurrency(formData.nominal_komisi_langsung) : null;
-      const bonusPembinaan = aturKhusus && formData.nominal_bonus_pembinaan !== '' ? parseCurrency(formData.nominal_bonus_pembinaan) : null;
 
       const errors = {};
-      if (minimalDP !== null && (minimalDP < 0 || minimalDP > Math.min(hargaQuad, hargaTriple, hargaDouble))) errors.minimal_dp = 'DP harus antara 0 dan harga kamar termurah.';
+      // Harga kamar tidak boleh di bawah DP yang berlaku (kategori, lalu brand); server memeriksa ulang.
+      const dpBerlaku = ketentuanBerlaku(
+        categoryOptions.find((c) => String(c.id) === String(formData.category_id)),
+        brandOptions.find((b) => String(b.id) === String(formData.brand_id)),
+      ).dp.nilai;
+      if (dpBerlaku > Math.min(hargaQuad, hargaTriple, hargaDouble)) errors.harga_quad = `Harga kamar tidak boleh di bawah DP minimal Rp ${dpBerlaku.toLocaleString('id-ID')}.`;
 if (formData.pulang_tanggal <= formData.berangkat_tanggal) errors.pulang_tanggal = 'Tanggal pulang harus setelah tanggal berangkat.';
       if (hargaInfant === null) errors.harga_infant = 'Isi harga infant.';
       if (butuhAlasanTanggal && !(formData.alasan_ubah_tanggal || '').trim()) errors.alasan_ubah_tanggal = 'Isi alasan ubah tanggal.';
@@ -733,9 +724,6 @@ if (formData.pulang_tanggal <= formData.berangkat_tanggal) errors.pulang_tanggal
         harga_triple: hargaTriple,
         harga_double: hargaDouble,
         harga_infant: hargaInfant,
-        minimal_dp: minimalDP,
-        nominal_komisi_langsung: komisiLangsung,
-        nominal_bonus_pembinaan: bonusPembinaan,
         itinerary_id: itinMode === 'khusus' ? null : (formData.itinerary_id ? parseInt(formData.itinerary_id, 10) : null),
         ...(itinMode === 'khusus'
           ? { itinerary_khusus: { title: (formData.jadwal_nama || '').trim(), days: daysToPayload(itinDays) } }
@@ -826,10 +814,8 @@ if (formData.pulang_tanggal <= formData.berangkat_tanggal) errors.pulang_tanggal
   const selectedBrandId = parseInt(formData.brand_id, 10);
   // Bawaan brand terpilih untuk DP dan komisi. Null bila brand belum dipilih atau daftar brand tidak termuat.
   const bawaanBrand = brandOptions.find(b => b.id === selectedBrandId) || null;
-  const teksIkutBrand = (nominal) => {
-    if (!bawaanBrand) return 'Ikut brand';
-    return Number(nominal) > 0 ? `Ikut brand: ${formatCurrency(Math.round(Number(nominal)))}` : 'Ikut brand: tidak ada komisi';
-  };
+  // Kategori terpilih (null bila kosong): sumber DP dan komisi paket sebelum bawaan brand.
+  const kategoriTerpilih = categoryOptions.find(c => String(c.id) === String(formData.category_id)) || null;
   // Kategori nonaktif tidak ditawarkan, kecuali yang sedang dipakai paket ini: paket lama tetap bisa
   // disimpan dengan kategorinya (server hanya menolak kategori nonaktif sebagai pilihan baru).
   const filteredCategories = categoryOptions.filter(c => {
@@ -1038,54 +1024,11 @@ if (formData.pulang_tanggal <= formData.berangkat_tanggal) errors.pulang_tanggal
                   />
                 </div>
 
-                <div className="border-t border-neutral-200 pt-4 mt-4 flex items-center justify-between gap-3">
-                  <label htmlFor="atur_khusus" className="text-sm font-medium text-neutral-800 font-body cursor-pointer">DP dan komisi khusus</label>
-                  <Toggle id="atur_khusus" name="atur_khusus" checked={aturKhusus} onChange={(e) => setAturKhusus(e.target.checked)} />
-                </div>
-                {aturKhusus && (
-                  <>
-                <div className="border-t border-neutral-200 pt-4 mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Minimal DP"
-                    className="!mb-0"
-                    type="text"
-                    name="minimal_dp"
-                    error={fieldErrors.minimal_dp}
-                    value={formatCurrency(formData.minimal_dp)}
-                    onChange={handleCurrencyChange}
-                    placeholder={bawaanBrand ? `Ikut brand: ${formatCurrency(bawaanBrand.minimal_dp) || '0'}` : 'Ikut brand'}
-                    inputMode="numeric"
-                  />
-                </div>
-
-                {/* Komisi agen per pax, dicatat saat booking lunas. Kosong = ikut bawaan brand; 0 = tanpa komisi. */}
-                <div className="border-t border-neutral-200 pt-4 mt-4 space-y-2">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Komisi agen"
-                      className="!mb-0"
-                      type="text"
-                      name="nominal_komisi_langsung"
-                      error={fieldErrors.nominal_komisi_langsung}
-                      value={formatCurrency(formData.nominal_komisi_langsung)}
-                      onChange={handleCurrencyChange}
-                      placeholder={teksIkutBrand(bawaanBrand?.ujroh_closing)}
-                      inputMode="numeric"
-                    />
-                    <Input
-                      label="Bonus pembinaan upline"
-                      className="!mb-0"
-                      type="text"
-                      name="nominal_bonus_pembinaan"
-                      error={fieldErrors.nominal_bonus_pembinaan}
-                      value={formatCurrency(formData.nominal_bonus_pembinaan)}
-                      onChange={handleCurrencyChange}
-                      placeholder={teksIkutBrand(bawaanBrand?.ujroh_pembinaan)}
-                      inputMode="numeric"
-                    />
-                  </div>
-                </div>
-                  </>
+                {/* DP dan komisi diatur di kategori paket, kosong = bawaan brand (migrasi 170). Baca saja. */}
+                {bawaanBrand && (
+                  <p className="border-t border-neutral-200 pt-4 mt-4 font-body text-xs text-neutral-500 tabular-nums">
+                    {teksKetentuan(ketentuanBerlaku(kategoriTerpilih, bawaanBrand))}
+                  </p>
                 )}
               </div>
             </FormSection>

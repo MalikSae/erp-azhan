@@ -53,7 +53,7 @@ func komisiPaketAgen(ctx context.Context, q querier, akunID int64) ([]KomisiPake
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, langsung FROM (
 			SELECT s.id, `+komisi.SQLKomisiLangsungEfektif+` AS langsung
-			FROM schedules s JOIN brands br ON br.id = s.brand_id
+			FROM schedules s JOIN brands br ON br.id = s.brand_id`+komisi.SQLJoinKategori+`
 			WHERE s.brand_id = ? AND s.status = 'published' AND s.berangkat_tanggal >= CURRENT_DATE
 		) efektif
 		WHERE langsung > 0

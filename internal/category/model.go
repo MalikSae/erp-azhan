@@ -30,10 +30,11 @@ func ValidBadgeColor(c string) bool {
 
 // Category merepresentasikan response detail kategori paket.
 type Category struct {
-	ID          int64      `json:"id"`
-	Name        string     `json:"name"`
-	Slug        string     `json:"slug"`
-	SEOTier     *string    `json:"seo_tier"`
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	Slug    string  `json:"slug"`
+	SEOTier *string `json:"seo_tier"`
+	KetentuanPaket
 	Description *string    `json:"description"`
 	BadgeColor  *string    `json:"badge_color"`
 	IsActive    bool       `json:"is_active"`
@@ -44,10 +45,11 @@ type Category struct {
 
 // CategoryListItem merepresentasikan data kategori pada tabel list.
 type CategoryListItem struct {
-	ID           int64      `json:"id"`
-	Name         string     `json:"name"`
-	Slug         string     `json:"slug"`
-	SEOTier      *string    `json:"seo_tier"`
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	Slug    string  `json:"slug"`
+	SEOTier *string `json:"seo_tier"`
+	KetentuanPaket
 	Description  *string    `json:"description"`
 	BadgeColor   *string    `json:"badge_color"`
 	IsActive     bool       `json:"is_active"`
@@ -59,9 +61,10 @@ type CategoryListItem struct {
 
 // CreateCategoryRequest payload untuk membuat kategori baru.
 type CreateCategoryRequest struct {
-	Name        string  `json:"name"`
-	Slug        string  `json:"slug"`
-	SEOTier     *string `json:"seo_tier"`
+	Name    string  `json:"name"`
+	Slug    string  `json:"slug"`
+	SEOTier *string `json:"seo_tier"`
+	KetentuanPaket
 	Description *string `json:"description"`
 	BadgeColor  *string `json:"badge_color"`
 	IsActive    *bool   `json:"is_active"`
@@ -74,11 +77,21 @@ type CreateCategoryRequest struct {
 const SlugLowCost = "hemat"
 
 type UpdateCategoryRequest struct {
-	Name        string  `json:"name"`
-	Slug        string  `json:"slug"`
-	SEOTier     *string `json:"seo_tier"`
+	Name    string  `json:"name"`
+	Slug    string  `json:"slug"`
+	SEOTier *string `json:"seo_tier"`
+	KetentuanPaket
 	Description *string `json:"description"`
 	BadgeColor  *string `json:"badge_color"`
 	IsActive    *bool   `json:"is_active"`
 	BrandIDs    []int64 `json:"brand_ids"`
+}
+
+// KetentuanPaket: DP minimal per jamaah dan nominal komisi agen untuk semua paket di kategori ini
+// (migrasi 170). nil = ikut bawaan brand; komisi 0 = sengaja tanpa komisi. Hanya dikirim di endpoint admin:
+// daftar kategori publik membiarkannya nil sehingga field-nya tidak muncul.
+type KetentuanPaket struct {
+	MinimalDP             *float64 `json:"minimal_dp,omitempty"`
+	NominalKomisiLangsung *float64 `json:"nominal_komisi_langsung,omitempty"`
+	NominalBonusPembinaan *float64 `json:"nominal_bonus_pembinaan,omitempty"`
 }

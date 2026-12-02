@@ -80,8 +80,9 @@ func processBookingTx(ctx context.Context, tx *sql.Tx, brandID int64, req Bookin
 	var berangkatTanggal time.Time
 
 	err = tx.QueryRowContext(ctx, `
-		SELECT brand_id, status, seat_sisa, harga_quad, harga_triple, harga_double, harga_infant, minimal_dp, berangkat_tanggal
-		FROM schedules WHERE id=? FOR UPDATE`, req.ScheduleID).Scan(
+		SELECT s.brand_id, s.status, s.seat_sisa, s.harga_quad, s.harga_triple, s.harga_double, s.harga_infant,
+		       (SELECT pc.minimal_dp FROM package_categories pc WHERE pc.id = s.category_id), s.berangkat_tanggal
+		FROM schedules s WHERE s.id=? FOR UPDATE`, req.ScheduleID).Scan(
 		&scheduleBrandID, &scheduleStatus, &seatSisa,
 		&hargaQuad, &hargaTriple, &hargaDouble, &hargaInfant, &scheduleMinDP, &berangkatTanggal,
 	)

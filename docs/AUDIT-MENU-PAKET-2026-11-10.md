@@ -131,6 +131,7 @@ Komisi (T-01):
 - Perubahan bawaan brand hanya berlaku untuk booking baru. Hak ubahnya sama dengan hak ubah brand (`brand.edit`), dan setiap perubahan tercatat di `brand_komisi_log`.
 - Rentang komisi di portal agen memakai nominal efektif.
 - DP sudah berpola bawaan brand dengan override paket di backend; isiannya dikembalikan ke form paket.
+- Diganti 2 Desember 2026: DP dan komisi diatur per kategori paket, override paket dihapus. Lihat `docs/spek/SPEK-DP-KOMISI-KATEGORI-2026-12-02.md`.
 
 Paket dan master:
 

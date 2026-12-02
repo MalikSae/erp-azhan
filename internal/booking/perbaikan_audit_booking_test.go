@@ -20,7 +20,7 @@ func TestBatalPaxDitolakBilaTagihanDiBawahDibayar(t *testing.T) {
 	repo := NewRepository(db)
 	ctx := context.Background()
 	sch, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2030-01-01"})
-	testdb.Exec(t, tx, `UPDATE schedules SET minimal_dp=50 WHERE id=?`, sch)
+	testdb.UbahKetentuan(t, tx, sch, "minimal_dp=50")
 	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "A"})
 	j2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "B"})
 	bid, pax := testdb.NewBookingPax(t, tx, sch, "baru", 100, testdb.Pax{JamaahID: j1}, testdb.Pax{JamaahID: j2})
