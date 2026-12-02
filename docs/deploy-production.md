@@ -188,7 +188,7 @@ Disunting di aaPanel > Node.js Project > `hanatours` atau `alsha` > Config. **aa
 
 - `set_real_ip_from` rentang IP Cloudflare dan `real_ip_header CF-Connecting-IP`, sehingga `$remote_addr` berisi IP pengunjung.
 - `proxy_set_header X-Forwarded-For $remote_addr`, `X-Real-IP $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme` (menimpa nilai dari klien).
-- `www.hanatours.co.id` dialihkan 301 ke `https://hanatours.co.id`.
+- `www.hanatours.co.id` dialihkan 301 ke `https://hanatours.co.id`, kecuali `/.well-known/acme-challenge/`.
 - `add_header X-Robots-Tag "noindex, nofollow" always;` di `location /`. **Hapus baris ini saat situs siap diindeks** (lihat bagian 8 panduan deploy `azhan-booking`).
 - `location /.well-known/acme-challenge/` saja yang dilayani dari disk. Path `/.well-known/` lain (universal link app) dijawab aplikasi.
 - `client_max_body_size 4m` untuk semua host di situs ini (unggahan media CMS).
@@ -223,10 +223,20 @@ Blok yang disisipkan tepat sebelum `#SSL-START`:
 
     client_max_body_size 4m;
 
+    # www dialihkan, kecuali validasi Let's Encrypt (sertifikat www diperpanjang lewat file)
+    set $alihkan_www 0;
     if ($host = www.hanatours.co.id) {
+        set $alihkan_www 1;
+    }
+    if ($uri ~ ^/\.well-known/acme-challenge/) {
+        set $alihkan_www 0;
+    }
+    if ($alihkan_www = 1) {
         return 301 https://hanatours.co.id$request_uri;
     }
 ```
+
+Pengecualian `acme-challenge` wajib ada: tanpanya Let's Encrypt ikut dialihkan ke host tanpa `www` dan penerbitan atau perpanjangan sertifikat `www` gagal (terjadi saat memasang SSL Alsha, 2026-12-02; blok Hana diperbaiki hari yang sama).
 
 Di dalam `location / { ... }`: ganti `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` dengan tiga baris `X-Forwarded-For $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme`. Setelah `add_header X-Cache ...;` tambahkan `add_header X-Robots-Tag "noindex, nofollow" always;` dan `add_header Strict-Transport-Security "max-age=31536000" always;`. Terakhir, ganti `location /.well-known/ {` menjadi `location /.well-known/acme-challenge/ {`.
 
@@ -272,7 +282,6 @@ Ringkasan untuk server baru. Langkah dengan `sudo` dijalankan pemilik server.
 ## Belum selesai
 
 - Tambahkan `alsha.travel` ke UptimeRobot.
-- Pengalihan `www.hanatours.co.id` di Nginx Hana ikut mengalihkan `/.well-known/acme-challenge/`, sehingga perpanjangan otomatis sertifikat www Hana bisa gagal. Alsha sudah memakai pengecualian (`$alihkan_www`); samakan blok Hana.
 - Profil brand Alsha di ERP belum lengkap: WhatsApp, email, alamat, logo, ketentuan pembatalan, jam kantor, DP minimal, aturan agen.
 
 - Kunci SMTP ERP masih kunci yang sempat terbuka saat pemasangan; ganti mengikuti bagian Email.
