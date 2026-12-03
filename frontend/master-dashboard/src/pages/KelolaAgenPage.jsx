@@ -71,7 +71,7 @@ export default function KelolaAgenPage({ tab = 'semua', showBrandColumn = false 
             nama_lengkap: it.nama_lengkap,
             keterangan: it.no_hp || '-',
             brand_id: it.brand_id,
-            upline_nama: it.direkrut_oleh_nama,
+            upline_nama: it.upline_nama,
             status_agen: it.status_agen,
             periksa_nik: it.peringatan_nik?.length > 0,
             diajukan_agen_at: it.diajukan_agen_at,

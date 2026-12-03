@@ -771,10 +771,10 @@ export const BookingFormPage = ({ showBrandColumn = false }) => {
     setQuickCreateError(null);
     // Jalur 3: default "sama seperti PIC" bila PIC terikat agen.
     const pic = jamaahList.find((j) => String(j.id) === String(picJamaahId));
-    if (pic?.kaitan_status === 'terikat_agen' && pic.direkrut_oleh_akun_id) {
+    if (pic?.kaitan_status === 'terikat_agen' && pic.upline_akun_id) {
       setQuickCreateKaitan({
         mode: 'agen',
-        agen: { id: pic.direkrut_oleh_akun_id, nama_lengkap: pic.direkrut_oleh_nama || `Agen #${pic.direkrut_oleh_akun_id}` },
+        agen: { id: pic.upline_akun_id, nama_lengkap: pic.upline_nama || `Agen #${pic.upline_akun_id}` },
       });
       setQuickCreateKaitanHint(`Mengikuti PIC (${pic.nama_lengkap}).`);
     } else {
@@ -822,8 +822,8 @@ export const BookingFormPage = ({ showBrandColumn = false }) => {
           no_hp: newJamaah.no_hp,
           status: newJamaah.status,
           kaitan_status: newJamaah.kaitan_status,
-          direkrut_oleh_akun_id: newJamaah.direkrut_oleh_akun_id,
-          direkrut_oleh_nama: newJamaah.direkrut_oleh_nama,
+          upline_akun_id: newJamaah.upline_akun_id,
+          upline_nama: newJamaah.upline_nama,
           created_at: newJamaah.created_at
         }
       ]);

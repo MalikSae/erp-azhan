@@ -39,12 +39,12 @@ func siapkanSimUpline(t *testing.T, tx *sql.Tx) simUpline {
 	s.gibran = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Gibran", StatusAgen: "aktif"})
 	s.malik = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Malik", StatusAgen: "aktif"})
 	s.yusuf = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Yusuf", StatusAgen: "aktif"})
-	s.rudi = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Rudi", Direkrut: s.hannah})
-	akunRina := testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AkunRina", Direkrut: s.hannah})
-	akunSiti := testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AkunSiti", Direkrut: s.gibran})
+	s.rudi = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Rudi", Upline: s.hannah})
+	akunRina := testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AkunRina", Upline: s.hannah})
+	akunSiti := testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AkunSiti", Upline: s.gibran})
 
 	jamaah := func(nama string, agen int64, sumber string) int64 {
-		id := testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: nama, Direkrut: agen})
+		id := testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: nama, Upline: agen})
 		testdb.Exec(t, tx, `UPDATE jamaah SET kaitan_sumber = ? WHERE id = ?`, sumber, id)
 		return id
 	}
@@ -166,7 +166,7 @@ func TestGantiUplineMengabaikanBookingDraft(t *testing.T) {
 	ctx := context.Background()
 	s := siapkanSimUpline(t, tx)
 
-	eko := testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Eko", Direkrut: s.hannah})
+	eko := testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Eko", Upline: s.hannah})
 	testdb.Exec(t, tx, `UPDATE jamaah SET kaitan_sumber = 'jalur2' WHERE id = ?`, eko)
 	draft, _ := testdb.NewBookingPax(t, tx, s.sched, "draft", 1000, testdb.Pax{JamaahID: eko})
 	testdb.Exec(t, tx, `UPDATE bookings SET customer_account_id = NULL WHERE id = ?`, draft)

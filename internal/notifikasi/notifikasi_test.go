@@ -46,7 +46,7 @@ func TestKotakMasukDanEvent(t *testing.T) {
 
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenNotifQzp", StatusAgen: "aktif"})
 	pemilik := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "PemilikNotifQzp"})
-	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahNotifQzp", Direkrut: agen})
+	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahNotifQzp", Upline: agen})
 	b, _ := testdb.NewBookingPax(t, tx, jadwal, "dp", 10000000, testdb.Pax{JamaahID: j})
 	testdb.Exec(t, tx, `UPDATE bookings SET customer_account_id = ? WHERE id = ?`, pemilik, b)
 
@@ -255,7 +255,7 @@ func TestKomisiTersediaBookingBatalSetelahLunas(t *testing.T) {
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenKomisiTersediaQzp", StatusAgen: "aktif"})
 
 	komisi := func(status string, batal bool) {
-		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahKomisi" + status + "Qzp", Direkrut: agen})
+		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahKomisi" + status + "Qzp", Upline: agen})
 		b, pax := testdb.NewBookingPax(t, tx, jadwal, status, 1000, testdb.Pax{JamaahID: j})
 		dibatalkan := any(nil)
 		if batal {
@@ -285,7 +285,7 @@ func TestHoldSeatAgenPerekrut(t *testing.T) {
 	now := time.Now()
 	jadwal, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenHoldQzp", StatusAgen: "aktif"})
-	pemesan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "PemesanHoldQzp", Direkrut: agen})
+	pemesan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "PemesanHoldQzp", Upline: agen})
 	booking := func(buatanAgen any) {
 		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahHoldQzp"})
 		b, _ := testdb.NewBookingPax(t, tx, jadwal, "baru", 1000, testdb.Pax{JamaahID: j})

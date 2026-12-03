@@ -113,12 +113,12 @@ func TestRingkasMarketing(t *testing.T) {
 	seatAwal := cariSeat(t, awal, sched)
 
 	rudi := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Rudi", StatusAgen: "aktif"})
-	budi := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Budi", Direkrut: rudi})
+	budi := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Budi", Upline: rudi})
 	siti := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Siti"})
 	ahmad := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", TanpaAgen: true})
 	rina := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Rina"})
 	dewi := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Dewi"})
-	yusuf := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Yusuf", Direkrut: rudi})
+	yusuf := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Yusuf", Upline: rudi})
 
 	_, paxDP := testdb.NewBookingPax(t, tx, sched, "dp", 4_000_000,
 		testdb.Pax{JamaahID: budi}, testdb.Pax{JamaahID: siti}, testdb.Pax{JamaahID: ahmad}, testdb.Pax{JamaahID: rina})

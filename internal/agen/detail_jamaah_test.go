@@ -18,7 +18,7 @@ func TestDetailJamaahAgen(t *testing.T) {
 
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenDetailQzp", StatusAgen: "aktif"})
 	agenLain := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenLainQzp", StatusAgen: "aktif"})
-	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahDetailQzp", Direkrut: agen, NIK: "9900000000000001"})
+	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahDetailQzp", Upline: agen, NIK: "9900000000000001"})
 	testdb.Exec(t, tx, `UPDATE jamaah SET tempat_lahir='Depok', tanggal_lahir='1990-01-01', no_hp='081200001111', dibuat_oleh_akun_id=? WHERE id=?`, agen, j1)
 	b1, pax1 := testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: j1})
 	testdb.Exec(t, tx, `UPDATE booking_pax SET progress_visa=1 WHERE id=?`, pax1[0])

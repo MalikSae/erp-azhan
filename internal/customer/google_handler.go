@@ -73,7 +73,7 @@ func (r *Repository) CreateGoogle(ctx context.Context, brandID int64, nama, emai
 		return nil, err
 	}
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, google_sub, direkrut_oleh_akun_id,
+		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, google_sub, upline_akun_id,
 		 jenis_kelamin, domisili, tanggal_lahir, email_verified_at) VALUES (?,?,?,?,?,NULL,?,?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NOW())`,
 		brandID, nama, strings.TrimSpace(email), NormalizeEmail(email), noHP, sub, nullableAgen(agenID),
 		bio.JenisKelamin, bio.Domisili, bio.TanggalLahir)

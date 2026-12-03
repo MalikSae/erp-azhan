@@ -33,21 +33,21 @@ func TestPortalAppAgen(t *testing.T) {
 	jadwal, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenAppQzp", StatusAgen: "aktif"})
-	binaanAktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanSatuQzp", StatusAgen: "aktif", Upline: agen, Direkrut: agen})
-	binaanRintis := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanDuaQzp", StatusAgen: "aktif", Upline: agen, Direkrut: agen})
-	binaanMati := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanTigaQzp", StatusAgen: "nonaktif", Upline: agen, Direkrut: agen})
+	binaanAktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanSatuQzp", StatusAgen: "aktif", Upline: agen})
+	binaanRintis := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanDuaQzp", StatusAgen: "aktif", Upline: agen})
+	binaanMati := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanTigaQzp", StatusAgen: "nonaktif", Upline: agen})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET domisili = 'Kota Depok', disetujui_agen_at = '2099-01-02 09:00:00' WHERE id = ?`, binaanAktif)
 
 	// Jamaah agen: satu booking DP, satu lunas yang sudah berangkat, satu booking baru (tidak dihitung).
-	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppSatuQzp", Direkrut: agen})
-	j2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppDuaQzp", Direkrut: agen})
-	j3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppTigaQzp", Direkrut: agen})
+	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppSatuQzp", Upline: agen})
+	j2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppDuaQzp", Upline: agen})
+	j3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahAppTigaQzp", Upline: agen})
 	b1, pax1 := testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: j1})
 	testdb.NewBookingPax(t, tx, jadwal, "baru", 1000, testdb.Pax{JamaahID: j3})
 	jadwalLalu := jadwalLainBrand(t, tx, brand, jadwal, "2099-05-01")
 	testdb.NewBookingPax(t, tx, jadwalLalu, "lunas", 1000, testdb.Pax{JamaahID: j2})
 	// Jamaah binaan aktif: satu booking DP di paket yang belum berangkat.
-	jb := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanQzp", Direkrut: binaanAktif})
+	jb := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanQzp", Upline: binaanAktif})
 	testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: jb})
 
 	data, err := listDataJamaah(ctx, tx, agen, now)

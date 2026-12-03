@@ -16,8 +16,7 @@ type pemesan struct {
 	agen     bool
 	nikAgen  string
 	jamaahID int64 // jamaah tertaut ke akun; 0 bila tidak ada
-	// uplineID: upline_akun_id akun (kolom keagenan, bukan direkrut_oleh_akun_id), aktif atau nonaktif.
-	// Satu semantik dengan agen.UplineAkun. 0 bila tidak ada.
+	// uplineID: upline_akun_id akun, aktif atau nonaktif; sama dengan agen.UplineAkun. 0 bila tidak ada.
 	uplineID int64
 }
 
@@ -105,9 +104,6 @@ func isiNIKPemesanAgen(ctx context.Context, tx *sql.Tx, p pemesan, req *BookingR
 // Pemesan agen aktif: pemilik kunci = pemesan. Jamaah diri pemesan dikunci ke upline_akun_id pemesan, aktif atau
 // nonaktif. Pemesan bukan agen: akun yang ikut berangkat lebih dulu mengikuti pemilik kunci jamaahnya
 // (IkatAkunDariJamaah), lalu semua jamaah dikunci ke upline akun (UplineAkun).
-//
-// Awas: upline punya dua kolom (direkrut_oleh_akun_id dan upline_akun_id). Cabang agen membaca upline_akun_id,
-// cabang akun biasa membaca direkrut_oleh_akun_id lewat UplineAkun; keduanya satu konsep.
 func kunciJamaahPemesan(ctx context.Context, tx *sql.Tx, p pemesan, picJamaahID int64, pemesanIkut bool, jamaahIDs []int64) (int64, error) {
 	if p.agen {
 		for _, id := range jamaahIDs {

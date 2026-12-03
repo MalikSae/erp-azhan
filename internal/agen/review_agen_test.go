@@ -20,9 +20,9 @@ func TestUplineAkun(t *testing.T) {
 	aktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Aktif", StatusAgen: "aktif"})
 	nonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nonaktif", StatusAgen: "nonaktif"})
 	bukanAgen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BukanAgen"})
-	uplineAktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z1", Direkrut: aktif})
-	uplineNonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z2", Direkrut: nonaktif})
-	uplineBukanAgen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z3", Direkrut: bukanAgen})
+	uplineAktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z1", Upline: aktif})
+	uplineNonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z2", Upline: nonaktif})
+	uplineBukanAgen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z3", Upline: bukanAgen})
 	tanpaUpline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z4"})
 	for _, c := range []struct {
 		nama       string
@@ -49,12 +49,12 @@ func TestIkatAkunDariJamaahHanyaBukanAgen(t *testing.T) {
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})
 	bukanAgen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemesan"})
 	agenTanpaUpline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenZ", StatusAgen: "aktif"})
-	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Diri Pemesan", Direkrut: x})
-	j2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Diri Agen Z", Direkrut: x})
+	j1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Diri Pemesan", Upline: x})
+	j2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Diri Agen Z", Upline: x})
 
 	upline := func(akun int64) sql.NullInt64 {
 		var v sql.NullInt64
-		must(t, "baca upline", tx.QueryRow(`SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&v))
+		must(t, "baca upline", tx.QueryRow(`SELECT upline_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&v))
 		return v
 	}
 	jumlahLog := func(akun int64) int {
@@ -117,8 +117,8 @@ func fixturePindahKomisi(t *testing.T, tx *sql.Tx) (brand, uplineLama, lama, jam
 	var sched int64
 	sched, brand = testdb.Schedule(t, tx, testdb.ScheduleOpts{KomisiLangsung: rp(500_000), BonusPembinaan: rp(100_000), BerangkatTanggal: "2000-01-01"})
 	uplineLama = testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineLama", StatusAgen: "aktif"})
-	lama = testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenLama", StatusAgen: "aktif", Direkrut: uplineLama, Upline: uplineLama})
-	jamaah = testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Direkrut: lama})
+	lama = testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenLama", StatusAgen: "aktif", Upline: uplineLama})
+	jamaah = testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Upline: lama})
 	booking, _ = testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaah})
 	must(t, "snapshot", komisi.SnapshotNominal(ctx, tx, booking))
 	testdb.Exec(t, tx, `UPDATE bookings SET status='lunas' WHERE id=?`, booking)

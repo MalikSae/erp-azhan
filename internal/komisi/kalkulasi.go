@@ -30,7 +30,7 @@ type querier interface {
 type paxKomisi struct {
 	paxID                 int64
 	jamaahID              int64
-	penerimaLangsungID    sql.NullInt64 // akun penerima komisi langsung: pemilik kunci jamaah (jamaah.direkrut_oleh_akun_id); pada booking pribadi agen, upline agen itu
+	penerimaLangsungID    sql.NullInt64 // akun penerima komisi langsung: pemilik kunci jamaah (jamaah.upline_akun_id); pada booking pribadi agen, upline agen itu
 	penerimaLangsungAktif bool
 	uplineID              sql.NullInt64 // upline akun agen tsb (customer_accounts.upline_akun_id)
 	uplineAktif           bool
@@ -171,7 +171,7 @@ func positive(v sql.NullFloat64) bool { return v.Valid && v.Float64 > 0 }
 // Booking pribadi agen: agen tidak mendapat komisi dari booking dirinya sendiri. Pax dianggap "diri agen" bila ditandai "Saya sendiri"
 // (booking_pax.saya_sendiri_akun_id) atau jamaahnya tertaut ke akun (customer_accounts.jamaah_id), jalur booking apa pun.
 // NIK yang sama dengan nik_agen bukan lagi penentu (docs/adr/0004-diri-agen-dan-akun-jamaah.md). Penerima komisi langsung untuk pax diri:
-//   - jamaah terikat_agen dengan pemilik kunci bukan akun itu sendiri: pemilik kunci (jamaah.direkrut_oleh_akun_id);
+//   - jamaah terikat_agen dengan pemilik kunci bukan akun itu sendiri: pemilik kunci (jamaah.upline_akun_id);
 //   - selain itu, akun agen aktif atau nonaktif: upline agen (upline_akun_id), termasuk jamaah diri yang tanpa_agen
 //     (sejak migrasi 158 status itu juga mencakup bekas belum_ditentukan);
 //   - pax bukan diri yang tanpa_agen: tidak ada komisi.
@@ -186,11 +186,11 @@ const joinPenerimaSQL = `
 		LEFT JOIN customer_accounts diri ON diri.id = COALESCE(bp.saya_sendiri_akun_id,
 		     (SELECT ca.id FROM customer_accounts ca WHERE ca.jamaah_id = j.id LIMIT 1))
 		LEFT JOIN customer_accounts a ON a.id = CASE
-		     WHEN diri.id IS NULL THEN IF(j.kaitan_status = 'tanpa_agen', NULL, j.direkrut_oleh_akun_id)
-		     WHEN j.kaitan_status = 'terikat_agen' AND j.direkrut_oleh_akun_id <> diri.id THEN j.direkrut_oleh_akun_id
+		     WHEN diri.id IS NULL THEN IF(j.kaitan_status = 'tanpa_agen', NULL, j.upline_akun_id)
+		     WHEN j.kaitan_status = 'terikat_agen' AND j.upline_akun_id <> diri.id THEN j.upline_akun_id
 		     WHEN diri.status_agen IN ('aktif','nonaktif') THEN diri.upline_akun_id
 		     ELSE NULL END
-		LEFT JOIN customer_accounts u ON u.id = a.upline_akun_id`
+		LEFT JOIN customer_accounts u ON u.id = a.upline_akun_id AND a.status_agen IN ('aktif','nonaktif')`
 
 // loadPax mengunci baris jamaah pax (FOR SHARE) agar kaitan agen yang dibaca
 // tetap berlaku sampai komisi tercatat: Ganti Kaitan Agen (C4) yang datang

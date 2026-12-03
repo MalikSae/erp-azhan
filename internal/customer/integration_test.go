@@ -511,12 +511,12 @@ func TestRegisterMengikatAkunKeAgenDariKodeReferral(t *testing.T) {
 			t.Fatalf("register %s: %d %s", k, rec.Code, rec.Body)
 		}
 		var id int64
-		var direkrut *int64
-		if err := db.QueryRow(`SELECT id, direkrut_oleh_akun_id FROM customer_accounts WHERE email_normal=?`, emails[k]).Scan(&id, &direkrut); err != nil {
+		var uplineAkun *int64
+		if err := db.QueryRow(`SELECT id, upline_akun_id FROM customer_accounts WHERE email_normal=?`, emails[k]).Scan(&id, &uplineAkun); err != nil {
 			t.Fatal(err)
 		}
-		if direkrut != nil {
-			return *direkrut
+		if uplineAkun != nil {
+			return *uplineAkun
 		}
 		return 0
 	}

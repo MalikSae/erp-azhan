@@ -16,9 +16,9 @@ func rp(v float64) *float64 { return &v }
 func kaitanOf(t *testing.T, tx *sql.Tx, jamaahID int64) (string, int64) {
 	t.Helper()
 	var status string
-	var direkrut sql.NullInt64
-	must(t, "baca kaitan", tx.QueryRow(`SELECT kaitan_status, direkrut_oleh_akun_id FROM jamaah WHERE id=?`, jamaahID).Scan(&status, &direkrut))
-	return status, direkrut.Int64
+	var uplineJamaah sql.NullInt64
+	must(t, "baca kaitan", tx.QueryRow(`SELECT kaitan_status, upline_akun_id FROM jamaah WHERE id=?`, jamaahID).Scan(&status, &uplineJamaah))
+	return status, uplineJamaah.Int64
 }
 
 func setKode(t *testing.T, tx *sql.Tx, agenID int64, kode string) {
@@ -80,7 +80,7 @@ func TestKunciJamaahDanUplineAkun(t *testing.T) {
 	}
 
 	// Akun yang diikat Adam saat dibuat lalu mengajukan diri menjadi agen: upline-nya Adam.
-	akunNuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunNuh", Direkrut: adam})
+	akunNuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunNuh", Upline: adam})
 	must(t, "ajukan", ajukanTx(ctx, tx, akunNuh, ajuan))
 	must(t, "setujui", setujuiTx(ctx, tx, akunNuh, &brand, adminID))
 	var upline sql.NullInt64
@@ -107,7 +107,7 @@ func TestIkatRombongan(t *testing.T) {
 
 	baru1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Baru1"})
 	baru2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Baru2"})
-	milikY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "MilikY", Direkrut: y})
+	milikY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "MilikY", Upline: y})
 	must(t, "rombongan", IkatRombongan(ctx, tx, []int64{baru1, baru2, milikY}, x, SumberJalur1, 0))
 	for _, j := range []int64{baru1, baru2} {
 		if _, by := kaitanOf(t, tx, j); by != x {
@@ -133,7 +133,7 @@ func TestIkatRombonganBookingIkutKunciPIC(t *testing.T) {
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})
-	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Direkrut: x})
+	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Upline: x})
 	anggota := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Anggota"})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 2000, testdb.Pax{JamaahID: pic}, testdb.Pax{JamaahID: anggota})
 	must(t, "ikat booking", IkatRombonganBooking(ctx, tx, b))
@@ -151,8 +151,8 @@ func TestJalur3PerPax(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Direkrut: adam, Upline: adam})
-	hud := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Hud", StatusAgen: "aktif", Direkrut: nuh, Upline: nuh})
+	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
+	hud := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Hud", StatusAgen: "aktif", Upline: nuh})
 	biasa := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Biasa"})
 
 	umar := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Umar"})

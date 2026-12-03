@@ -13,7 +13,7 @@ import (
 )
 
 // Prospek agen (docs/spek/SPEK-PROSPEK-AGEN-2026-11-25.md): akun yang daftar lewat tautan agen
-// (customer_accounts.direkrut_oleh_akun_id = agen) dan belum sampai DP. Hanya kontak akun pemesan yang dibuka;
+// (customer_accounts.upline_akun_id = agen) dan belum sampai DP. Hanya kontak akun pemesan yang dibuka;
 // NIK, nama tiap jamaah, dan dokumen tidak. Booking buatan agen sendiri tidak ikut (sudah di Booking Saya).
 
 // Tahap prospek.
@@ -64,7 +64,7 @@ func prospekAgen(ctx context.Context, q querier, agenID int64, now time.Time) ([
 		FROM bookings b
 		JOIN customer_accounts a ON a.id = b.customer_account_id
 		JOIN schedules s ON s.id = b.schedule_id
-		WHERE a.direkrut_oleh_akun_id = ? AND a.dihapus_at IS NULL AND b.status = 'baru' AND b.created_at >= ?
+		WHERE a.upline_akun_id = ? AND a.dihapus_at IS NULL AND b.status = 'baru' AND b.created_at >= ?
 		  AND (b.dibuat_oleh_agen_akun_id IS NULL OR b.dibuat_oleh_agen_akun_id <> ?)`, agenID, batas, agenID)
 	if err != nil {
 		return nil, fmt.Errorf("agen: prospek booking: %w", err)
@@ -109,7 +109,7 @@ func prospekAgen(ctx context.Context, q querier, agenID int64, now time.Time) ([
 	rows2, err := q.QueryContext(ctx, `
 		SELECT a.id, a.nama_lengkap, COALESCE(a.no_hp, ''), a.created_at
 		FROM customer_accounts a
-		WHERE a.direkrut_oleh_akun_id = ? AND a.dihapus_at IS NULL AND a.created_at >= ?
+		WHERE a.upline_akun_id = ? AND a.dihapus_at IS NULL AND a.created_at >= ?
 		  AND a.status_agen = 'tidak_aktif'
 		  AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.customer_account_id = a.id)`, agenID, batas)
 	if err != nil {

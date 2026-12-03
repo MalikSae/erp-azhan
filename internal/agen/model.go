@@ -101,7 +101,7 @@ type Pengajuan struct {
 	TanggalLahir *string     `json:"tanggal_lahir"` // YYYY-MM-DD
 	SetujuSKAt   *time.Time  `json:"menyetujui_syarat_ketentuan_agen_at"`
 	DiajukanAt   *time.Time  `json:"diajukan_agen_at"`
-	DirekrutOleh *string     `json:"direkrut_oleh_nama"`
+	UplineNama *string     `json:"upline_nama"`
 	Pembayaran   *Pembayaran `json:"pembayaran"`
 	// NIKMasked dan PeringatanNIK untuk admin: NIK pendaftar sudah tercatat atas nama lain, atau jamaahnya terkunci ke agen lain.
 	NIKMasked     string   `json:"nik_masked"`

@@ -16,7 +16,7 @@ import (
 func TestAuditSelfBookingDuplicateMember(t *testing.T) {
 	tx, scheduleID, brandID, agentID := setupAgenBooking(t)
 	nikMember := nikUji()
-	member := testdb.NewJamaah(t, tx, brandID, testdb.JamaahOpts{Nama: "Audit shared member", Direkrut: agentID, NIK: nikMember})
+	member := testdb.NewJamaah(t, tx, brandID, testdb.JamaahOpts{Nama: "Audit shared member", Upline: agentID, NIK: nikMember})
 	for i := 0; i < 2; i++ {
 		req := BookingRequest{ScheduleID: scheduleID, PemesanTidakIkut: true, PIC: PICInput{NamaLengkap: "Audit PIC", NoHP: nomorUji(800 + i), JenisKelamin: "L", RoomType: "Quad"}, Anggota: []AnggotaInput{{JamaahID: &member, NamaLengkap: "Audit shared member (uji)", JenisKelamin: "L", PaxType: "reguler", RoomType: quad(), NIK: &nikMember}}}
 		_, err := processBookingTx(context.Background(), tx, brandID, req, inisiatorAgen(agentID))
@@ -146,7 +146,7 @@ func TestAuditSelfBookingExistingAdultAsInfant(t *testing.T) {
 	tx, scheduleID, brandID, agentID := setupAgenBooking(t)
 	departure := time.Now().AddDate(0, 2, 0).Format("2006-01-02")
 	testdb.Exec(t, tx, `UPDATE schedules SET berangkat_tanggal=?,harga_infant=0 WHERE id=?`, departure, scheduleID)
-	member := testdb.NewJamaah(t, tx, brandID, testdb.JamaahOpts{Nama: "Audit adult", Direkrut: agentID})
+	member := testdb.NewJamaah(t, tx, brandID, testdb.JamaahOpts{Nama: "Audit adult", Upline: agentID})
 	testdb.Exec(t, tx, `UPDATE jamaah SET tanggal_lahir='1990-01-01' WHERE id=?`, member)
 	suppliedDOB := time.Now().AddDate(0, -6, 0).Format("2006-01-02")
 	req := BookingRequest{ScheduleID: scheduleID, PemesanTidakIkut: true, PIC: PICInput{NamaLengkap: "Audit infant PIC", NoHP: nomorUji(950), JenisKelamin: "L", RoomType: "Quad"}, Anggota: []AnggotaInput{{JamaahID: &member, NamaLengkap: "Audit adult (uji)", JenisKelamin: "L", PaxType: "infant", TanggalLahir: &suppliedDOB}}}

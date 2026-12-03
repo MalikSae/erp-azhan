@@ -16,10 +16,10 @@ func TestKomisiPembinaanTersamarDiPortal(t *testing.T) {
 	ctx := context.Background()
 	jadwal, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 	upline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineSamarQzp", StatusAgen: "aktif"})
-	downline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "DownlineSamarQzp", StatusAgen: "aktif", Upline: upline, Direkrut: upline})
+	downline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "DownlineSamarQzp", StatusAgen: "aktif", Upline: upline})
 
-	jSendiri := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Sendiri Qzp", Direkrut: upline})
-	jDownline := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Downline Qzp", Direkrut: downline})
+	jSendiri := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Sendiri Qzp", Upline: upline})
+	jDownline := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Downline Qzp", Upline: downline})
 	bSendiri, paxSendiri := testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: jSendiri})
 	bDownline, paxDownline := testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: jDownline})
 	testdb.Exec(t, tx, `INSERT INTO transaksi_komisi (brand_id, akun_penerima_id, jamaah_sumber_id, booking_id, booking_pax_id, jenis, nominal, created_at)

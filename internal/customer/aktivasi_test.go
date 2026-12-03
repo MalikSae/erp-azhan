@@ -151,9 +151,9 @@ func (f *fxAkt) bersihkan() {
 	ex(`DELETE FROM jamaah_aktivasi_log WHERE brand_id = ` + strconv.FormatInt(f.brand, 10) + ` AND dibuat_pada >= '` + f.mulai.Format("2006-01-02 15:04:05") + `'`)
 	ex(`DELETE FROM booking_pax WHERE booking_id IN (` + f.ids(f.bookings) + `)`)
 	ex(`DELETE FROM bookings WHERE id IN (` + f.ids(f.bookings) + `)`)
-	ex(`UPDATE jamaah SET direkrut_oleh_akun_id = NULL, dibuat_oleh_akun_id = NULL WHERE id IN (` + f.ids(f.jamaah) + `)`)
+	ex(`UPDATE jamaah SET upline_akun_id = NULL, dibuat_oleh_akun_id = NULL WHERE id IN (` + f.ids(f.jamaah) + `)`)
 	ex(`DELETE FROM jamaah WHERE id IN (` + f.ids(f.jamaah) + `)`)
-	ex(`UPDATE customer_accounts SET direkrut_oleh_akun_id = NULL, upline_akun_id = NULL, jamaah_id = NULL WHERE id IN (` + f.ids(f.akun) + `)`)
+	ex(`UPDATE customer_accounts SET upline_akun_id = NULL, upline_akun_id = NULL, jamaah_id = NULL WHERE id IN (` + f.ids(f.akun) + `)`)
 	ex(`DELETE FROM notifikasi WHERE akun_id IN (` + f.ids(f.akun) + `)`)
 	ex(`DELETE FROM akun_kaitan_log WHERE akun_id IN (` + f.ids(f.akun) + `)`)
 	ex(`DELETE FROM customer_accounts WHERE id IN (` + f.ids(f.akun) + `)`)
@@ -180,10 +180,10 @@ func (f *fxAkt) agen(status string) int64 {
 	return id
 }
 
-func (f *fxAkt) akunBiasa(direkrut int64) int64 {
+func (f *fxAkt) akunBiasa(uplineAkun int64) int64 {
 	var id int64
 	f.tx(func(tx *sql.Tx) {
-		id = testdb.NewAkun(f.t, tx, f.brand, testdb.AkunOpts{Nama: "AkunAkt", Direkrut: direkrut})
+		id = testdb.NewAkun(f.t, tx, f.brand, testdb.AkunOpts{Nama: "AkunAkt", Upline: uplineAkun})
 	})
 	f.akun = append(f.akun, id)
 	return id
@@ -209,7 +209,7 @@ func (f *fxAkt) booking(status string, kunci int64, tanpaAgen bool) bk {
 	var r bk
 	r.nik = f.nikBaru()
 	f.tx(func(tx *sql.Tx) {
-		r.jamaahID = testdb.NewJamaah(f.t, tx, f.brand, testdb.JamaahOpts{Nama: "Jamaah Aktivasi", Direkrut: kunci, TanpaAgen: tanpaAgen, NIK: r.nik})
+		r.jamaahID = testdb.NewJamaah(f.t, tx, f.brand, testdb.JamaahOpts{Nama: "Jamaah Aktivasi", Upline: kunci, TanpaAgen: tanpaAgen, NIK: r.nik})
 		testdb.Exec(f.t, tx, `UPDATE jamaah SET jenis_kelamin='P', tanggal_lahir='1990-02-03' WHERE id=?`, r.jamaahID)
 		var pax []int64
 		r.bookingID, pax = testdb.NewBookingPax(f.t, tx, f.sched, status, 1000, testdb.Pax{JamaahID: r.jamaahID})
@@ -269,15 +269,15 @@ func (f *fxAkt) cekBody(b bk) map[string]any {
 	return map[string]any{"brand_id": f.brand, "kode_booking": b.kode, "nik": b.nik}
 }
 
-func (f *fxAkt) akunDariJamaah(jamaahID int64) (id int64, direkrut sql.NullInt64) {
-	err := f.db.QueryRow(`SELECT id, direkrut_oleh_akun_id FROM customer_accounts WHERE jamaah_id=?`, jamaahID).Scan(&id, &direkrut)
+func (f *fxAkt) akunDariJamaah(jamaahID int64) (id int64, uplineAkun sql.NullInt64) {
+	err := f.db.QueryRow(`SELECT id, upline_akun_id FROM customer_accounts WHERE jamaah_id=?`, jamaahID).Scan(&id, &uplineAkun)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, sql.NullInt64{}
 	}
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return id, direkrut
+	return id, uplineAkun
 }
 
 func (f *fxAkt) hitungJumlah(jenis string) int {
@@ -352,18 +352,18 @@ func TestAktivasiCekDanSimpanPublik(t *testing.T) {
 	f.akun = append(f.akun, out.Account.ID)
 	cekEventDaftar(t, f.db, out.Account.ID)
 
-	var jamaahID, direkrut sql.NullInt64
+	var jamaahID, uplineAkun sql.NullInt64
 	var nama, jk, lahir string
-	if err := f.db.QueryRow(`SELECT jamaah_id, direkrut_oleh_akun_id, nama_lengkap, jenis_kelamin, DATE_FORMAT(tanggal_lahir,'%Y-%m-%d')
-		FROM customer_accounts WHERE id=?`, out.Account.ID).Scan(&jamaahID, &direkrut, &nama, &jk, &lahir); err != nil {
+	if err := f.db.QueryRow(`SELECT jamaah_id, upline_akun_id, nama_lengkap, jenis_kelamin, DATE_FORMAT(tanggal_lahir,'%Y-%m-%d')
+		FROM customer_accounts WHERE id=?`, out.Account.ID).Scan(&jamaahID, &uplineAkun, &nama, &jk, &lahir); err != nil {
 		t.Fatal(err)
 	}
-	if jamaahID.Int64 != b.jamaahID || direkrut.Int64 != K || nama != "Jamaah Aktivasi (uji)" || jk != "P" || lahir != "1990-02-03" {
-		t.Fatalf("akun: jamaah=%v direkrut=%v nama=%q jk=%q lahir=%q", jamaahID, direkrut, nama, jk, lahir)
+	if jamaahID.Int64 != b.jamaahID || uplineAkun.Int64 != K || nama != "Jamaah Aktivasi (uji)" || jk != "P" || lahir != "1990-02-03" {
+		t.Fatalf("akun: jamaah=%v uplineAkun=%v nama=%q jk=%q lahir=%q", jamaahID, uplineAkun, nama, jk, lahir)
 	}
 	var kaitan string
 	var kunci int64
-	_ = f.db.QueryRow(`SELECT kaitan_status, direkrut_oleh_akun_id FROM jamaah WHERE id=?`, b.jamaahID).Scan(&kaitan, &kunci)
+	_ = f.db.QueryRow(`SELECT kaitan_status, upline_akun_id FROM jamaah WHERE id=?`, b.jamaahID).Scan(&kaitan, &kunci)
 	if kaitan != "terikat_agen" || kunci != K {
 		t.Fatalf("kunci jamaah berubah: %s %d", kaitan, kunci)
 	}
@@ -809,12 +809,12 @@ func TestAktivasiKodeAgen(t *testing.T) {
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
 		}
-		id, direkrut := f.akunDariJamaah(b.jamaahID)
+		id, uplineAkun := f.akunDariJamaah(b.jamaahID)
 		var kaitan string
 		var dir sql.NullInt64
-		_ = f.db.QueryRow(`SELECT kaitan_status, direkrut_oleh_akun_id FROM jamaah WHERE id=?`, b.jamaahID).Scan(&kaitan, &dir)
-		if id == 0 || direkrut.Valid || kaitan != "tanpa_agen" || dir.Valid {
-			t.Fatalf("akun=%d direkrut=%v kaitan=%s jamaah.direkrut=%v", id, direkrut, kaitan, dir)
+		_ = f.db.QueryRow(`SELECT kaitan_status, upline_akun_id FROM jamaah WHERE id=?`, b.jamaahID).Scan(&kaitan, &dir)
+		if id == 0 || uplineAkun.Valid || kaitan != "tanpa_agen" || dir.Valid {
+			t.Fatalf("akun=%d uplineAkun=%v kaitan=%s jamaah.uplineAkun=%v", id, uplineAkun, kaitan, dir)
 		}
 	}
 	t.Run("tanpa agen: kode ketik diabaikan, akun tanpa upline", func(t *testing.T) {
@@ -844,9 +844,9 @@ func TestAktivasiKodeAgen(t *testing.T) {
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
 		}
-		_, direkrut := f.akunDariJamaah(b.jamaahID)
-		if direkrut.Int64 != K {
-			t.Fatalf("direkrut = %v, mau pemilik kunci %d", direkrut, K)
+		_, uplineAkun := f.akunDariJamaah(b.jamaahID)
+		if uplineAkun.Int64 != K {
+			t.Fatalf("uplineAkun = %v, mau pemilik kunci %d", uplineAkun, K)
 		}
 	})
 	t.Run("pemilik kunci nonaktif tetap mengikat", func(t *testing.T) {
@@ -856,9 +856,9 @@ func TestAktivasiKodeAgen(t *testing.T) {
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
 		}
-		_, direkrut := f.akunDariJamaah(b.jamaahID)
-		if direkrut.Int64 != N {
-			t.Fatalf("direkrut = %v, mau %d", direkrut, N)
+		_, uplineAkun := f.akunDariJamaah(b.jamaahID)
+		if uplineAkun.Int64 != N {
+			t.Fatalf("uplineAkun = %v, mau %d", uplineAkun, N)
 		}
 	})
 }
@@ -920,7 +920,7 @@ func TestAktivasiAkunBaruUplineDariKunci(t *testing.T) {
 		}
 		akun, d := f.akunDariJamaah(b.jamaahID)
 		if akun == 0 || d.Int64 != K {
-			t.Fatalf("akun=%d direkrut=%v", akun, d)
+			t.Fatalf("akun=%d uplineAkun=%v", akun, d)
 		}
 		var n int
 		_ = f.db.QueryRow(`SELECT COUNT(*) FROM akun_kaitan_log WHERE akun_id=? AND alasan='aktivasi akun'`, akun).Scan(&n)
@@ -938,7 +938,7 @@ func TestAktivasiAkunBaruUplineDariKunci(t *testing.T) {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
 		}
 		if _, d := f.akunDariJamaah(b.jamaahID); d.Int64 != Kn {
-			t.Fatalf("direkrut=%v", d)
+			t.Fatalf("uplineAkun=%v", d)
 		}
 	})
 	t.Run("akun yang sudah terdaftar tidak bisa didaftarkan sebagai jamaah", func(t *testing.T) {
@@ -959,9 +959,9 @@ func TestAktivasiAkunBaruUplineDariKunci(t *testing.T) {
 			t.Fatalf("WA sama: %d %s", rec.Code, rec.Body)
 		}
 		var d sql.NullInt64
-		_ = f.db.QueryRow(`SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, lama).Scan(&d)
+		_ = f.db.QueryRow(`SELECT upline_akun_id FROM customer_accounts WHERE id=?`, lama).Scan(&d)
 		if tertautKe(lama).Valid || d.Valid {
-			t.Fatalf("akun lama berubah: tertaut=%v direkrut=%v", tertautKe(lama), d)
+			t.Fatalf("akun lama berubah: tertaut=%v uplineAkun=%v", tertautKe(lama), d)
 		}
 		if id, _ := f.akunDariJamaah(b.jamaahID); id != 0 {
 			t.Fatal("jamaah tertaut walau pendaftaran ditolak")

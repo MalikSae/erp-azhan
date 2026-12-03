@@ -46,7 +46,7 @@ func newFixtureKodeAgen(t *testing.T) *fixtureKodeAgen {
 	t.Cleanup(func() {
 		pola := "kodeagen-%-" + f.sfx + "@example.com"
 		_, _ = db.Exec(`DELETE s FROM customer_sessions s JOIN customer_accounts a ON a.id = s.account_id WHERE a.email_normal LIKE ?`, pola)
-		_, _ = db.Exec(`DELETE FROM customer_accounts WHERE email_normal LIKE ? AND direkrut_oleh_akun_id IS NOT NULL`, pola)
+		_, _ = db.Exec(`DELETE FROM customer_accounts WHERE email_normal LIKE ? AND upline_akun_id IS NOT NULL`, pola)
 		_, _ = db.Exec(`DELETE FROM customer_accounts WHERE email_normal LIKE ?`, pola)
 	})
 	return f
@@ -76,11 +76,11 @@ func (f *fixtureKodeAgen) kode(p string) string {
 	return strings.ToUpper(p + f.sfx[len(f.sfx)-5:])
 }
 
-// upline membaca direkrut_oleh_akun_id akun; ada=false bila akun tidak dibuat.
+// upline membaca upline_akun_id akun; ada=false bila akun tidak dibuat.
 func (f *fixtureKodeAgen) upline(t *testing.T, k string) (id int64, ada bool) {
 	t.Helper()
 	var d sql.NullInt64
-	err := f.db.QueryRow(`SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE email_normal = ?`, f.email(k)).Scan(&d)
+	err := f.db.QueryRow(`SELECT upline_akun_id FROM customer_accounts WHERE email_normal = ?`, f.email(k)).Scan(&d)
 	if err == sql.ErrNoRows {
 		return 0, false
 	}

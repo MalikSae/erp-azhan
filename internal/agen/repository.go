@@ -242,9 +242,8 @@ func nikAgenPengajuan(ctx context.Context, tx *sql.Tx, akunID, brandID int64, is
 
 // akunJamaah melaporkan akun jamaah untuk pendaftaran agen (keputusan 14 November 2026, dipersempit E3):
 //   - akun punya booking sendiri dengan pembayaran minimal DP (status dp atau lunas, termasuk yang sudah berangkat); atau
-//   - akun hasil aktivasi: jamaah tertaut terikat_agen dengan pemilik kunci terisi, upline akun sama dengan
-//     pemilik kunci itu (direkrut_oleh_akun_id; upline_akun_id bila sudah terisi), dan ada booking dp atau lunas
-//     yang memuat jamaah itu (pax aktif, bukan bayi).
+//   - akun hasil aktivasi: jamaah tertaut terikat_agen dengan upline terisi, upline akun sama dengan upline
+//     jamaah itu, dan ada booking dp atau lunas yang memuat jamaah itu (pax aktif, bukan bayi).
 //
 // Jamaah tanpa_agen tidak termasuk: akunnya lewat persetujuan admin.
 func akunJamaah(ctx context.Context, q querier, akunID int64) (bool, error) {
@@ -254,9 +253,8 @@ func akunJamaah(ctx context.Context, q querier, akunID int64) (bool, error) {
 		    OR EXISTS (
 		        SELECT 1 FROM customer_accounts c
 		        JOIN jamaah j ON j.id = c.jamaah_id
-		        WHERE c.id = ? AND j.kaitan_status = 'terikat_agen' AND j.direkrut_oleh_akun_id IS NOT NULL
-		          AND c.direkrut_oleh_akun_id = j.direkrut_oleh_akun_id
-		          AND (c.upline_akun_id IS NULL OR c.upline_akun_id = j.direkrut_oleh_akun_id)
+		        WHERE c.id = ? AND j.kaitan_status = 'terikat_agen' AND j.upline_akun_id IS NOT NULL
+		          AND c.upline_akun_id = j.upline_akun_id
 		          AND EXISTS (
 		              SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
 		              WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
@@ -293,7 +291,7 @@ func listPengajuan(ctx context.Context, db querier, brandID *int64) ([]Pengajuan
 		       j.foto_url, j.domisili, j.jenis_kelamin, DATE_FORMAT(j.tanggal_lahir, '%Y-%m-%d'), j.menyetujui_syarat_ketentuan_agen_at, j.diajukan_agen_at,
 		       rek.nama_lengkap, j.nik_agen
 		FROM customer_accounts j
-		LEFT JOIN customer_accounts rek ON rek.id = j.direkrut_oleh_akun_id
+		LEFT JOIN customer_accounts rek ON rek.id = j.upline_akun_id
 		WHERE (j.status_agen = 'pengajuan'
 		       OR EXISTS (
 		         SELECT 1 FROM pembayaran_pendaftaran_agen p
@@ -316,7 +314,7 @@ func listPengajuan(ctx context.Context, db querier, brandID *int64) ([]Pengajuan
 		var p Pengajuan
 		var nik sql.NullString
 		if err := rows.Scan(&p.AkunID, &p.BrandID, &p.NamaLengkap, &p.NoHP, &p.StatusAgen,
-			&p.FotoURL, &p.Domisili, &p.JenisKelamin, &p.TanggalLahir, &p.SetujuSKAt, &p.DiajukanAt, &p.DirekrutOleh, &nik); err != nil {
+			&p.FotoURL, &p.Domisili, &p.JenisKelamin, &p.TanggalLahir, &p.SetujuSKAt, &p.DiajukanAt, &p.UplineNama, &nik); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("agen.ListPengajuan scan: %w", err)
 		}
@@ -359,9 +357,9 @@ func peringatanNIK(ctx context.Context, q querier, brandID, akunID int64, nama, 
 		return peringatan, nil
 	}
 	var namaJamaah string
-	var direkrutOleh sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT nama_lengkap, direkrut_oleh_akun_id FROM jamaah WHERE brand_id = ? AND nik = ? LIMIT 1`,
-		brandID, nik).Scan(&namaJamaah, &direkrutOleh)
+	var uplineJamaah sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT nama_lengkap, upline_akun_id FROM jamaah WHERE brand_id = ? AND nik = ? LIMIT 1`,
+		brandID, nik).Scan(&namaJamaah, &uplineJamaah)
 	if errors.Is(err, sql.ErrNoRows) {
 		return peringatan, nil
 	}
@@ -371,7 +369,7 @@ func peringatanNIK(ctx context.Context, q querier, brandID, akunID int64, nama, 
 	if !strings.EqualFold(strings.TrimSpace(namaJamaah), strings.TrimSpace(nama)) {
 		peringatan = append(peringatan, fmt.Sprintf("NIK ini sudah tercatat sebagai jamaah atas nama %q, berbeda dengan nama akun", namaJamaah))
 	}
-	if direkrutOleh.Valid && direkrutOleh.Int64 != akunID {
+	if uplineJamaah.Valid && uplineJamaah.Int64 != akunID {
 		peringatan = append(peringatan, "Jamaah dengan NIK ini terkunci ke agen lain")
 	}
 	return peringatan, nil
@@ -393,7 +391,7 @@ func setujuiTx(ctx context.Context, tx *sql.Tx, akunID int64, brandID *int64, ad
 		kode = sql.NullString{String: generated, Valid: true}
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE customer_accounts SET status_agen = 'aktif', kode_referral = ?, upline_akun_id = direkrut_oleh_akun_id,
+		UPDATE customer_accounts SET status_agen = 'aktif', kode_referral = ?,
 		       disetujui_agen_at = NOW(), disetujui_agen_oleh = NULLIF(?, 0)
 		WHERE id = ?`, kode.String, adminID, akunID); err != nil {
 		return fmt.Errorf("agen.Setujui update: %w", err)

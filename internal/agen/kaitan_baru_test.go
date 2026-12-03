@@ -33,7 +33,7 @@ func TestJamaahBaruTerikatOtomatisJamaahLamaJadiKlaim(t *testing.T) {
 	lama := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Lama"})
 	testdb.NewBookingPax(t, tx, sched, "lunas", 1000, testdb.Pax{JamaahID: lama})
 
-	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Direkrut: x})
+	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Upline: x})
 	baru := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Baru"})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "baru", 3000,
 		testdb.Pax{JamaahID: pic}, testdb.Pax{JamaahID: baru}, testdb.Pax{JamaahID: lama})
@@ -61,7 +61,7 @@ func TestJamaahBaruTerikatOtomatisJamaahLamaJadiKlaim(t *testing.T) {
 	}
 
 	// Semua pax terikat: tidak ada klaim.
-	pic2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC2", Direkrut: x})
+	pic2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC2", Upline: x})
 	baru2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Baru2"})
 	b2, _ := testdb.NewBookingPax(t, tx, sched, "baru", 2000, testdb.Pax{JamaahID: pic2}, testdb.Pax{JamaahID: baru2})
 	must(t, "ikat booking 2", IkatRombonganBooking(ctx, tx, b2))
@@ -73,7 +73,7 @@ func TestJamaahBaruTerikatOtomatisJamaahLamaJadiKlaim(t *testing.T) {
 	// Pax tanpa agen yang batal tidak memicu klaim.
 	lama2 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Lama2"})
 	testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: lama2})
-	pic3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC3", Direkrut: x})
+	pic3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC3", Upline: x})
 	b3, _ := testdb.NewBookingPax(t, tx, sched, "baru", 2000, testdb.Pax{JamaahID: pic3}, testdb.Pax{JamaahID: lama2, Batal: true})
 	must(t, "ikat booking 3", IkatRombonganBooking(ctx, tx, b3))
 	must(t, "klaim 3", CatatKlaimAgen(ctx, tx, b3, x))
@@ -107,7 +107,7 @@ func TestTanpaAgenPilihanAdminTidakTerikatOtomatis(t *testing.T) {
 		t.Fatalf("jalur3 tanpa_agen = %s/%d, want tetap tanpa_agen", st, by)
 	}
 
-	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Direkrut: x})
+	pic := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "PIC", Upline: x})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "baru", 2000, testdb.Pax{JamaahID: pic}, testdb.Pax{JamaahID: pilihan})
 	must(t, "ikat booking", IkatRombonganBooking(ctx, tx, b))
 	must(t, "klaim", CatatKlaimAgen(ctx, tx, b, x))
@@ -129,7 +129,7 @@ func TestKomisiPengaitanAdminBerlakuKeDepan(t *testing.T) {
 	})
 	admin := adminUji(t, tx)
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Direkrut: adam, Upline: adam})
+	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
 	kaitkan := func(jamaahID int64) {
 		t.Helper()
 		req := GantiKaitanRequest{Mode: modeKaitanAgen, AgenAkunID: &nuh, Alasan: "dibawa Nuh"}

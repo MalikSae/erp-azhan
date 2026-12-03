@@ -36,8 +36,8 @@ func TestLepasTautanAkun(t *testing.T) {
 	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	admin := adminId(t, tx)
 	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemilik Kunci", StatusAgen: "aktif"})
-	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Direkrut: kunci, NIK: nikUji(1)})
-	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Direkrut: kunci})
+	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: kunci, NIK: nikUji(1)})
+	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Upline: kunci})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaah, akun)
 	sesiAktif(t, tx, akun, "a")
 	sesiAktif(t, tx, akun, "b")
@@ -54,13 +54,13 @@ func TestLepasTautanAkun(t *testing.T) {
 	must(t, "lepas", lepasTautanTx(ctx, tx, &brand, akun, admin, AlasanRequest{Alasan: "tertaut ke jamaah yang salah"}))
 
 	var jid sql.NullInt64
-	var direkrut sql.NullInt64
-	must(t, "baca akun", tx.QueryRow(`SELECT jamaah_id, direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&jid, &direkrut))
+	var uplineAkun sql.NullInt64
+	must(t, "baca akun", tx.QueryRow(`SELECT jamaah_id, upline_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&jid, &uplineAkun))
 	if jid.Valid {
 		t.Fatalf("jamaah_id = %v, want NULL", jid)
 	}
-	if !direkrut.Valid || direkrut.Int64 != kunci {
-		t.Fatalf("upline berubah: %v, want tetap %d", direkrut, kunci)
+	if !uplineAkun.Valid || uplineAkun.Int64 != kunci {
+		t.Fatalf("upline berubah: %v, want tetap %d", uplineAkun, kunci)
 	}
 	if n := hitung(t, tx, `SELECT COUNT(*) FROM customer_sessions WHERE account_id=? AND revoked_at IS NULL`, akun); n != 0 {
 		t.Fatalf("sesi aktif tersisa = %d, want 0", n)
@@ -175,9 +175,9 @@ func TestListAgenDariTautan(t *testing.T) {
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Kunci", StatusAgen: "aktif"})
-	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Direkrut: kunci, NIK: nikUji(40)})
+	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: kunci, NIK: nikUji(40)})
 	testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaah})
-	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Ahmad Agen", StatusAgen: "aktif", Direkrut: kunci, Upline: kunci})
+	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Ahmad Agen", StatusAgen: "aktif", Upline: kunci})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaah, agen)
 	// Bukan agen (tidak_aktif) dan agen tanpa tautan tidak masuk daftar.
 	biasa := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Biasa", NIK: nikUji(41)})
@@ -329,8 +329,8 @@ func TestDetailAkunJamaahTertautDanRiwayat(t *testing.T) {
 	admin := adminId(t, tx)
 	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemilik Kunci", StatusAgen: "aktif"})
 	nik := nikUji(30)
-	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Direkrut: kunci, NIK: nik})
-	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Direkrut: kunci})
+	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: kunci, NIK: nik})
+	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Upline: kunci})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaah, akun)
 	// Akun lain memegang NIK jamaah tertaut sebagai NIK agen.
 	squat := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemegang NIK", StatusAgen: "pengajuan"})

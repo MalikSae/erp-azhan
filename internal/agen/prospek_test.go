@@ -35,7 +35,7 @@ func TestProspekAgen(t *testing.T) {
 		return b
 	}
 	akun := func(nama string, perekrut int64) int64 {
-		return testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: nama, Direkrut: perekrut})
+		return testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: nama, Upline: perekrut})
 	}
 
 	holdCepat, holdLambat := now.Add(2*time.Hour), now.Add(20*time.Hour)
@@ -58,7 +58,7 @@ func TestProspekAgen(t *testing.T) {
 	booking(aLain, jadwal, "baru", &holdLambat, now.Add(-1*time.Hour), 0)
 	aLama := akun("ProspekLamaQzp", agen)
 	booking(aLama, jadwal, "baru", nil, now.AddDate(0, 0, -31), 0)
-	binaan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "ProspekBinaanQzp", StatusAgen: "aktif", Direkrut: agen})
+	binaan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "ProspekBinaanQzp", StatusAgen: "aktif", Upline: agen})
 
 	var hpCepat string
 	if err := tx.QueryRow(`SELECT no_hp FROM customer_accounts WHERE id=?`, aCepat).Scan(&hpCepat); err != nil {

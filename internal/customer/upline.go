@@ -29,7 +29,7 @@ func cariUpline(ctx context.Context, q rowQuerier, akunID int64) (*UplineView, e
 	err := q.QueryRowContext(ctx, `
 		SELECT up.nama_lengkap, up.no_hp, up.foto_url, NULLIF(TRIM(up.domisili), '')
 		FROM customer_accounts a
-		JOIN customer_accounts up ON up.id = a.direkrut_oleh_akun_id AND up.brand_id = a.brand_id
+		JOIN customer_accounts up ON up.id = a.upline_akun_id AND up.brand_id = a.brand_id
 		WHERE a.id = ? AND up.status_agen = 'aktif'`, akunID).Scan(&u.NamaLengkap, &hp, &foto, &u.Domisili)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

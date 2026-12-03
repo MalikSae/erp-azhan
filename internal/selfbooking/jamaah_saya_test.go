@@ -16,16 +16,16 @@ func TestJamaahSayaMinimalDP(t *testing.T) {
 	jadwal, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenJamaahSayaQzp", StatusAgen: "aktif"})
 
-	prospek := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "ProspekBelumDpQzp", Direkrut: agen})
+	prospek := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "ProspekBelumDpQzp", Upline: agen})
 	testdb.NewBookingPax(t, tx, jadwal, "baru", 1000, testdb.Pax{JamaahID: prospek})
 
-	sudahDP := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "SudahDpQzp", Direkrut: agen})
+	sudahDP := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "SudahDpQzp", Upline: agen})
 	testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: sudahDP})
 
-	buatanAgen := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "BuatanAgenQzp", Direkrut: agen})
+	buatanAgen := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "BuatanAgenQzp", Upline: agen})
 	testdb.Exec(t, tx, `UPDATE jamaah SET dibuat_oleh_akun_id = ? WHERE id = ?`, agen, buatanAgen)
 
-	dariBookingAgen := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "DariBookingAgenQzp", Direkrut: agen})
+	dariBookingAgen := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "DariBookingAgenQzp", Upline: agen})
 	b, _ := testdb.NewBookingPax(t, tx, jadwal, "baru", 1000, testdb.Pax{JamaahID: dariBookingAgen})
 	testdb.Exec(t, tx, `UPDATE bookings SET dibuat_oleh_agen_akun_id = ? WHERE id = ?`, agen, b)
 

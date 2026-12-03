@@ -100,7 +100,7 @@ func TestSyncLunasMencatatKomisi(t *testing.T) {
 
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{KomisiLangsung: &langsung, BerangkatTanggal: "2099-01-01"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif"})
-	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: agen})
+	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: agen})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: x})
 	if err := komisi.SnapshotNominal(ctx, tx, b); err != nil {
 		t.Fatalf("snapshot: %v", err)

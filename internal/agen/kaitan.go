@@ -77,7 +77,7 @@ func IkatJamaah(ctx context.Context, tx *sql.Tx, jamaahID, agenAkunID int64, sum
 		return nil
 	}
 	_, err := tx.ExecContext(ctx, `
-		UPDATE jamaah j SET j.direkrut_oleh_akun_id = ?, j.kaitan_status = 'terikat_agen', j.kaitan_sumber = ?
+		UPDATE jamaah j SET j.upline_akun_id = ?, j.kaitan_status = 'terikat_agen', j.kaitan_sumber = ?
 		WHERE j.id = ? AND j.kaitan_status = 'tanpa_agen' AND j.kaitan_sumber IS NULL
 		  AND NOT EXISTS (SELECT 1 FROM booking_pax bp JOIN bookings ob ON ob.id = bp.booking_id
 		                  WHERE bp.jamaah_id = j.id AND bp.booking_id <> ? AND ob.status <> 'draft')`,
@@ -110,7 +110,7 @@ func CatatKlaimAgen(ctx context.Context, tx *sql.Tx, bookingID, agenAkunID int64
 	return nil
 }
 
-// UplineAkun mengembalikan id upline sebuah akun (customer_accounts.direkrut_oleh_akun_id) untuk
+// UplineAkun mengembalikan id upline sebuah akun (customer_accounts.upline_akun_id) untuk
 // pengikatan jamaah saat akun itu booking di web. Upline yang sedang nonaktif tetap dikembalikan
 // (keputusan 11 November 2026): jamaah tetap terikat ke upline itu, komisi langsungnya hangus saat lunas,
 // dan bonus pembinaan tetap mengalir ke upline di atasnya yang aktif (spek 5.1). Tanpa ini, jamaah
@@ -119,7 +119,7 @@ func CatatKlaimAgen(ctx context.Context, tx *sql.Tx, bookingID, agenAkunID int64
 func UplineAkun(ctx context.Context, q querier, akunID int64) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx, `
-		SELECT a.id FROM customer_accounts c JOIN customer_accounts a ON a.id = c.direkrut_oleh_akun_id
+		SELECT a.id FROM customer_accounts c JOIN customer_accounts a ON a.id = c.upline_akun_id
 		WHERE c.id = ? AND a.status_agen IN ('aktif','nonaktif')`, akunID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
@@ -138,9 +138,7 @@ const AlasanIkatAkunDariJamaah = "Otomatis: jamaah milik akun ini sudah terikat 
 // docs/spek/SPEK-KEAGENAN-AKUN-2026-11-03.md). Akun yang sudah punya upline tidak diubah; kaitan jamaah juga
 // tidak pernah diubah.
 //
-// Hanya berlaku untuk akun yang bukan agen (keputusan 11 November 2026). Upline agen punya dua kolom
-// (direkrut_oleh_akun_id dan upline_akun_id, yang disalin saat pengajuan disetujui); jalur ini hanya mengisi
-// yang pertama, jadi pada akun agen keduanya menjadi tidak cocok. Upline agen hanya berubah lewat Admin Master.
+// Hanya berlaku untuk akun yang bukan agen (keputusan 11 November 2026): upline agen hanya berubah lewat Admin Master.
 // Setiap pengikatan dicatat di akun_kaitan_log dengan diganti_oleh kosong (oleh sistem).
 //
 // Jamaah harus tertaut ke akun itu (customer_accounts.jamaah_id, lahir dari aktivasi kode booking + NIK).
@@ -153,9 +151,9 @@ func IkatAkunDariJamaah(ctx context.Context, tx *sql.Tx, akunID, jamaahID int64)
 	res, err := tx.ExecContext(ctx, `
 		UPDATE customer_accounts c
 		JOIN jamaah j ON j.id = ? AND j.id = c.jamaah_id AND j.kaitan_status = 'terikat_agen'
-		JOIN customer_accounts a ON a.id = j.direkrut_oleh_akun_id AND a.brand_id = c.brand_id AND a.status_agen = 'aktif' AND a.id <> c.id
-		SET c.direkrut_oleh_akun_id = a.id
-		WHERE c.id = ? AND c.direkrut_oleh_akun_id IS NULL AND c.status_agen = 'tidak_aktif'`, jamaahID, akunID)
+		JOIN customer_accounts a ON a.id = j.upline_akun_id AND a.brand_id = c.brand_id AND a.status_agen = 'aktif' AND a.id <> c.id
+		SET c.upline_akun_id = a.id
+		WHERE c.id = ? AND c.upline_akun_id IS NULL AND c.status_agen = 'tidak_aktif'`, jamaahID, akunID)
 	if err != nil {
 		return fmt.Errorf("agen: ikat akun dari jamaah: %w", err)
 	}
@@ -167,8 +165,8 @@ func IkatAkunDariJamaah(ctx context.Context, tx *sql.Tx, akunID, jamaahID int64)
 		return nil
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO akun_kaitan_log (akun_id, direkrut_oleh_akun_id_lama, direkrut_oleh_akun_id_baru, upline_diubah, diganti_oleh, alasan)
-		SELECT c.id, NULL, c.direkrut_oleh_akun_id, FALSE, NULL, ? FROM customer_accounts c WHERE c.id = ?`, AlasanIkatAkunDariJamaah, akunID); err != nil {
+		INSERT INTO akun_kaitan_log (akun_id, upline_akun_id_lama, upline_akun_id_baru, diganti_oleh, alasan)
+		SELECT c.id, NULL, c.upline_akun_id, NULL, ? FROM customer_accounts c WHERE c.id = ?`, AlasanIkatAkunDariJamaah, akunID); err != nil {
 		return fmt.Errorf("agen: log ikat akun dari jamaah: %w", err)
 	}
 	return nil
@@ -179,8 +177,8 @@ const AlasanIkatAkunDariKunci = "aktivasi akun"
 
 // IkatAkunDariKunciTx memberi upline kepada akun BARU hasil aktivasi akun jamaah: upline akun adalah pemilik kunci
 // jamaah yang ditautkan. Berlaku hanya bila jamaah terikat_agen dan pemilik kunci berstatus agen aktif atau nonaktif
-// di brand yang sama (nonaktif tetap mengikat); selain itu tidak ada yang diubah. Hanya direkrut_oleh_akun_id yang
-// diisi; upline_akun_id disalin saat pengajuan agen disetujui. Pengikatan dicatat di akun_kaitan_log (oleh sistem).
+// di brand yang sama (nonaktif tetap mengikat); selain itu tidak ada yang diubah. Pengikatan dicatat di
+// akun_kaitan_log (oleh sistem).
 //
 // Tidak dipakai untuk akun yang sudah ada: akun terdaftar tanpa upline tetap tanpa upline, hanya pusat yang
 // mengubahnya (Ganti Upline). Dipanggil di dalam transaksi aktivasi.
@@ -191,9 +189,9 @@ func IkatAkunDariKunciTx(ctx context.Context, tx *sql.Tx, akunID, jamaahID int64
 	res, err := tx.ExecContext(ctx, `
 		UPDATE customer_accounts c
 		JOIN jamaah j ON j.id = ? AND j.kaitan_status = 'terikat_agen'
-		JOIN customer_accounts a ON a.id = j.direkrut_oleh_akun_id AND a.brand_id = c.brand_id AND a.status_agen IN ('aktif','nonaktif')
-		SET c.direkrut_oleh_akun_id = a.id
-		WHERE c.id = ? AND c.direkrut_oleh_akun_id IS NULL`, jamaahID, akunID)
+		JOIN customer_accounts a ON a.id = j.upline_akun_id AND a.brand_id = c.brand_id AND a.status_agen IN ('aktif','nonaktif')
+		SET c.upline_akun_id = a.id
+		WHERE c.id = ? AND c.upline_akun_id IS NULL`, jamaahID, akunID)
 	if err != nil {
 		return fmt.Errorf("agen: ikat akun dari kunci: %w", err)
 	}
@@ -205,8 +203,8 @@ func IkatAkunDariKunciTx(ctx context.Context, tx *sql.Tx, akunID, jamaahID int64
 		return nil
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO akun_kaitan_log (akun_id, direkrut_oleh_akun_id_lama, direkrut_oleh_akun_id_baru, upline_diubah, diganti_oleh, alasan)
-		SELECT c.id, NULL, c.direkrut_oleh_akun_id, FALSE, NULL, ? FROM customer_accounts c WHERE c.id = ?`, AlasanIkatAkunDariKunci, akunID); err != nil {
+		INSERT INTO akun_kaitan_log (akun_id, upline_akun_id_lama, upline_akun_id_baru, diganti_oleh, alasan)
+		SELECT c.id, NULL, c.upline_akun_id, NULL, ? FROM customer_accounts c WHERE c.id = ?`, AlasanIkatAkunDariKunci, akunID); err != nil {
 		return fmt.Errorf("agen: log ikat akun dari kunci: %w", err)
 	}
 	return nil
@@ -228,11 +226,11 @@ func IkatRombongan(ctx context.Context, tx *sql.Tx, jamaahIDs []int64, agenAkunI
 // draft, tanpa akun pemesan): pax baru ikut agen pemilik kunci PIC. Tidak mencatat klaim: booking admin tidak
 // dibawa agen atau kode referral, jadi pax tanpa agen lainnya tetap diputuskan admin lewat Ganti Agen.
 func IkatRombonganBooking(ctx context.Context, tx *sql.Tx, bookingID int64) error {
-	var direkrut sql.NullInt64
+	var upline sql.NullInt64
 	err := tx.QueryRowContext(ctx, `
-		SELECT j.direkrut_oleh_akun_id FROM bookings b JOIN jamaah j ON j.id = b.pic_jamaah_id
-		WHERE b.id = ?`, bookingID).Scan(&direkrut)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !direkrut.Valid) {
+		SELECT j.upline_akun_id FROM bookings b JOIN jamaah j ON j.id = b.pic_jamaah_id
+		WHERE b.id = ?`, bookingID).Scan(&upline)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !upline.Valid) {
 		return nil
 	}
 	if err != nil {
@@ -255,7 +253,7 @@ func IkatRombonganBooking(ctx context.Context, tx *sql.Tx, bookingID int64) erro
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	return IkatRombongan(ctx, tx, ids, direkrut.Int64, SumberIkutPIC, bookingID)
+	return IkatRombongan(ctx, tx, ids, upline.Int64, SumberIkutPIC, bookingID)
 }
 
 // TetapkanKaitanJalur3 menyimpan pilihan eksplisit Admin untuk jamaah baru
@@ -264,11 +262,11 @@ func TetapkanKaitanJalur3(ctx context.Context, tx *sql.Tx, jamaahID int64, mode 
 	switch mode {
 	case modeKaitanAgen:
 		_, err := tx.ExecContext(ctx,
-			`UPDATE jamaah SET direkrut_oleh_akun_id = ?, kaitan_status = 'terikat_agen', kaitan_sumber = 'jalur3' WHERE id = ?`, agenAkunID, jamaahID)
+			`UPDATE jamaah SET upline_akun_id = ?, kaitan_status = 'terikat_agen', kaitan_sumber = 'jalur3' WHERE id = ?`, agenAkunID, jamaahID)
 		return err
 	case modeKaitanTanpaAgen:
 		_, err := tx.ExecContext(ctx,
-			`UPDATE jamaah SET direkrut_oleh_akun_id = NULL, kaitan_status = 'tanpa_agen', kaitan_sumber = 'jalur3' WHERE id = ?`, jamaahID)
+			`UPDATE jamaah SET upline_akun_id = NULL, kaitan_status = 'tanpa_agen', kaitan_sumber = 'jalur3' WHERE id = ?`, jamaahID)
 		return err
 	}
 	return ErrKaitanModeTidakSah

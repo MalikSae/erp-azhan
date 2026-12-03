@@ -149,7 +149,7 @@ export default function TinjauPengajuanAgen({ akunId, onBerubah, onAda }) {
   // Hanya isian yang terisi, dalam urutan memeriksa: identitas dulu, lalu jaringan, lalu sisanya.
   const data = [
     ['NIK', row.nik_masked ? <span className="font-mono">{row.nik_masked}</span> : null],
-    ['Upline', row.direkrut_oleh_nama],
+    ['Upline', row.upline_nama],
     ['Domisili', row.domisili],
     ['Tanggal lahir', row.tanggal_lahir ? dateLabel(row.tanggal_lahir) : null],
     ['Jenis kelamin', row.jenis_kelamin === 'L' ? 'Laki-laki' : row.jenis_kelamin === 'P' ? 'Perempuan' : null],

@@ -232,13 +232,12 @@ func UbahKetentuan(t *testing.T, tx *sql.Tx, scheduleID int64, set string, args 
 	mustExec(t, tx, `UPDATE package_categories SET `+set+` WHERE id=?`, append(args, id)...)
 }
 
-// AkunOpts mengatur akun fixture. Direkrut/Upline (id akun agen) 0 = NULL. Akun berstatus agen aktif
+// AkunOpts mengatur akun fixture. Upline (id akun agen) 0 = NULL. Akun berstatus agen aktif
 // otomatis mendapat kode referral unik.
 type AkunOpts struct {
 	Nama       string
 	StatusAgen string // default tidak_aktif
-	Direkrut   int64  // direkrut_oleh_akun_id (pengikat akun)
-	Upline     int64  // upline_akun_id (snapshot saat disetujui)
+	Upline     int64  // upline_akun_id
 }
 
 // NewAkun membuat akun pelanggan fixture (email, WA, dan kode referral unik).
@@ -247,10 +246,7 @@ func NewAkun(t *testing.T, tx *sql.Tx, brandID int64, o AkunOpts) int64 {
 	if o.StatusAgen == "" {
 		o.StatusAgen = "tidak_aktif"
 	}
-	var direkrut, upline, kode any
-	if o.Direkrut > 0 {
-		direkrut = o.Direkrut
-	}
+	var upline, kode any
 	if o.Upline > 0 {
 		upline = o.Upline
 	}
@@ -262,18 +258,18 @@ func NewAkun(t *testing.T, tx *sql.Tx, brandID int64, o AkunOpts) int64 {
 	}
 	// no_hp unik per brand: 0877 + 10 digit acak.
 	res := mustExec(t, tx, `INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash,
-		status_agen, kode_referral, direkrut_oleh_akun_id, upline_akun_id) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		status_agen, kode_referral, upline_akun_id) VALUES (?,?,?,?,?,?,?,?,?)`,
 		brandID, o.Nama+" (uji)", "t"+u+"@uji.test", "t"+u+"@uji.test", hpUji(u), "x",
-		o.StatusAgen, kode, direkrut, upline)
+		o.StatusAgen, kode, upline)
 	id, _ := res.LastInsertId()
 	return id
 }
 
-// JamaahOpts mengatur jamaah fixture. Bawaan (Direkrut 0, TanpaAgen false) = jamaah baru: tanpa_agen dengan
+// JamaahOpts mengatur jamaah fixture. Bawaan (Upline 0, TanpaAgen false) = jamaah baru: tanpa_agen dengan
 // kaitan_sumber kosong, jadi masih terikat otomatis ke agen yang membawanya (keputusan 2026-11-24).
 type JamaahOpts struct {
 	Nama      string
-	Direkrut  int64 // akun agen pemilik kunci
+	Upline    int64 // akun agen upline jamaah
 	TanpaAgen bool  // tanpa_agen yang ditetapkan admin (kaitan_sumber jalur3): tidak terikat otomatis
 	NIK       string
 }
@@ -281,9 +277,9 @@ type JamaahOpts struct {
 func NewJamaah(t *testing.T, tx *sql.Tx, brandID int64, o JamaahOpts) int64 {
 	t.Helper()
 	kaitan := "tanpa_agen"
-	var direkrut, nik, sumber any
-	if o.Direkrut > 0 {
-		direkrut, kaitan = o.Direkrut, "terikat_agen"
+	var upline, nik, sumber any
+	if o.Upline > 0 {
+		upline, kaitan = o.Upline, "terikat_agen"
 	} else if o.TanpaAgen {
 		sumber = "jalur3"
 	}
@@ -292,8 +288,8 @@ func NewJamaah(t *testing.T, tx *sql.Tx, brandID int64, o JamaahOpts) int64 {
 	}
 	u := uniq()
 	res := mustExec(t, tx, `INSERT INTO jamaah (brand_id, id_jamaah, kode_jamaah, nama_lengkap,
-		nik, direkrut_oleh_akun_id, kaitan_status, kaitan_sumber) VALUES (?,?,?,?,?,?,?,?)`,
-		brandID, "TST-"+u, "T"+u, o.Nama+" (uji)", nik, direkrut, kaitan, sumber)
+		nik, upline_akun_id, kaitan_status, kaitan_sumber) VALUES (?,?,?,?,?,?,?,?)`,
+		brandID, "TST-"+u, "T"+u, o.Nama+" (uji)", nik, upline, kaitan, sumber)
 	id, _ := res.LastInsertId()
 	return id
 }
