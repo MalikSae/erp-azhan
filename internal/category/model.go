@@ -90,8 +90,13 @@ type UpdateCategoryRequest struct {
 // KetentuanPaket: DP minimal per jamaah dan nominal komisi agen untuk semua paket di kategori ini
 // (migrasi 170). nil = ikut bawaan brand; komisi 0 = sengaja tanpa komisi. Hanya dikirim di endpoint admin:
 // daftar kategori publik membiarkannya nil sehingga field-nya tidak muncul.
+// Booking Seat, batas hari, dan komisi pelunasan menyusul di migrasi 173 (ADR 0008), aturan kosong sama.
 type KetentuanPaket struct {
-	MinimalDP             *float64 `json:"minimal_dp,omitempty"`
-	NominalKomisiLangsung *float64 `json:"nominal_komisi_langsung,omitempty"`
-	NominalBonusPembinaan *float64 `json:"nominal_bonus_pembinaan,omitempty"`
+	MinimalDP              *float64 `json:"minimal_dp,omitempty"`
+	MinimalBookingSeat     *float64 `json:"minimal_booking_seat,omitempty"`
+	BatasBookingSeatHari   *int     `json:"batas_booking_seat_hari,omitempty"`
+	BatasPelunasanHari     *int     `json:"batas_pelunasan_hari,omitempty"`
+	NominalKomisiLangsung  *float64 `json:"nominal_komisi_langsung,omitempty"`
+	NominalKomisiPelunasan *float64 `json:"nominal_komisi_pelunasan,omitempty"`
+	NominalBonusPembinaan  *float64 `json:"nominal_bonus_pembinaan,omitempty"`
 }

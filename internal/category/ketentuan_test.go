@@ -10,6 +10,7 @@ import (
 )
 
 func nominal(v float64) *float64 { return &v }
+func hari(v int) *int            { return &v }
 
 // DP dan komisi kategori (migrasi 170): kosong boleh, 0 boleh, negatif dan pecahan ditolak.
 func TestPesanKetentuanTidakSah(t *testing.T) {
@@ -22,6 +23,11 @@ func TestPesanKetentuanTidakSah(t *testing.T) {
 		{KetentuanPaket{MinimalDP: nominal(-1)}, "DP minimal tidak boleh kurang dari 0."},
 		{KetentuanPaket{NominalKomisiLangsung: nominal(-500)}, "Komisi agen tidak boleh kurang dari 0."},
 		{KetentuanPaket{NominalBonusPembinaan: nominal(100.5)}, "Bonus pembinaan harus bilangan bulat rupiah."},
+		{KetentuanPaket{MinimalBookingSeat: nominal(-1)}, "Booking Seat tidak boleh kurang dari 0."},
+		{KetentuanPaket{NominalKomisiPelunasan: nominal(0.5)}, "Komisi pelunasan harus bilangan bulat rupiah."},
+		{KetentuanPaket{BatasBookingSeatHari: hari(0)}, "Batas Booking Seat harus antara 1 dan 365."},
+		{KetentuanPaket{BatasPelunasanHari: hari(366)}, "Batas pelunasan harus antara 1 dan 365."},
+		{KetentuanPaket{BatasBookingSeatHari: hari(60), BatasPelunasanHari: hari(30)}, ""},
 	} {
 		if got := pesanKetentuanTidakSah(tc.k); got != tc.mau {
 			t.Fatalf("%+v: dapat %q, mau %q", tc.k, got, tc.mau)
@@ -96,5 +102,39 @@ func TestDPKategoriDanLogKetentuan(t *testing.T) {
 	}
 	if langsungLama != nil || langsungBaru == nil || *langsungBaru != 500_000 {
 		t.Fatalf("log komisi: lama %v baru %v", langsungLama, langsungBaru)
+	}
+}
+
+// ADR 0008: nilai efektif per brand (kategori, atau brand bila kosong) harus Booking Seat > DP dan batas Booking
+// Seat > batas pelunasan.
+func TestTahapBayarBentrok(t *testing.T) {
+	_, tx := testdb.Tx(t)
+	ctx := context.Background()
+	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
+	testdb.Exec(t, tx, `UPDATE brands SET minimal_dp=1500000, minimal_booking_seat=5000000,
+		batas_booking_seat_hari=60, batas_pelunasan_hari=30 WHERE id=?`, brand)
+	brands := []int64{brand}
+	for _, tc := range []struct {
+		label string
+		k     KetentuanPaket
+		mau   string
+	}{
+		{"kosong ikut brand", KetentuanPaket{}, ""},
+		{"Booking Seat kategori di bawah DP brand", KetentuanPaket{MinimalBookingSeat: nominal(1_000_000)}, "Booking Seat harus lebih besar dari DP."},
+		{"DP kategori menyamai Booking Seat brand", KetentuanPaket{MinimalDP: nominal(5_000_000)}, "Booking Seat harus lebih besar dari DP."},
+		{"DP dan Booking Seat kategori sah", KetentuanPaket{MinimalDP: nominal(6_000_000), MinimalBookingSeat: nominal(8_000_000)}, ""},
+		{"batas pelunasan kategori melewati batas Booking Seat brand", KetentuanPaket{BatasPelunasanHari: hari(60)}, "Batas Booking Seat harus lebih awal dari batas pelunasan."},
+		{"batas kategori sah", KetentuanPaket{BatasBookingSeatHari: hari(90), BatasPelunasanHari: hari(45)}, ""},
+	} {
+		got, err := tahapBayarBentrokTx(ctx, tx, tc.k, brands)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.mau {
+			t.Fatalf("%s: dapat %q, mau %q", tc.label, got, tc.mau)
+		}
+	}
+	if got, _ := tahapBayarBentrokTx(ctx, tx, KetentuanPaket{MinimalDP: nominal(5_000_000), MinimalBookingSeat: nominal(5_000_000)}, nil); got != "Booking Seat harus lebih besar dari DP." {
+		t.Fatalf("tanpa brand: dapat %q", got)
 	}
 }

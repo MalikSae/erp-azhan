@@ -755,6 +755,9 @@ func (r *Repository) createBookingTx(ctx context.Context, tx *sql.Tx, req *Creat
 	if err := komisi.SnapshotNominal(ctx, tx, bookingID); err != nil {
 		return 0, fmt.Errorf("booking.Create snapshot komisi: %w", err)
 	}
+	if err := shared.SnapshotKetentuanBayar(ctx, tx, bookingID); err != nil {
+		return 0, err
+	}
 
 	// 7. Insert detail booking_pax
 	const qPax = `INSERT INTO booking_pax (booking_id, jamaah_id, pax_type, room_type, harga_pax, counts_for_seat, pax_status)
@@ -1309,6 +1312,9 @@ func (r *Repository) finalizeBookingTx(ctx context.Context, tx *sql.Tx, bookingI
 	}
 	if err := komisi.SnapshotNominal(ctx, tx, bookingID); err != nil {
 		return fmt.Errorf("booking.Finalize snapshot komisi: %w", err)
+	}
+	if err := shared.SnapshotKetentuanBayar(ctx, tx, bookingID); err != nil {
+		return err
 	}
 
 	if err := hargaPaxSaatIniTx(ctx, tx, bookingID); err != nil {

@@ -31,6 +31,8 @@ var OnBookingLunas = ProcessBookingLunas
 const (
 	SQLKomisiLangsungEfektif = `COALESCE(pc.nominal_komisi_langsung, NULLIF(br.ujroh_closing, 0))`
 	SQLBonusPembinaanEfektif = `COALESCE(pc.nominal_bonus_pembinaan, NULLIF(br.ujroh_pembinaan, 0))`
+	// SQLKomisiPelunasanEfektif: komisi pelunasan (migrasi 173, ADR 0008), urutan nilai sama.
+	SQLKomisiPelunasanEfektif = `COALESCE(pc.nominal_komisi_pelunasan, NULLIF(br.ujroh_pelunasan, 0))`
 	// SQLJoinKategori menyambung kategori paket s (schedules) sebagai pc.
 	SQLJoinKategori = ` LEFT JOIN package_categories pc ON pc.id = s.category_id`
 )
@@ -45,6 +47,7 @@ func SnapshotNominal(ctx context.Context, tx *sql.Tx, bookingID int64) error {
 		JOIN schedules s ON s.id = b.schedule_id
 		JOIN brands br ON br.id = s.brand_id`+SQLJoinKategori+`
 		SET b.snapshot_komisi_langsung = `+SQLKomisiLangsungEfektif+`,
+		    b.snapshot_komisi_pelunasan = `+SQLKomisiPelunasanEfektif+`,
 		    b.snapshot_bonus_pembinaan = `+SQLBonusPembinaanEfektif+`
 		WHERE b.id = ?`, bookingID)
 	if err != nil {

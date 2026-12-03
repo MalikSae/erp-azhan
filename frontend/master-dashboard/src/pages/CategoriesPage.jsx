@@ -36,15 +36,34 @@ const initialForm = {
   brand_ids: [],
   // DP dan komisi untuk semua paket kategori ini (digit saja); kosong = ikut bawaan brand, 0 = tanpa komisi.
   minimal_dp: '',
+  minimal_booking_seat: '',
+  batas_booking_seat_hari: '',
+  batas_pelunasan_hari: '',
   nominal_komisi_langsung: '',
+  nominal_komisi_pelunasan: '',
   nominal_bonus_pembinaan: ''
 };
 
-const KETENTUAN_FIELDS = [
-  { name: 'minimal_dp', label: 'Minimal DP' },
-  { name: 'nominal_komisi_langsung', label: 'Komisi agen' },
-  { name: 'nominal_bonus_pembinaan', label: 'Bonus pembinaan upline' },
+const KETENTUAN_GROUPS = [
+  {
+    title: 'Tahap bayar',
+    fields: [
+      { name: 'minimal_dp', label: 'Minimal DP (Rp/pax)' },
+      { name: 'minimal_booking_seat', label: 'Booking Seat (Rp/pax)' },
+      { name: 'batas_booking_seat_hari', label: 'Batas Booking Seat (H-)', hari: true },
+      { name: 'batas_pelunasan_hari', label: 'Batas pelunasan (H-)', hari: true },
+    ],
+  },
+  {
+    title: 'Komisi',
+    fields: [
+      { name: 'nominal_komisi_langsung', label: 'Komisi langsung' },
+      { name: 'nominal_komisi_pelunasan', label: 'Komisi pelunasan' },
+      { name: 'nominal_bonus_pembinaan', label: 'Bonus pembinaan upline' },
+    ],
+  },
 ];
+const KETENTUAN_NAMES = KETENTUAN_GROUPS.flatMap((g) => g.fields.map((f) => f.name));
 const keDigit = (v) => (v === null || v === undefined ? '' : String(Math.round(Number(v))));
 const keRibuan = (v) => (v === '' ? '' : Number(v).toLocaleString('id-ID'));
 const keNominal = (v) => (v === '' ? null : Number(v));
@@ -142,9 +161,7 @@ const CategoriesPage = () => {
         seo_tier: cat.seo_tier || '',
         is_active: cat.is_active !== undefined ? cat.is_active : true,
         brand_ids: cat.brands ? cat.brands.map(b => b.id) : [],
-        minimal_dp: keDigit(cat.minimal_dp),
-        nominal_komisi_langsung: keDigit(cat.nominal_komisi_langsung),
-        nominal_bonus_pembinaan: keDigit(cat.nominal_bonus_pembinaan)
+        ...Object.fromEntries(KETENTUAN_NAMES.map((n) => [n, keDigit(cat[n])]))
       });
     } else {
       setEditingCategory(null);
@@ -207,9 +224,7 @@ const CategoriesPage = () => {
         seo_tier: formData.seo_tier || null,
         is_active: formData.is_active,
         brand_ids: formData.brand_ids,
-        minimal_dp: keNominal(formData.minimal_dp),
-        nominal_komisi_langsung: keNominal(formData.nominal_komisi_langsung),
-        nominal_bonus_pembinaan: keNominal(formData.nominal_bonus_pembinaan)
+        ...Object.fromEntries(KETENTUAN_NAMES.map((n) => [n, keNominal(formData[n])]))
       };
 
       let categoryId = editingCategory?.id;
@@ -428,27 +443,29 @@ const CategoriesPage = () => {
             <option value="premium">Premium</option>
           </Select>
 
-          {/* DP dan komisi semua paket kategori ini; kosong = ikut bawaan brand (migrasi 170) */}
-          <div className="space-y-2 pt-1 border-t border-neutral-100">
-            <div className="text-xs font-semibold text-neutral-800 font-heading">DP dan komisi</div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {KETENTUAN_FIELDS.map(({ name, label }) => (
-                <Input
-                  key={name}
-                  label={label}
-                  className="!mb-0"
-                  name={name}
-                  value={keRibuan(formData[name])}
-                  onChange={(e) => {
-                    const digit = e.target.value.replace(/\D/g, '');
-                    setFormData(prev => ({ ...prev, [name]: digit }));
-                  }}
-                  placeholder="Ikut brand"
-                  inputMode="numeric"
-                />
-              ))}
+          {/* Tahap bayar dan komisi semua paket kategori ini; kosong = ikut bawaan brand (migrasi 170, 173) */}
+          {KETENTUAN_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-2 pt-1 border-t border-neutral-100">
+              <div className="text-xs font-semibold text-neutral-800 font-heading">{group.title}</div>
+              <div className={`grid grid-cols-1 gap-4 ${group.fields.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+                {group.fields.map(({ name, label, hari }) => (
+                  <Input
+                    key={name}
+                    label={label}
+                    className="!mb-0"
+                    name={name}
+                    value={hari ? formData[name] : keRibuan(formData[name])}
+                    onChange={(e) => {
+                      const digit = e.target.value.replace(/\D/g, '');
+                      setFormData(prev => ({ ...prev, [name]: hari ? digit.slice(0, 3) : digit }));
+                    }}
+                    placeholder="Ikut brand"
+                    inputMode="numeric"
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          ))}
 
           {/* Warna badge */}
           <div className="space-y-2 pt-1 border-t border-neutral-100">

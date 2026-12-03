@@ -399,8 +399,18 @@ func pesanKetentuanTidakSah(k KetentuanPaket) string {
 		nama  string
 	}{
 		{k.MinimalDP, "DP minimal"},
+		{k.MinimalBookingSeat, "Booking Seat"},
 		{k.NominalKomisiLangsung, "Komisi agen"},
+		{k.NominalKomisiPelunasan, "Komisi pelunasan"},
 		{k.NominalBonusPembinaan, "Bonus pembinaan"},
+	}
+	for _, h := range []struct {
+		nilai *int
+		nama  string
+	}{{k.BatasBookingSeatHari, "Batas Booking Seat"}, {k.BatasPelunasanHari, "Batas pelunasan"}} {
+		if h.nilai != nil && (*h.nilai < 1 || *h.nilai > 365) {
+			return h.nama + " harus antara 1 dan 365."
+		}
 	}
 	for _, i := range isian {
 		if i.nilai == nil {

@@ -283,6 +283,9 @@ func processBookingTx(ctx context.Context, tx *sql.Tx, brandID int64, req Bookin
 	if err := komisi.SnapshotNominal(ctx, tx, bookingID); err != nil {
 		return nil, fmt.Errorf("snapshot komisi: %w", err)
 	}
+	if err := shared.SnapshotKetentuanBayar(ctx, tx, bookingID); err != nil {
+		return nil, err
+	}
 
 	// 9. Create booking pax
 	var paxSummary []PaxSummary

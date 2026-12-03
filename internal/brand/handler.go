@@ -67,15 +67,19 @@ func (h *Handler) ListBrands(w http.ResponseWriter, r *http.Request) {
 
 // BrandOption adalah data ringkas brand untuk dropdown, label, dan nilai bawaan di form paket.
 type BrandOption struct {
-	ID             uint64  `json:"id"`
-	KodeBrand      *string `json:"kode_brand"`
-	Name           string  `json:"name"`
-	LogoURL        *string `json:"logo_url"`
-	IconURL        *string `json:"icon_url"`
-	PrimaryColor   *string `json:"primary_color"`
-	MinimalDP      float64 `json:"minimal_dp"`
-	UjrohClosing   float64 `json:"ujroh_closing"`
-	UjrohPembinaan float64 `json:"ujroh_pembinaan"`
+	ID                   uint64  `json:"id"`
+	KodeBrand            *string `json:"kode_brand"`
+	Name                 string  `json:"name"`
+	LogoURL              *string `json:"logo_url"`
+	IconURL              *string `json:"icon_url"`
+	PrimaryColor         *string `json:"primary_color"`
+	MinimalDP            float64 `json:"minimal_dp"`
+	MinimalBookingSeat   float64 `json:"minimal_booking_seat"`
+	BatasBookingSeatHari int     `json:"batas_booking_seat_hari"`
+	BatasPelunasanHari   int     `json:"batas_pelunasan_hari"`
+	UjrohClosing         float64 `json:"ujroh_closing"`
+	UjrohPelunasan       float64 `json:"ujroh_pelunasan"`
+	UjrohPembinaan       float64 `json:"ujroh_pembinaan"`
 }
 
 // ListBrandOptions GET /api/admin/brands/options. Terbuka untuk semua admin yang login, tanpa brand.view:
@@ -96,7 +100,9 @@ func (h *Handler) ListBrandOptions(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, BrandOption{
 			ID: b.ID, KodeBrand: b.KodeBrand, Name: b.Name, LogoURL: b.LogoURL, IconURL: b.IconURL,
-			PrimaryColor: b.PrimaryColor, MinimalDP: b.MinimalDP, UjrohClosing: b.UjrohClosing, UjrohPembinaan: b.UjrohPembinaan,
+			PrimaryColor: b.PrimaryColor, MinimalDP: b.MinimalDP, MinimalBookingSeat: b.MinimalBookingSeat,
+			BatasBookingSeatHari: b.BatasBookingSeatHari, BatasPelunasanHari: b.BatasPelunasanHari,
+			UjrohClosing: b.UjrohClosing, UjrohPelunasan: b.UjrohPelunasan, UjrohPembinaan: b.UjrohPembinaan,
 		})
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
@@ -147,11 +153,11 @@ func (h *Handler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Cashback alumni tidak boleh negatif.")
 		return
 	}
-	if req.UjrohClosing < 0 || req.UjrohPembinaan < 0 || req.UjrohRepeatBooking < 0 {
+	if req.UjrohClosing < 0 || req.UjrohPelunasan < 0 || req.UjrohPembinaan < 0 || req.UjrohRepeatBooking < 0 {
 		shared.WriteError(w, http.StatusBadRequest, "Nominal ujroh tidak boleh negatif.")
 		return
 	}
-	if !semuaRupiahBulat(req.MinimalDP, req.CashbackAlumni, req.UjrohClosing, req.UjrohPembinaan, req.UjrohRepeatBooking) {
+	if !semuaRupiahBulat(req.MinimalDP, req.MinimalBookingSeat, req.CashbackAlumni, req.UjrohClosing, req.UjrohPelunasan, req.UjrohPembinaan, req.UjrohRepeatBooking) {
 		shared.WriteError(w, http.StatusBadRequest, pesanNominalBulat)
 		return
 	}
@@ -164,6 +170,9 @@ func (h *Handler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.BatasPelunasanHari < 1 || req.BatasPelunasanHari > 365 {
 		shared.WriteError(w, http.StatusBadRequest, "Batas pelunasan harus antara 1 dan 365.")
+		return
+	}
+	if !validasiTahapBayar(w, req.MinimalDP, &req.MinimalBookingSeat, req.BatasPelunasanHari, &req.BatasBookingSeatHari) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -316,11 +325,11 @@ func (h *Handler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Cashback alumni tidak boleh negatif.")
 		return
 	}
-	if req.UjrohClosing < 0 || req.UjrohPembinaan < 0 || req.UjrohRepeatBooking < 0 {
+	if req.UjrohClosing < 0 || req.UjrohPelunasan < 0 || req.UjrohPembinaan < 0 || req.UjrohRepeatBooking < 0 {
 		shared.WriteError(w, http.StatusBadRequest, "Nominal ujroh tidak boleh negatif.")
 		return
 	}
-	if !semuaRupiahBulat(req.MinimalDP, req.CashbackAlumni, req.UjrohClosing, req.UjrohPembinaan, req.UjrohRepeatBooking) {
+	if !semuaRupiahBulat(req.MinimalDP, req.MinimalBookingSeat, req.CashbackAlumni, req.UjrohClosing, req.UjrohPelunasan, req.UjrohPembinaan, req.UjrohRepeatBooking) {
 		shared.WriteError(w, http.StatusBadRequest, pesanNominalBulat)
 		return
 	}
@@ -333,6 +342,9 @@ func (h *Handler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.BatasPelunasanHari < 1 || req.BatasPelunasanHari > 365 {
 		shared.WriteError(w, http.StatusBadRequest, "Batas pelunasan harus antara 1 dan 365.")
+		return
+	}
+	if !validasiTahapBayar(w, req.MinimalDP, &req.MinimalBookingSeat, req.BatasPelunasanHari, &req.BatasBookingSeatHari) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -549,6 +561,8 @@ func (h *Handler) ResolveDomain(w http.ResponseWriter, r *http.Request) {
 		"og_image_url":             b.OgImageURL,
 		"google_verification_code": b.GoogleVerificationCode,
 		"minimal_dp":               b.MinimalDP,
+		"minimal_booking_seat":     b.MinimalBookingSeat,
+		"batas_booking_seat_hari":  b.BatasBookingSeatHari,
 		// Hari sebelum berangkat saat pelunasan jatuh tempo; app memakainya untuk aturan bayar lunas.
 		"batas_pelunasan_hari": b.BatasPelunasanHari,
 		"ketentuan_pembatalan": b.KetentuanPembatalan,
@@ -613,9 +627,11 @@ func pertahankanNominalKosong(badan []byte, req *UpdateBrandRequest, lama *Brand
 		lama   float64
 	}{
 		"minimal_dp":             {&req.MinimalDP, lama.MinimalDP},
+		"minimal_booking_seat":   {&req.MinimalBookingSeat, lama.MinimalBookingSeat},
 		"cashback_alumni":        {&req.CashbackAlumni, lama.CashbackAlumni},
 		"biaya_pendaftaran_agen": {&req.BiayaPendaftaranAgen, lama.BiayaPendaftaranAgen},
 		"ujroh_closing":          {&req.UjrohClosing, lama.UjrohClosing},
+		"ujroh_pelunasan":        {&req.UjrohPelunasan, lama.UjrohPelunasan},
 		"ujroh_pembinaan":        {&req.UjrohPembinaan, lama.UjrohPembinaan},
 		"ujroh_repeat_booking":   {&req.UjrohRepeatBooking, lama.UjrohRepeatBooking},
 	} {
@@ -623,11 +639,37 @@ func pertahankanNominalKosong(badan []byte, req *UpdateBrandRequest, lama *Brand
 			*pasangan.tujuan = pasangan.lama
 		}
 	}
+	if _, dikirim := kunci["batas_booking_seat_hari"]; !dikirim {
+		req.BatasBookingSeatHari = lama.BatasBookingSeatHari
+	}
 	return nil
 }
 
+// validasiTahapBayar memeriksa ketentuan Booking Seat brand (ADR 0008) dan mengisi nilai awal bila kosong:
+// nominal Booking Seat Rp 5.000.000 dan batas 60 hari. Booking Seat wajib di atas DP, batasnya lebih awal dari
+// batas pelunasan.
+func validasiTahapBayar(w http.ResponseWriter, dp float64, bookingSeat *float64, batasPelunasan int, batasBookingSeat *int) bool {
+	if *bookingSeat == 0 {
+		*bookingSeat = 5_000_000
+	}
+	if *batasBookingSeat == 0 {
+		*batasBookingSeat = 60
+	}
+	switch {
+	case *bookingSeat <= dp:
+		shared.WriteError(w, http.StatusBadRequest, "Booking Seat harus lebih besar dari DP.")
+	case *batasBookingSeat < 1 || *batasBookingSeat > 365:
+		shared.WriteError(w, http.StatusBadRequest, "Batas Booking Seat harus antara 1 dan 365.")
+	case *batasBookingSeat <= batasPelunasan:
+		shared.WriteError(w, http.StatusBadRequest, "Batas Booking Seat harus lebih awal dari batas pelunasan.")
+	default:
+		return true
+	}
+	return false
+}
+
 // pesanNominalBulat: nominal brand yang masuk dari luar harus bilangan bulat rupiah (ADR-0001).
-const pesanNominalBulat = "minimal_dp, cashback_alumni, dan nominal ujroh harus bilangan bulat rupiah"
+const pesanNominalBulat = "minimal_dp, minimal_booking_seat, cashback_alumni, dan nominal ujroh harus bilangan bulat rupiah"
 
 func semuaRupiahBulat(nilai ...float64) bool {
 	for _, v := range nilai {
