@@ -58,7 +58,7 @@ _Hindari_: role, jabatan, divisi, struktur organisasi (semuanya dihapus 25 Novem
 **Booking**: pemesanan satu jadwal untuk satu atau beberapa pax. Ada dua jalur: didaftarkan agen di portal agen, atau mandiri di web publik lewat link ref.
 
 **Pax**: satu kursi dalam booking (`booking_pax`). Jenis: reguler atau bayi (infant).
-**Pax DP+**: pax aktif di booking berstatus dp atau lunas. Satuan KPI marketing di Dashboard Utama (keputusan 12 November 2026): pax per channel dan grafik Pax DP+. Pax per channel membagi pax DP+ menjadi "dari agen" (jamaah terikat agen) dan "tanpa agen" (`tanpa_agen`, keadaan normal jamaah web tanpa referral). Seat terisi hanya menghitung pax DP+ reguler, karena infant tidak memakai seat.
+**Pax DP+**: pax aktif di booking berstatus dp, booking_seat, atau lunas. Satuan KPI marketing di Dashboard Utama (keputusan 12 November 2026): pax per channel dan grafik Pax DP+. Pax per channel membagi pax DP+ menjadi "dari agen" (jamaah terikat agen) dan "tanpa agen" (`tanpa_agen`, keadaan normal jamaah web tanpa referral). Seat terisi hanya menghitung pax DP+ reguler, karena infant tidak memakai seat.
 **Tahapan umroh**: status pekerjaan travel per jamaah yang dilihat jamaah, agen, dan admin (Detail Booking), urut Perlengkapan, Paspor, SISKOPATUH, Visa, Tiket (internal/tahapan). Perlengkapan tidak berlaku untuk infant; paspor selesai saat dokumen disetujui. Vaksin, hotel, land arrangement, dan manasik bukan tahapan (keputusan 24 November 2026).
 **Siap berangkat**: semua tahapan umroh setiap pax aktif selesai, termasuk tiket booking.
 **Retur perlengkapan**: stok brand bertambah kembali karena penyerahan dibatalkan. Saat pax atau seluruh booking batal, perlengkapan yang sudah diserahkan kembali ke stok hanya bila booking masih baru atau draft; pada booking dp atau lunas perlengkapan dianggap dibawa jamaah (keputusan 25 November 2026). Item perlengkapan yang punya riwayat stok tidak bisa dihapus.
@@ -76,7 +76,7 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **Batas waktu hold**: saat hold seat berakhir bila booking belum dibayar (`bookings.seat_hold_expires_at`). Booking dari web dan agen: 24 jam. Kosong berarti hold tetap.
 
-**Seat terkonfirmasi**: hold seat pada booking yang sudah dibayar (status dp atau lunas). Tanpa batas waktu, dan tidak bisa dilepas lewat tombol; hanya lepas bila booking atau pax dibatalkan.
+**Seat terkonfirmasi**: hold seat pada booking yang sudah dibayar (status dp, booking_seat, atau lunas). Tanpa batas waktu, dan tidak bisa dilepas lewat tombol; hanya lepas bila booking atau pax dibatalkan.
 
 **Lepas seat**: seat dikembalikan ke sisa seat jadwal. Terjadi saat booking atau pax dibatalkan, saat batas waktu hold lewat, atau lewat tombol Lepas Seat pada booking yang belum dibayar.
 
@@ -116,7 +116,7 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **DP minimal paket**: DP per jamaah dewasa yang berlaku untuk sebuah paket: DP kategori paket bila diisi, selain itu DP brand. Dibekukan ke booking saat booking dibuat (`dp_per_pax`). Spek: `docs/spek/SPEK-DP-KOMISI-KATEGORI-2026-12-02.md`.
 
-**Booking Seat**: tahap pembayaran antara DP dan lunas: terbayar minimal nominal Booking Seat per pax (awal Rp 5.000.000), paling lambat H-60; status booking `booking_seat`. Nama tahap pembayaran, bukan hold seat. Disepakati 3 Desember 2026, belum dibangun (ADR 0008, `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`). Skema yang sama: DP minimal Rp 1.500.000 per pax, pelunasan paling lambat H-30.
+**Booking Seat**: tahap pembayaran antara DP dan lunas: terbayar minimal nominal Booking Seat per pax (awal Rp 5.000.000), paling lambat H-60; status booking `booking_seat`. Nama tahap pembayaran, bukan hold seat. Self-booking yang lewat tenggatnya dibatalkan otomatis; booking admin masuk antrean lonceng "lewat tenggat bayar". Booking yang dibuat sesudah H-60 wajib Booking Seat di pembayaran pertama, sesudah H-30 wajib lunas. Dibangun 4 Desember 2026 (ADR 0008, `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`). Skema yang sama: DP minimal Rp 1.500.000 per pax, pelunasan paling lambat H-30.
 
 **Komisi pelunasan**: nominal flat per pax untuk upline jamaah saat booking lunas, bisa dicairkan H+3 berangkat. Dalam skema yang sama komisi langsung pindah ke saat DP terkonfirmasi dan langsung bisa dicairkan. Disepakati 3 Desember 2026, belum dibangun (ADR 0008).
 

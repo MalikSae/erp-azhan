@@ -119,8 +119,9 @@ const sqlEffectiveDP = `SELECT COALESCE(pc.minimal_dp, br.minimal_dp, 0) FROM sc
 
 // Status yang menandakan kursi sudah terkunci (pernah dp/lebih).
 var lockedStatuses = map[string]bool{
-	"dp":    true,
-	"lunas": true,
+	"dp":           true,
+	"booking_seat": true,
+	"lunas":        true,
 }
 
 var (
@@ -162,7 +163,11 @@ const selectBookingFull = `
 		(SELECT COUNT(*) FROM booking_pax WHERE booking_id = b.id AND pax_status = 'aktif' AND pax_type = 'reguler') AS regular_pax_count,
 		(SELECT COUNT(*) FROM booking_pax WHERE booking_id = b.id AND pax_status = 'aktif' AND pax_type = 'infant') AS infant_pax_count,
 		(SELECT COALESCE(SUM(jumlah), 0) FROM payments WHERE booking_id = b.id AND status = 'confirmed') AS total_dibayar,
-		(SELECT COALESCE(SUM(jumlah), 0) FROM booking_refunds WHERE booking_id = b.id) AS total_refund
+		(SELECT COALESCE(SUM(jumlah), 0) FROM booking_refunds WHERE booking_id = b.id) AS total_refund,
+		COALESCE(DATE_FORMAT(b.tenggat_booking_seat, '%Y-%m-%d'), '') AS tenggat_booking_seat,
+		COALESCE(DATE_FORMAT(b.tenggat_pelunasan, '%Y-%m-%d'),
+			(SELECT DATE_FORMAT(c.due_at, '%Y-%m-%d') FROM booking_checkout c WHERE c.booking_id = b.id), '') AS tenggat_pelunasan,
+		(` + SQLLewatTenggatAdmin + `) AS lewat_tenggat
 	FROM bookings b
 	LEFT JOIN jamaah j ON j.id = b.pic_jamaah_id
 	JOIN schedules s ON s.id = b.schedule_id
@@ -211,6 +216,9 @@ func (r *Repository) List(ctx context.Context, brandID *int64, jamaahID *int64, 
 		q += " AND b.status = 'draft'"
 	} else if status == "non_draft" {
 		q += " AND b.status != 'draft'"
+	} else if status == "lewat_tenggat" {
+		// Antrean lonceng "lewat tenggat" (booking admin, ADR 0008).
+		q += " AND " + SQLLewatTenggatAdmin
 	} else if status != "" && status != "all" {
 		q += " AND b.status = ?"
 		args = append(args, status)
@@ -1481,9 +1489,9 @@ func (r *Repository) cancelPaxTx(ctx context.Context, tx *sql.Tx, bookingID int6
 
 	// 3. Update status pax
 	if bookingStatus == "baru" || bookingStatus == "draft" {
-		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', harga_pax = 0, ` + sqlResetPerlengkapanPax + ` WHERE id = ?`, paxID)
+		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', harga_pax = 0, `+sqlResetPerlengkapanPax+` WHERE id = ?`, paxID)
 	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', ` + sqlResetPerlengkapanPax + ` WHERE id = ?`, paxID)
+		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', `+sqlResetPerlengkapanPax+` WHERE id = ?`, paxID)
 	}
 	if err != nil {
 		return fmt.Errorf("booking.CancelPax update status: %w", err)
@@ -1784,7 +1792,7 @@ func updateBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64, new
 				return err
 			}
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', ` + sqlResetPerlengkapanPax + ` WHERE booking_id = ? AND pax_status = 'aktif'`, bookingID)
+		_, err = tx.ExecContext(ctx, `UPDATE booking_pax SET pax_status = 'batal', `+sqlResetPerlengkapanPax+` WHERE booking_id = ? AND pax_status = 'aktif'`, bookingID)
 		if err != nil {
 			return fmt.Errorf("booking.UpdateStatus cancel pax: %w", err)
 		}
@@ -1918,7 +1926,7 @@ func blockSeatTx(ctx context.Context, tx *sql.Tx, bookingID int64, expiresAt *ti
 	}
 	// Booking berbayar yang kursinya pernah dilepas manual boleh dikunci ulang;
 	// kuncinya permanen karena reservasi sudah dibayar (UI-02).
-	if status != "baru" && status != "dp" && status != "lunas" {
+	if status != "baru" && status != "dp" && status != "booking_seat" && status != "lunas" {
 		return ErrInvalidStatus
 	}
 	if status != "baru" {
@@ -2095,9 +2103,9 @@ func melebihiBatasDiskon(hargaPax, totalDiskon float64) bool {
 	return totalDiskon*100 > hargaPax*BatasDiskonPersen
 }
 
-// seatTerkonfirmasi: booking yang sudah dibayar (dp atau lunas) memegang seat secara tetap.
+// seatTerkonfirmasi: booking yang sudah dibayar (dp, booking_seat, atau lunas) memegang seat secara tetap.
 func seatTerkonfirmasi(status string) bool {
-	return status == "dp" || status == "lunas"
+	return status == "dp" || status == "booking_seat" || status == "lunas"
 }
 
 // jumlahHargaPaxTx menjumlahkan harga_pax semua pax sebuah booking.
@@ -2569,6 +2577,7 @@ func scanBookingRow(rows *sql.Rows) (*Booking, error) {
 		&b.InfantPaxCount,
 		&b.TotalDibayar,
 		&b.TotalRefund,
+		&b.TenggatBookingSeat, &b.TenggatPelunasan, &b.LewatTenggat,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("booking.scanRow: %w", err)
@@ -2950,7 +2959,7 @@ func (r *Repository) ListDailyBrandPax(ctx context.Context, brandID *int64) ([]D
 		JOIN bookings b ON b.id = bp.booking_id
 		JOIN schedules s ON s.id = b.schedule_id
 		WHERE bp.pax_status = 'aktif'
-			AND b.status IN ('dp', 'lunas')
+			AND b.status IN ('dp', 'booking_seat', 'lunas')
 			AND DATE(bp.created_at) BETWEEN CURDATE() - INTERVAL 29 DAY AND CURDATE()`
 	var args []any
 	if brandID != nil {

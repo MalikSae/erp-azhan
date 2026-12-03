@@ -49,6 +49,7 @@ const STATUS_BADGE = {
   draft: { label: 'Draft', variant: 'warning' },
   baru: { label: 'Baru', variant: 'info' },
   dp: { label: 'DP', variant: 'warning' },
+  booking_seat: { label: 'Booking Seat', variant: 'warning' },
   lunas: { label: 'Lunas', variant: 'success' },
   batal: { label: 'Batal', variant: 'danger' },
 };
@@ -86,6 +87,8 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
   // Tautan dari detail paket: /bookings?schedule=<id> hanya menampilkan booking paket itu.
   const [searchParams, setSearchParams] = useSearchParams();
   const filterScheduleId = searchParams.get('schedule') || '';
+  // Tautan dari lonceng: /bookings?tenggat=lewat hanya menampilkan booking admin yang lewat tenggat bayar.
+  const filterLewatTenggat = searchParams.get('tenggat') === 'lewat';
   const clearScheduleFilter = () => setSearchParams({}, { replace: true });
 
   useEffect(() => {
@@ -174,6 +177,7 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
 
       // 1. Filter Status
       if (filterScheduleId && String(b.schedule_id) !== filterScheduleId) return false;
+      if (filterLewatTenggat && !b.lewat_tenggat) return false;
 
       if (filterStatus && b.status !== filterStatus) {
         return false;
@@ -187,7 +191,7 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
 
       return true;
     });
-  }, [data, showBrandColumn, filterBrandId, filterStatus, filterDate, filterScheduleId]);
+  }, [data, showBrandColumn, filterBrandId, filterStatus, filterDate, filterScheduleId, filterLewatTenggat]);
 
   // Hitungan ditampilkan di label filter (bukan kartu KPI); mengikuti filter brand/paket.
   const baseForCounts = useMemo(
@@ -201,6 +205,7 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
       { value: 'draft', label: `Draft (${count('draft')})` },
       { value: 'baru', label: `Baru (${count('baru')})` },
       { value: 'dp', label: `DP (${count('dp')})` },
+      { value: 'booking_seat', label: `Booking Seat (${count('booking_seat')})` },
       { value: 'lunas', label: `Lunas (${count('lunas')})` },
       { value: 'batal', label: `Batal (${count('batal')})` },
     ];
@@ -319,6 +324,19 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
         </div>
       )}
 
+      {filterLewatTenggat && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-body">
+          <span className="font-semibold text-neutral-900">Lewat tenggat bayar</span>
+          <button
+            type="button"
+            onClick={clearScheduleFilter}
+            className="shrink-0 cursor-pointer text-xs font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900"
+          >
+            Tampilkan semua
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingSpinner variant="card" />
       ) : (
@@ -328,7 +346,7 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
           itemsPerPage={15}
           onRowClick={(row) => navigate(row.status === 'draft' ? `/bookings/${row.id}/edit` : `/bookings/${row.id}`)}
           searchPlaceholder="Cari no. booking, nama jamaah, atau paket..."
-          emptyMessage={filterBrandId || filterStatus || filterDate ? "Data booking tidak ditemukan" : "Belum ada data booking. Klik \"+ Buat Booking\" untuk menambahkan."}
+          emptyMessage={filterLewatTenggat ? "Tidak ada booking lewat tenggat" : filterBrandId || filterStatus || filterDate ? "Data booking tidak ditemukan" : "Belum ada data booking. Klik \"+ Buat Booking\" untuk menambahkan."}
           toolbarActions={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
               <CustomDropdown

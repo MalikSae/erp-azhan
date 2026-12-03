@@ -115,12 +115,12 @@ func (r *Repository) ListMutasiAgen(ctx context.Context, akunID int64) ([]Mutasi
 // ─── Data jamaah ─────────────────────────────────────────────────────────────
 
 // bookingTercatat: booking minimal DP (bukan draft, baru, atau batal).
-const bookingTercatat = `b.status IN ('dp', 'lunas')`
+const bookingTercatat = `b.status IN ('dp', 'booking_seat', 'lunas')`
 
 // sqlJamaahAgen: baris jamaah di menu Jamaah agen (spek menu Jamaah 2026-11-25), alias j, bp, b; dua argumen akun agen.
 // Jamaah terikat ke agen dari booking minimal DP, ditambah jamaah dari booking yang dibuat agen sendiri (termasuk
 // yang belum DP). Booking yang dibuat agen = bookings.dibuat_oleh_agen_akun_id (diisi untuk agen aktif di jalur mana pun).
-const sqlJamaahAgen = `((j.upline_akun_id = ? AND b.status IN ('dp', 'lunas')) OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'lunas')))`
+const sqlJamaahAgen = `((j.upline_akun_id = ? AND b.status IN ('dp', 'booking_seat', 'lunas')) OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'booking_seat', 'lunas')))`
 
 // JamaahAgen: satu jamaah dalam satu booking di menu Jamaah agen.
 type JamaahAgen struct {
@@ -130,7 +130,7 @@ type JamaahAgen struct {
 	Paket         string `json:"paket"`
 	Jenis         string `json:"jenis"`          // umroh | haji | wisata
 	TanggalDaftar string `json:"tanggal_daftar"` // YYYY-MM-DD, tanggal booking dibuat
-	Status        string `json:"status"`         // belum_dp | dp | lunas | berangkat
+	Status        string `json:"status"`         // belum_dp | dp | booking_seat | lunas | berangkat
 	// Saya: jamaah ini adalah agen sendiri (pax "Saya sendiri" atau jamaah yang tertaut ke akun agen); lencana "Anda".
 	Saya bool `json:"saya"`
 	// BisaIsiData: agen adalah akun pembuat data jamaah ini (akses penuh): tautan "Isi data".
@@ -229,7 +229,7 @@ func listDataJamaah(ctx context.Context, q querier, akunID int64, now time.Time)
 				break
 			}
 		}
-		out[i].PerluTindakan = out[i].Status == "belum_dp" || out[i].Status == "dp" || dataKurang[i] || dokumenKurang
+		out[i].PerluTindakan = out[i].Status == "belum_dp" || out[i].Status == "dp" || out[i].Status == "booking_seat" || dataKurang[i] || dokumenKurang
 	}
 	return out, nil
 }

@@ -241,7 +241,7 @@ const bookingBerlaku = `b.status NOT IN ('draft','batal')
 	AND (b.status <> 'baru' OR (b.is_seat_blocked AND (b.seat_hold_expires_at IS NULL OR b.seat_hold_expires_at > NOW())))`
 
 // bookingPeserta: peserta manasik (rekap, RSVP, absensi, daftar jamaah) mulai booking DP (keputusan Q5 audit 2026-11-26).
-const bookingPeserta = `b.status IN ('dp','lunas')`
+const bookingPeserta = `b.status IN ('dp','booking_seat','lunas')`
 
 // paxManasik: jamaah dewasa aktif dari booking dp/lunas. Bayi tidak ikut manasik.
 const paxManasik = `bp.pax_status = 'aktif' AND bp.pax_type <> 'infant' AND ` + bookingPeserta

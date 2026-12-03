@@ -249,7 +249,7 @@ func nikAgenPengajuan(ctx context.Context, tx *sql.Tx, akunID, brandID int64, is
 func akunJamaah(ctx context.Context, q querier, akunID int64) (bool, error) {
 	var ada bool
 	if err := q.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM bookings WHERE customer_account_id = ? AND status IN ('dp', 'lunas'))
+		SELECT EXISTS (SELECT 1 FROM bookings WHERE customer_account_id = ? AND status IN ('dp', 'booking_seat', 'lunas'))
 		    OR EXISTS (
 		        SELECT 1 FROM customer_accounts c
 		        JOIN jamaah j ON j.id = c.jamaah_id
@@ -258,7 +258,7 @@ func akunJamaah(ctx context.Context, q querier, akunID int64) (bool, error) {
 		          AND EXISTS (
 		              SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
 		              WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
-		                AND b.status IN ('dp', 'lunas')))`, akunID, akunID).Scan(&ada); err != nil {
+		                AND b.status IN ('dp', 'booking_seat', 'lunas')))`, akunID, akunID).Scan(&ada); err != nil {
 		return false, fmt.Errorf("agen: cek akun jamaah: %w", err)
 	}
 	return ada, nil

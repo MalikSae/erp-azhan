@@ -220,7 +220,7 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 	// Estimasi untuk booking yang masih berjalan, per pax dan jenis, mengikuti aturan ProcessBookingLunas: pax yang
 	// komisinya sudah aktif tercatat dilewati, pengaitan admin setelah lunas pertama tidak berkomisi, dan satu komisi
 	// per jamaah per keberangkatan.
-	if status == "baru" || status == "dp" {
+	if status == "baru" || status == "dp" || status == "booking_seat" {
 		type paxJenis struct {
 			paxID int64
 			jenis string

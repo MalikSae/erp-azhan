@@ -134,7 +134,7 @@ func AntrekanLead(ctx context.Context, q dbq, bookingID int64, atr *Atribusi, cl
 // (masuk dp/lunas dari status lain) menghasilkan Purchase senilai total harga booking (keputusan K-4), hanya bila
 // booking itu dibuat mandiri dengan persetujuan pemasaran.
 func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke string, now time.Time) {
-	kursi := func(s string) bool { return s == "dp" || s == "lunas" }
+	kursi := func(s string) bool { return s == "dp" || s == "booking_seat" || s == "lunas" }
 	if !kursi(ke) || kursi(dari) {
 		return
 	}

@@ -106,6 +106,7 @@ const STATUS_BOOKING_BADGE = {
   draft: { label: 'Draft', variant: 'warning' },
   baru: { label: 'Baru', variant: 'info' },
   dp: { label: 'DP', variant: 'warning' },
+  booking_seat: { label: 'Booking Seat', variant: 'warning' },
   lunas: { label: 'Lunas', variant: 'success' },
   batal: { label: 'Batal', variant: 'danger' },
 };
@@ -840,10 +841,10 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
         </Button>
         {(() => {
           const headerMenu = [];
-          if (["baru", "dp", "lunas"].includes(booking.status) && !booking.is_seat_blocked) {
+          if (["baru", "dp", "booking_seat", "lunas"].includes(booking.status) && !booking.is_seat_blocked) {
             headerMenu.push({ label: "Hold Seat", icon: Lock, onClick: handleOpenBlockSeat });
           }
-          // Seat terkonfirmasi (booking dp/lunas) hanya lepas lewat pembatalan; API menolak pelepasan manual.
+          // Seat terkonfirmasi (booking dp/booking_seat/lunas) hanya lepas lewat pembatalan; API menolak pelepasan manual.
           if (booking.is_seat_blocked && booking.status === "baru") {
             headerMenu.push({
               label: "Lepas Seat",
@@ -1368,6 +1369,16 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
                   {formatRupiah(sisaTagihan)}
                 </span>
               </div>
+              {/* Tenggat tahap bayar (ADR 0008): hanya tahap yang belum tercapai. */}
+              {[
+                { label: "Tenggat Booking Seat", tgl: booking?.tenggat_booking_seat, tampil: ["baru", "dp"].includes(booking?.status) },
+                { label: "Tenggat Pelunasan", tgl: booking?.tenggat_pelunasan, tampil: ["baru", "dp", "booking_seat"].includes(booking?.status) },
+              ].filter((t) => t.tampil && t.tgl).map((t) => (
+                <div key={t.label} className="flex justify-between text-sm">
+                  <span className="text-neutral-500">{t.label}:</span>
+                  <span className={`font-medium ${booking?.lewat_tenggat ? "text-danger-600" : "text-neutral-900"}`}>{formatTanggal(t.tgl)}</span>
+                </div>
+              ))}
             </div>
           </Section>
         </Surface>
@@ -1803,7 +1814,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
         <p className="text-neutral-600 font-body text-sm mb-6 leading-relaxed">
           Batalkan pax <strong>{selectedPaxForCancel?.nama_jamaah}</strong> dari booking ini? Kuota seat yang terpakai akan otomatis dikembalikan jika booking masih dalam status seat terkunci.
         </p>
-        {(booking?.status === "dp" || booking?.status === "lunas") && (
+        {["dp", "booking_seat", "lunas"].includes(booking?.status) && (
           <p className="text-warning-800 bg-warning-50 border border-warning-200 rounded-xl font-body text-sm px-3 py-2 mb-6 leading-relaxed">
             Booking ini sudah dibayar. Harga pax yang dibatalkan tetap masuk tagihan; pengembalian dana diproses manual oleh admin sesuai ketentuan travel.
           </p>

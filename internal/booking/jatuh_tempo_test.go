@@ -143,3 +143,86 @@ func TestBatalkanJatuhTempo(t *testing.T) {
 		}
 	})
 }
+
+// ADR 0008: self-booking dp lewat tenggat Booking Seat atau booking_seat lewat tenggat pelunasan dibatalkan; booking
+// admin (tanpa checkout) tidak, ia masuk antrean admin.
+func TestBatalkanLewatTenggatBookingSeat(t *testing.T) {
+	ctx := context.Background()
+	hari := "2026-11-22"
+	tenggat := func(t *testing.T, tx testTx, id int64, seat, lunas string) {
+		t.Helper()
+		testdb.Exec(t, tx.Tx, `UPDATE bookings SET booking_seat_per_pax=5000000, tenggat_booking_seat=?, tenggat_pelunasan=?,
+			created_at='2026-09-01' WHERE id=?`, seat, lunas, id)
+	}
+
+	t.Run("dp lewat tenggat Booking Seat dibatalkan", func(t *testing.T) {
+		tx, id := bookingDPUji(t, "2026-12-30 00:00:00", 30000000, 1500000)
+		tenggat(t, tx, id, "2026-11-21", "2026-12-30")
+		if ok, err := batalkanJatuhTempoTx(ctx, tx.Tx, id, hari); err != nil || !ok {
+			t.Fatalf("ok=%v err=%v, mau dibatalkan", ok, err)
+		}
+	})
+
+	t.Run("pembayaran menunggu yang mencapai Booking Seat: dilewati", func(t *testing.T) {
+		tx, id := bookingDPUji(t, "2026-12-30 00:00:00", 30000000, 1500000)
+		tenggat(t, tx, id, "2026-11-21", "2026-12-30")
+		testdb.AddPayment(t, tx.Tx, id, 3500000, "pending")
+		if ok, err := batalkanJatuhTempoTx(ctx, tx.Tx, id, hari); err != nil || ok {
+			t.Fatalf("ok=%v err=%v, mau dilewati", ok, err)
+		}
+	})
+
+	t.Run("booking_seat lewat tenggat Booking Seat tidak dibatalkan", func(t *testing.T) {
+		tx, id := bookingDPUji(t, "2026-12-30 00:00:00", 30000000, 5000000)
+		tenggat(t, tx, id, "2026-11-21", "2026-12-30")
+		testdb.Exec(t, tx.Tx, `UPDATE bookings SET status='booking_seat' WHERE id=?`, id)
+		if ok, err := batalkanJatuhTempoTx(ctx, tx.Tx, id, hari); err != nil || ok {
+			t.Fatalf("ok=%v err=%v, mau dilewati", ok, err)
+		}
+	})
+
+	t.Run("booking_seat lewat tenggat pelunasan dibatalkan", func(t *testing.T) {
+		tx, id := bookingDPUji(t, "2026-12-30 00:00:00", 30000000, 5000000)
+		tenggat(t, tx, id, "2026-10-01", "2026-11-21")
+		testdb.Exec(t, tx.Tx, `UPDATE bookings SET status='booking_seat' WHERE id=?`, id)
+		ids, err := kandidatJatuhTempo(ctx, tx.Tx, hari)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ada := false
+		for _, v := range ids {
+			ada = ada || v == id
+		}
+		if !ada {
+			t.Fatal("booking_seat lewat tenggat pelunasan bukan kandidat")
+		}
+		if ok, err := batalkanJatuhTempoTx(ctx, tx.Tx, id, hari); err != nil || !ok {
+			t.Fatalf("ok=%v err=%v, mau dibatalkan", ok, err)
+		}
+	})
+
+	t.Run("booking admin tidak dibatalkan, masuk antrean admin", func(t *testing.T) {
+		_, sqlTx := testdb.Tx(t)
+		jadwal, brand := testdb.Schedule(t, sqlTx, testdb.ScheduleOpts{BerangkatTanggal: "2099-03-01"})
+		tx := testTx{sqlTx, jadwal, brand}
+		id, _ := testdb.NewBookingPax(t, sqlTx, jadwal, "dp", 30000000, testdb.Pax{JamaahID: tx.jamaah(t, "Admin")})
+		testdb.Exec(t, sqlTx, `UPDATE bookings SET booking_seat_per_pax=5000000,
+			tenggat_booking_seat=DATE_SUB(CURDATE(), INTERVAL 1 DAY), tenggat_pelunasan=DATE_ADD(CURDATE(), INTERVAL 30 DAY) WHERE id=?`, id)
+		ids, err := kandidatJatuhTempo(ctx, sqlTx, "2999-01-01")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range ids {
+			if v == id {
+				t.Fatal("booking admin ikut jadi kandidat batal otomatis")
+			}
+		}
+		var n int
+		if err := sqlTx.QueryRow(`SELECT COUNT(*) FROM bookings b WHERE b.id=? AND `+SQLLewatTenggatAdmin, id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 {
+			t.Fatalf("antrean admin = %d, mau 1", n)
+		}
+	})
+}

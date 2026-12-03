@@ -51,7 +51,7 @@ type DetailJamaahAgen struct {
 	Jenis        string             `json:"jenis"`
 	KodeBooking  string             `json:"kode_booking"`
 	Berangkat    string             `json:"berangkat"` // YYYY-MM-DD
-	Status       string             `json:"status"`    // belum_dp | dp | lunas | berangkat
+	Status       string             `json:"status"`    // belum_dp | dp | booking_seat | lunas | berangkat
 	Pembayaran   *PembayaranJamaah  `json:"pembayaran"`
 	Kelengkapan  *KelengkapanJamaah `json:"kelengkapan"`
 	Tahapan      []tahapan.Tahap    `json:"tahapan"` // lima tahap umroh, sama dengan yang dilihat jamaah

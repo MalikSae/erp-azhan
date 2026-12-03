@@ -192,11 +192,15 @@ func Nominal(v float64) *float64 { return &v }
 
 // Ketentuan mengatur DP minimal dan komisi paket lewat kategori uji baru (migrasi 170): kategori dibuat untuk
 // brand paket, diisi nilai yang diberikan (nil = ikut brand), lalu dipasang ke paket. Mengembalikan id kategori.
+// TanpaBookingSeat: Booking Seat kategori uji bawaan, di atas total booking mana pun, jadi tahap Booking Seat
+// dilewati (ADR 0008). Tes tahap Booking Seat mengisi nilainya sendiri.
+const TanpaBookingSeat = 999_999_999_999
+
 func Ketentuan(t *testing.T, tx *sql.Tx, scheduleID int64, dp, komisiLangsung, bonusPembinaan *float64) int64 {
 	t.Helper()
 	u := uniq()
-	res := mustExec(t, tx, `INSERT INTO package_categories (name, slug, minimal_dp, nominal_komisi_langsung, nominal_bonus_pembinaan)
-		VALUES (?,?,?,?,?)`, "Kategori Uji "+u, "uji-"+strings.ToLower(u), dp, komisiLangsung, bonusPembinaan)
+	res := mustExec(t, tx, `INSERT INTO package_categories (name, slug, minimal_dp, minimal_booking_seat, nominal_komisi_langsung, nominal_bonus_pembinaan)
+		VALUES (?,?,?,?,?,?)`, "Kategori Uji "+u, "uji-"+strings.ToLower(u), dp, TanpaBookingSeat, komisiLangsung, bonusPembinaan)
 	id, _ := res.LastInsertId()
 	mustExec(t, tx, `INSERT INTO category_brands (category_id, brand_id) SELECT ?, brand_id FROM schedules WHERE id=?`, id, scheduleID)
 	mustExec(t, tx, `UPDATE schedules SET category_id=? WHERE id=?`, id, scheduleID)

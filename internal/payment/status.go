@@ -1,5 +1,7 @@
 package payment
 
+import "erp-azhan/api/internal/shared"
+
 // Nilai kolom payments.status.
 const (
 	StatusPending   = "pending"
@@ -19,6 +21,7 @@ const (
 	bookingDraft = "draft"
 	bookingBaru  = "baru"
 	bookingDP    = "dp"
+	bookingSeat  = "booking_seat"
 	bookingLunas = "lunas"
 	bookingBatal = "batal"
 )
@@ -30,16 +33,19 @@ func bookingTertutup(status string) bool {
 
 // memegangKursi: status booking yang wajib memegang kursi tanpa batas waktu.
 func memegangKursi(status string) bool {
-	return status == bookingDP || status == bookingLunas
+	return status == bookingDP || status == bookingSeat || status == bookingLunas
 }
 
-// statusBookingDari menentukan status booking dari total harga, pembayaran terkonfirmasi, dan DP yang
-// disyaratkan. Satu-satunya tempat aturan baru/dp/lunas dituliskan.
-func statusBookingDari(totalHarga, terbayar, dpWajib float64) string {
+// statusBookingDari menentukan status booking dari total harga, pembayaran terkonfirmasi, dan nominal wajib tiap
+// tahap (ADR 0008). Satu-satunya tempat aturan baru/dp/booking_seat/lunas dituliskan. Booking Seat yang sama
+// dengan total dilewati: booking langsung lunas.
+func statusBookingDari(totalHarga, terbayar float64, wajib shared.TahapBayar) string {
 	switch {
 	case totalHarga > 0 && terbayar >= totalHarga:
 		return bookingLunas
-	case terbayar > 0 && terbayar >= dpWajib:
+	case terbayar > 0 && wajib.BookingSeat > 0 && wajib.BookingSeat < totalHarga && terbayar >= wajib.BookingSeat:
+		return bookingSeat
+	case terbayar > 0 && terbayar >= wajib.DP:
 		return bookingDP
 	default:
 		return bookingBaru

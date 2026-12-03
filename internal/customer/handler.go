@@ -486,7 +486,7 @@ func perjalananTertaut(ctx context.Context, q rowQuerier, jamaahID int64) []Perj
 	rows, err := q.QueryContext(ctx, `
 		SELECT s.jadwal_nama, DATE_FORMAT(s.berangkat_tanggal, '%Y-%m-%d'), b.status
 		FROM booking_pax bp
-		JOIN bookings b ON b.id = bp.booking_id AND b.status IN ('baru','dp','lunas')
+		JOIN bookings b ON b.id = bp.booking_id AND b.status IN ('baru','dp','booking_seat','lunas')
 		JOIN schedules s ON s.id = b.schedule_id
 		WHERE bp.jamaah_id = ? AND bp.pax_status = 'aktif'
 		ORDER BY s.berangkat_tanggal DESC, b.id DESC LIMIT 10`, jamaahID)

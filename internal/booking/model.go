@@ -99,6 +99,11 @@ type Booking struct {
 	TotalDibayar float64 `json:"total_dibayar"`
 	TotalRefund  float64 `json:"total_refund"`
 	PerluRefund  bool    `json:"perlu_refund"`
+	// Tenggat tahap bayar (ADR 0008, YYYY-MM-DD; kosong pada booking lama tanpa snapshot). LewatTenggat: booking admin
+	// yang tenggatnya lewat dan belum memenuhi tahapnya (antrean lonceng, tidak batal otomatis).
+	TenggatBookingSeat string `json:"tenggat_booking_seat"`
+	TenggatPelunasan   string `json:"tenggat_pelunasan"`
+	LewatTenggat       bool   `json:"lewat_tenggat"`
 	// ProgressPaspor dihitung dinamis dari dokumen_jamaah: true hanya bila paspor sudah disetujui admin
 	ProgressPaspor           bool              `json:"progress_paspor"`
 	ProgressVisa             bool              `json:"progress_visa"`

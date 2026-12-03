@@ -14,7 +14,7 @@ const formatCompactRupiah = (value) => {
   return formatRupiah(number);
 };
 const formatDate = (value) => value ? new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-";
-const STATUS_DOT = { draft: "bg-neutral-400", baru: "bg-info-500", dp: "bg-warning-500", lunas: "bg-success-500", batal: "bg-danger-500" };
+const STATUS_DOT = { draft: "bg-neutral-400", baru: "bg-info-500", dp: "bg-warning-500", booking_seat: "bg-warning-500", lunas: "bg-success-500", batal: "bg-danger-500" };
 const daysUntil = (value) => Math.ceil((new Date(value).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
 
 function MetricCard({ label, value, note, icon: Icon, tone = "primary", onClick }) {

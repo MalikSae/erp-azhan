@@ -1,6 +1,6 @@
 # Spek: tahap pembayaran DP, Booking Seat, Lunas dan waktu komisi
 
-Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. Belum dibangun.
+Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. PR 1 (pengaturan, snapshot) dan PR 2 (status, tenggat) dibangun; PR 3–5 belum.
 
 ## 1. Tahap pembayaran
 

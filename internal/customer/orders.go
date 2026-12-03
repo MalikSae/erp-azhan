@@ -49,6 +49,11 @@ type orderSummary struct {
 	// lebih awal dari hari booking dibuat); booking tanpa checkout memakai hitungan yang sama. Lewat hari ini tanpa lunas,
 	// booking dibatalkan otomatis.
 	BatasPelunasan string `json:"batas_pelunasan"`
+	// BatasBookingSeat dan MinimalBookingSeat: tenggat dan nominal (total, dibatasi total harga) tahap Booking Seat,
+	// ADR 0008. Booking yang dibuat sesudah tenggat Booking Seat memakai MinimalDP = MinimalBookingSeat; sesudah
+	// tenggat pelunasan keduanya = total. BatasBookingSeat kosong pada booking lama tanpa snapshot.
+	BatasBookingSeat   string  `json:"batas_booking_seat"`
+	MinimalBookingSeat float64 `json:"minimal_booking_seat"`
 	// JumlahJamaah: jamaah aktif termasuk bayi (bayi tidak memakai seat, jadi bisa lebih dari seat_count).
 	JumlahJamaah int `json:"jumlah_jamaah"`
 	// PemesanIkut: pemilik akun ikut berangkat; null pada booking lama yang belum mencatatnya. JamaahPertama: nama
@@ -104,10 +109,14 @@ const (
 const orderSelect = `
 	SELECT b.id, b.id_booking, b.status, b.schedule_id, s.jadwal_nama, DATE_FORMAT(s.berangkat_tanggal,'%Y-%m-%d'),
 	       DATE_FORMAT(s.pulang_tanggal,'%Y-%m-%d'), COALESCE(s.berangkat_bandara_asal,''), COALESCE(s.berangkat_bandara_tujuan,''),
-	       COALESCE(DATE_FORMAT(c.due_at,'%Y-%m-%d'), DATE_FORMAT(DATE_SUB(s.berangkat_tanggal, INTERVAL COALESCE(br.batas_pelunasan_hari,0) DAY),'%Y-%m-%d')),
+	       COALESCE(DATE_FORMAT(b.tenggat_pelunasan,'%Y-%m-%d'), DATE_FORMAT(c.due_at,'%Y-%m-%d'), DATE_FORMAT(DATE_SUB(s.berangkat_tanggal, INTERVAL COALESCE(br.batas_pelunasan_hari,0) DAY),'%Y-%m-%d')),
 	       (SELECT COUNT(*) FROM booking_pax bpx WHERE bpx.booking_id = b.id AND bpx.pax_status = 'aktif'),
 	       b.seat_count, COALESCE(b.total_harga,0), b.is_seat_blocked, b.seat_hold_expires_at,
 	       c.due_at, COALESCE(c.dp_per_pax,0), COALESCE(c.full_payment,FALSE), b.created_at,
+	       COALESCE(DATE_FORMAT(b.tenggat_booking_seat,'%Y-%m-%d'),''),
+	       COALESCE(b.booking_seat_per_pax, pc.minimal_booking_seat, br.minimal_booking_seat, 0),
+	       COALESCE(b.tenggat_booking_seat <= DATE(b.created_at), FALSE),
+	       COALESCE(COALESCE(b.tenggat_pelunasan, DATE(c.due_at)) <= DATE(b.created_at), FALSE),
 	       COALESCE(SUM(CASE WHEN p.status='confirmed' THEN p.jumlah END),0),
 	       COALESCE(SUM(CASE WHEN p.status='pending' THEN p.jumlah END),0),
 	       COUNT(CASE WHEN p.status IN ('pending','confirmed') THEN 1 END),
@@ -117,6 +126,7 @@ const orderSelect = `
 	FROM bookings b
 	JOIN schedules s ON s.id = b.schedule_id
 	LEFT JOIN brands br ON br.id = s.brand_id
+	LEFT JOIN package_categories pc ON pc.id = s.category_id
 	LEFT JOIN booking_checkout c ON c.booking_id = b.id
 	LEFT JOIN payments p ON p.booking_id = b.id
 	WHERE b.status <> 'draft' AND (b.customer_account_id = ? OR b.id IN (
@@ -131,12 +141,15 @@ func scanOrder(row interface{ Scan(...any) error }) (*orderSummary, int, error) 
 	var blocked bool
 	var hold, due sql.NullTime
 	var dpPerPax float64
+	var seatPerPax float64
+	var lewatSeat, lewatLunas bool
 	var paymentCount int
 	var asal, tujuan string
 	var ikut sql.NullBool
 	if err := row.Scan(&o.ID, &o.BookingCode, &o.Status, &o.ScheduleID, &o.JadwalNama, &o.BerangkatTanggal,
 		&o.PulangTanggal, &asal, &tujuan, &o.BatasPelunasan, &o.JumlahJamaah,
 		&o.SeatCount, &o.TotalHarga, &blocked, &hold, &due, &dpPerPax, &o.FullPayment, &o.CreatedAt,
+		&o.BatasBookingSeat, &seatPerPax, &lewatSeat, &lewatLunas,
 		&o.Terbayar, &o.MenungguVerifikasi, &paymentCount, &ikut, &o.JamaahPertama, &o.pemilikID); err != nil {
 		return nil, 0, err
 	}
@@ -159,8 +172,13 @@ func scanOrder(row interface{ Scan(...any) error }) (*orderSummary, int, error) 
 	o.Expired = o.Status == "baru" && !holdActive
 	o.MinimalDP = o.TotalHarga
 	o.DPPerPax = dpPerPax
-	if !o.FullPayment {
+	o.MinimalBookingSeat = o.TotalHarga
+	if !o.FullPayment && !lewatLunas {
 		o.MinimalDP = minFloat(o.TotalHarga, dpPerPax*float64(o.SeatCount))
+		o.MinimalBookingSeat = minFloat(o.TotalHarga, maxFloat(seatPerPax, dpPerPax)*float64(o.SeatCount))
+		if lewatSeat && o.MinimalBookingSeat < o.TotalHarga {
+			o.MinimalDP = o.MinimalBookingSeat
+		}
 	}
 	o.Sisa = maxFloat(0, o.TotalHarga-o.Terbayar)
 
@@ -169,12 +187,12 @@ func scanOrder(row interface{ Scan(...any) error }) (*orderSummary, int, error) 
 		o.Tab = "batal"
 	case o.Status == "lunas" || o.Status == "dokumen_lengkap" || o.Status == "siap_berangkat" || (o.TotalHarga > 0 && o.Terbayar >= o.TotalHarga):
 		o.Tab = "lunas"
-	case o.Terbayar > 0 || o.Status == "dp":
+	case o.Terbayar > 0 || o.Status == "dp" || o.Status == "booking_seat":
 		o.Tab = "sebagian"
 	default:
 		o.Tab = "menunggu"
 	}
-	o.CanPay = (o.Tab == "menunggu" || o.Tab == "sebagian") && o.Sisa > 0 && (holdActive || o.Status == "dp")
+	o.CanPay = (o.Tab == "menunggu" || o.Tab == "sebagian") && o.Sisa > 0 && (holdActive || o.Status == "dp" || o.Status == "booking_seat")
 	o.CanCancel = o.Status == "baru" && !o.Expired && paymentCount == 0
 	return &o, paymentCount, nil
 }

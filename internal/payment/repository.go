@@ -491,11 +491,11 @@ func SyncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error
 	if totalHarga.Valid {
 		targetHarga = totalHarga.Float64
 	}
-	requiredDP, err := shared.RequiredBookingDP(ctx, tx, bookingID, targetHarga)
+	wajib, err := shared.TahapBayarBooking(ctx, tx, bookingID, targetHarga)
 	if err != nil {
 		return fmt.Errorf("payment: sinkron status, DP wajib: %w", err)
 	}
-	targetStatus := statusBookingDari(targetHarga, totalPaid, requiredDP)
+	targetStatus := statusBookingDari(targetHarga, totalPaid, wajib)
 	if targetStatus == currentStatus {
 		// Status tetap 'baru' tetapi uang sudah masuk (di bawah DP): seat dipegang tanpa batas waktu,
 		// supaya worker hold tidak melepasnya.

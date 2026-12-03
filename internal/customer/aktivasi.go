@@ -344,7 +344,7 @@ func (a *Aktivasi) cariKandidat(ctx context.Context, q dbq, brandID int64, kode,
 		JOIN schedules s ON s.id = b.schedule_id AND s.brand_id = ?
 		JOIN booking_pax bp ON bp.booking_id = b.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
 		JOIN jamaah j ON j.id = bp.jamaah_id AND j.brand_id = s.brand_id AND j.nik = ?
-		WHERE b.id_booking = ? AND b.status IN ('baru','dp','lunas')
+		WHERE b.id_booking = ? AND b.status IN ('baru','dp','booking_seat','lunas')
 		  AND NOT EXISTS (SELECT 1 FROM customer_accounts ca WHERE ca.jamaah_id = j.id)
 		LIMIT 1`, brandID, nik, kode).Scan(&k.JamaahID, &k.BookingID, &k.Nama, &jk, &lahir, &k.Kaitan, &kunci)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -371,7 +371,7 @@ func (a *Aktivasi) alasanGagal(ctx context.Context, q dbq, brandID int64, kode, 
 	if err != nil {
 		return "", fmt.Errorf("aktivasi: alasan booking: %w", err)
 	}
-	if status != "baru" && status != "dp" && status != "lunas" {
+	if status != "baru" && status != "dp" && status != "booking_seat" && status != "lunas" {
 		return "booking_" + status, nil
 	}
 	var jamaahID int64
@@ -416,7 +416,7 @@ func (a *Aktivasi) simpanTx(ctx context.Context, in AktivasiInput, k *kandidat, 
 
 	// Urutan kunci sama dengan pembatalan booking: booking dulu, lalu jamaah.
 	var x int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM bookings WHERE id = ? AND status IN ('baru','dp','lunas') FOR SHARE`, k.BookingID).Scan(&x)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM bookings WHERE id = ? AND status IN ('baru','dp','booking_seat','lunas') FOR SHARE`, k.BookingID).Scan(&x)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, &galatAlasan{aksi: "cek_gagal", alasan: "booking_batal", jamaahID: k.JamaahID}
 	}
