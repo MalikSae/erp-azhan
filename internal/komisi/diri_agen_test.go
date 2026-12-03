@@ -164,3 +164,12 @@ func TestKomisiSatuPerKeberangkatanSetelahBookingBatal(t *testing.T) {
 	lunas(t, f.tx, b2)
 	expect(t, "B2 setelah komisi B1 dibatalkan", ledger(t, f.tx, b2, f.nama), "Ibrahim:langsung:1000000", "Atas:pembinaan:300000")
 }
+
+// Akun biasa juga punya upline (ADR 0007). Bila upline jamaah ternyata akun biasa, tidak ada komisi langsung
+// maupun bonus pembinaan: upline akun biasa itu bukan penerima pembinaan.
+func TestUplineJamaahAkunBiasaTanpaPembinaan(t *testing.T) {
+	f := newFxDiri(t)
+	atas := f.akun(t, "Atas", "aktif", 0)
+	biasa := f.akun(t, "Biasa", "tidak_aktif", atas)
+	expect(t, "upline jamaah akun biasa", f.lunas(t, testdb.JamaahOpts{Nama: "JB", Upline: biasa}, 0, 0))
+}

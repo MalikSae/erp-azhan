@@ -190,7 +190,7 @@ const joinPenerimaSQL = `
 		     WHEN j.kaitan_status = 'terikat_agen' AND j.upline_akun_id <> diri.id THEN j.upline_akun_id
 		     WHEN diri.status_agen IN ('aktif','nonaktif') THEN diri.upline_akun_id
 		     ELSE NULL END
-		LEFT JOIN customer_accounts u ON u.id = a.upline_akun_id`
+		LEFT JOIN customer_accounts u ON u.id = a.upline_akun_id AND a.status_agen IN ('aktif','nonaktif')`
 
 // loadPax mengunci baris jamaah pax (FOR SHARE) agar kaitan agen yang dibaca
 // tetap berlaku sampai komisi tercatat: Ganti Kaitan Agen (C4) yang datang
