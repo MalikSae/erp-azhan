@@ -47,7 +47,8 @@ func (r *Repository) list(ctx context.Context, brandID *int64, activeOnly, hanya
 	}
 	q := `
 		SELECT 
-			c.id, c.name, c.slug, c.seo_tier, c.minimal_dp, c.nominal_komisi_langsung, c.nominal_bonus_pembinaan,
+			c.id, c.name, c.slug, c.seo_tier, c.minimal_dp, c.minimal_booking_seat, c.batas_booking_seat_hari, c.batas_pelunasan_hari,
+			c.nominal_komisi_langsung, c.nominal_komisi_pelunasan, c.nominal_bonus_pembinaan,
 			c.description, c.badge_color, c.is_active,
 			c.created_at, c.updated_at,
 			(
@@ -87,7 +88,8 @@ func (r *Repository) list(ctx context.Context, brandID *int64, activeOnly, hanya
 		var ketentuan KetentuanPaket
 		if err := rows.Scan(
 			&item.ID, &item.Name, &item.Slug, &item.SEOTier,
-			&ketentuan.MinimalDP, &ketentuan.NominalKomisiLangsung, &ketentuan.NominalBonusPembinaan,
+			&ketentuan.MinimalDP, &ketentuan.MinimalBookingSeat, &ketentuan.BatasBookingSeatHari, &ketentuan.BatasPelunasanHari,
+			&ketentuan.NominalKomisiLangsung, &ketentuan.NominalKomisiPelunasan, &ketentuan.NominalBonusPembinaan,
 			&item.Description, &item.BadgeColor, &item.IsActive,
 			&item.CreatedAt, &item.UpdatedAt,
 			&brandsJSON, &item.PackageCount,
@@ -113,7 +115,8 @@ func (r *Repository) list(ctx context.Context, brandID *int64, activeOnly, hanya
 func (r *Repository) GetByID(ctx context.Context, id int64) (*Category, error) {
 	q := `
 		SELECT 
-			c.id, c.name, c.slug, c.seo_tier, c.minimal_dp, c.nominal_komisi_langsung, c.nominal_bonus_pembinaan,
+			c.id, c.name, c.slug, c.seo_tier, c.minimal_dp, c.minimal_booking_seat, c.batas_booking_seat_hari, c.batas_pelunasan_hari,
+			c.nominal_komisi_langsung, c.nominal_komisi_pelunasan, c.nominal_bonus_pembinaan,
 			c.description, c.badge_color, c.is_active,
 			c.created_at, c.updated_at,
 			(
@@ -129,7 +132,8 @@ func (r *Repository) GetByID(ctx context.Context, id int64) (*Category, error) {
 	var brandsJSON []byte
 	err := r.db.QueryRowContext(ctx, q, id).Scan(
 		&cat.ID, &cat.Name, &cat.Slug, &cat.SEOTier,
-		&cat.MinimalDP, &cat.NominalKomisiLangsung, &cat.NominalBonusPembinaan,
+		&cat.MinimalDP, &cat.MinimalBookingSeat, &cat.BatasBookingSeatHari, &cat.BatasPelunasanHari,
+		&cat.NominalKomisiLangsung, &cat.NominalKomisiPelunasan, &cat.NominalBonusPembinaan,
 		&cat.Description, &cat.BadgeColor, &cat.IsActive,
 		&cat.CreatedAt, &cat.UpdatedAt,
 		&brandsJSON,
@@ -192,11 +196,23 @@ func samaNullable(a, b *float64) bool {
 	return *a == *b
 }
 
-// catatKetentuanTx mencatat perubahan DP dan komisi kategori ke package_category_ketentuan_log bila ada yang
-// berubah; adminID 0 dicatat sebagai NULL (pola brand_komisi_log).
+// samaHari membandingkan dua batas hari yang boleh kosong.
+func samaHari(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// catatKetentuanTx mencatat perubahan DP, Booking Seat, batas hari, dan komisi kategori ke
+// package_category_ketentuan_log bila ada yang berubah; adminID 0 dicatat sebagai NULL (pola brand_komisi_log).
 func catatKetentuanTx(ctx context.Context, tx *sql.Tx, id int64, lama, baru KetentuanPaket, adminID int64) error {
 	if samaNullable(lama.MinimalDP, baru.MinimalDP) &&
+		samaNullable(lama.MinimalBookingSeat, baru.MinimalBookingSeat) &&
+		samaHari(lama.BatasBookingSeatHari, baru.BatasBookingSeatHari) &&
+		samaHari(lama.BatasPelunasanHari, baru.BatasPelunasanHari) &&
 		samaNullable(lama.NominalKomisiLangsung, baru.NominalKomisiLangsung) &&
+		samaNullable(lama.NominalKomisiPelunasan, baru.NominalKomisiPelunasan) &&
 		samaNullable(lama.NominalBonusPembinaan, baru.NominalBonusPembinaan) {
 		return nil
 	}
@@ -206,10 +222,14 @@ func catatKetentuanTx(ctx context.Context, tx *sql.Tx, id int64, lama, baru Kete
 	}
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO package_category_ketentuan_log
-		  (category_id, minimal_dp_lama, minimal_dp_baru, komisi_langsung_lama, komisi_langsung_baru,
+		  (category_id, minimal_dp_lama, minimal_dp_baru, minimal_booking_seat_lama, minimal_booking_seat_baru,
+		   batas_booking_seat_hari_lama, batas_booking_seat_hari_baru, batas_pelunasan_hari_lama, batas_pelunasan_hari_baru,
+		   komisi_langsung_lama, komisi_langsung_baru, komisi_pelunasan_lama, komisi_pelunasan_baru,
 		   bonus_pembinaan_lama, bonus_pembinaan_baru, diubah_oleh)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, lama.MinimalDP, baru.MinimalDP, lama.NominalKomisiLangsung, baru.NominalKomisiLangsung,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, lama.MinimalDP, baru.MinimalDP, lama.MinimalBookingSeat, baru.MinimalBookingSeat,
+		lama.BatasBookingSeatHari, baru.BatasBookingSeatHari, lama.BatasPelunasanHari, baru.BatasPelunasanHari,
+		lama.NominalKomisiLangsung, baru.NominalKomisiLangsung, lama.NominalKomisiPelunasan, baru.NominalKomisiPelunasan,
 		lama.NominalBonusPembinaan, baru.NominalBonusPembinaan, oleh)
 	if err != nil {
 		return fmt.Errorf("catat log ketentuan kategori: %w", err)
@@ -231,13 +251,20 @@ func (r *Repository) Create(ctx context.Context, req CreateCategoryRequest, admi
 	}
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO package_categories (name, slug, seo_tier, minimal_dp, nominal_komisi_langsung, nominal_bonus_pembinaan,
-			description, badge_color, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		req.Name, req.Slug, req.SEOTier, req.MinimalDP, req.NominalKomisiLangsung, req.NominalBonusPembinaan,
+		`INSERT INTO package_categories (name, slug, seo_tier, minimal_dp, minimal_booking_seat, batas_booking_seat_hari,
+			batas_pelunasan_hari, nominal_komisi_langsung, nominal_komisi_pelunasan, nominal_bonus_pembinaan,
+			description, badge_color, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		req.Name, req.Slug, req.SEOTier, req.MinimalDP, req.MinimalBookingSeat, req.BatasBookingSeatHari,
+		req.BatasPelunasanHari, req.NominalKomisiLangsung, req.NominalKomisiPelunasan, req.NominalBonusPembinaan,
 		req.Description, req.BadgeColor, isActive,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("category.Create insert: %w", err)
+	}
+	if pesan, err := tahapBayarBentrokTx(ctx, tx, req.KetentuanPaket, req.BrandIDs); err != nil {
+		return nil, fmt.Errorf("category.Create cek tahap bayar: %w", err)
+	} else if pesan != "" {
+		return nil, konflik(pesan)
 	}
 
 	catID, err := res.LastInsertId()
@@ -267,6 +294,14 @@ func (r *Repository) Create(ctx context.Context, req CreateCategoryRequest, admi
 
 // ErrConflict: perubahan kategori ditolak karena aturan bisnis; pesannya ditampilkan ke pengguna (409).
 var ErrConflict = errors.New("perubahan kategori ditolak")
+
+// konflikError: penolakan ErrConflict yang pesannya tampil apa adanya, tanpa awalan ErrConflict.
+type konflikError string
+
+func (e konflikError) Error() string { return string(e) }
+func (e konflikError) Unwrap() error { return ErrConflict }
+
+func konflik(pesan string) error { return konflikError(pesan) }
 
 // ErrForbidden: admin yang terikat satu brand mencoba mengubah kategori yang bukan khusus brand-nya (403).
 var ErrForbidden = errors.New("Kategori ini dipakai brand lain.")
@@ -325,9 +360,11 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 	defer tx.Rollback()
 
 	var lama KetentuanPaket
-	err = tx.QueryRowContext(ctx, `SELECT minimal_dp, nominal_komisi_langsung, nominal_bonus_pembinaan
+	err = tx.QueryRowContext(ctx, `SELECT minimal_dp, minimal_booking_seat, batas_booking_seat_hari, batas_pelunasan_hari,
+		nominal_komisi_langsung, nominal_komisi_pelunasan, nominal_bonus_pembinaan
 		FROM package_categories WHERE id = ? FOR UPDATE`, id).
-		Scan(&lama.MinimalDP, &lama.NominalKomisiLangsung, &lama.NominalBonusPembinaan)
+		Scan(&lama.MinimalDP, &lama.MinimalBookingSeat, &lama.BatasBookingSeatHari, &lama.BatasPelunasanHari,
+			&lama.NominalKomisiLangsung, &lama.NominalKomisiPelunasan, &lama.NominalBonusPembinaan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -351,6 +388,11 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 	if tertinggal > 0 {
 		return nil, fmt.Errorf("%w: %d paket dari brand yang dilepas masih memakai kategori ini; pindahkan paketnya dulu", ErrConflict, tertinggal)
 	}
+	if pesan, err := tahapBayarBentrokTx(ctx, tx, req.KetentuanPaket, req.BrandIDs); err != nil {
+		return nil, fmt.Errorf("category.Update cek tahap bayar: %w", err)
+	} else if pesan != "" {
+		return nil, konflik(pesan)
+	}
 
 	ubahDeskripsi := req.Description != nil
 	var deskripsi *string
@@ -370,9 +412,11 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 
 	_, err = tx.ExecContext(ctx,
 		`UPDATE package_categories SET name = ?, slug = ?, seo_tier = ?,
-			minimal_dp = ?, nominal_komisi_langsung = ?, nominal_bonus_pembinaan = ?,
+			minimal_dp = ?, minimal_booking_seat = ?, batas_booking_seat_hari = ?, batas_pelunasan_hari = ?,
+			nominal_komisi_langsung = ?, nominal_komisi_pelunasan = ?, nominal_bonus_pembinaan = ?,
 			description = IF(?, ?, description), badge_color = ?, is_active = IF(?, ?, is_active) WHERE id = ?`,
-		req.Name, req.Slug, req.SEOTier, req.MinimalDP, req.NominalKomisiLangsung, req.NominalBonusPembinaan,
+		req.Name, req.Slug, req.SEOTier, req.MinimalDP, req.MinimalBookingSeat, req.BatasBookingSeatHari,
+		req.BatasPelunasanHari, req.NominalKomisiLangsung, req.NominalKomisiPelunasan, req.NominalBonusPembinaan,
 		ubahDeskripsi, deskripsi, req.BadgeColor, ubahAktif, isActive, id,
 	)
 	if err != nil {
@@ -402,6 +446,40 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 	}
 
 	return r.GetByID(ctx, id)
+}
+
+// tahapBayarBentrokTx memeriksa nilai efektif tahap bayar untuk setiap brand kategori (nilai kategori, atau nilai
+// brand bila kosong), ADR 0008: Booking Seat harus di atas DP dan batas Booking Seat lebih awal dari batas
+// pelunasan. Mengembalikan pesan untuk pengguna, atau string kosong bila aman.
+func tahapBayarBentrokTx(ctx context.Context, tx *sql.Tx, k KetentuanPaket, brandIDs []int64) (string, error) {
+	if len(brandIDs) == 0 {
+		if k.MinimalDP != nil && k.MinimalBookingSeat != nil && *k.MinimalBookingSeat <= *k.MinimalDP {
+			return "Booking Seat harus lebih besar dari DP.", nil
+		}
+		if k.BatasBookingSeatHari != nil && k.BatasPelunasanHari != nil && *k.BatasBookingSeatHari <= *k.BatasPelunasanHari {
+			return "Batas Booking Seat harus lebih awal dari batas pelunasan.", nil
+		}
+		return "", nil
+	}
+	args := []any{k.MinimalBookingSeat, k.MinimalDP, k.BatasBookingSeatHari, k.BatasPelunasanHari}
+	for _, b := range brandIDs {
+		args = append(args, b)
+	}
+	var seatRendah, batasTerbalik bool
+	err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(COALESCE(?, minimal_booking_seat) <= COALESCE(?, minimal_dp)), FALSE),
+		       COALESCE(MAX(COALESCE(?, batas_booking_seat_hari) <= COALESCE(?, batas_pelunasan_hari)), FALSE)
+		FROM brands WHERE id IN (?`+strings.Repeat(",?", len(brandIDs)-1)+`)`, args...).Scan(&seatRendah, &batasTerbalik)
+	if err != nil {
+		return "", err
+	}
+	if seatRendah {
+		return "Booking Seat harus lebih besar dari DP.", nil
+	}
+	if batasTerbalik {
+		return "Batas Booking Seat harus lebih awal dari batas pelunasan.", nil
+	}
+	return "", nil
 }
 
 // Delete menghapus kategori paket.

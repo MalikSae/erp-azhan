@@ -3,11 +3,38 @@ package shared
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"math"
 )
 
 type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+type execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// SnapshotKetentuanBayar membekukan ketentuan tahap Booking Seat ke booking saat booking resmi dibuat (booking admin,
+// finalisasi draft, self-booking), ADR 0008: nominal Booking Seat per pax dan tanggal tenggat Booking Seat dan
+// pelunasan. Nilai kategori paket menang atas nilai brand. Tenggat = tanggal berangkat dikurangi batas hari, tidak
+// pernah lebih awal dari hari ini (CURDATE memakai zona bisnis, lihat Config.DSN).
+func SnapshotKetentuanBayar(ctx context.Context, tx execer, bookingID int64) error {
+	_, err := tx.ExecContext(ctx, `
+		UPDATE bookings b
+		JOIN schedules s ON s.id = b.schedule_id
+		JOIN brands br ON br.id = s.brand_id
+		LEFT JOIN package_categories pc ON pc.id = s.category_id
+		SET b.booking_seat_per_pax = COALESCE(pc.minimal_booking_seat, br.minimal_booking_seat),
+		    b.tenggat_booking_seat = GREATEST(CURDATE(), DATE_SUB(s.berangkat_tanggal,
+		        INTERVAL COALESCE(pc.batas_booking_seat_hari, br.batas_booking_seat_hari) DAY)),
+		    b.tenggat_pelunasan = GREATEST(CURDATE(), DATE_SUB(s.berangkat_tanggal,
+		        INTERVAL COALESCE(pc.batas_pelunasan_hari, br.batas_pelunasan_hari) DAY))
+		WHERE b.id = ?`, bookingID)
+	if err != nil {
+		return fmt.Errorf("shared: snapshot ketentuan bayar booking %d: %w", bookingID, err)
+	}
+	return nil
 }
 
 // RequiredBookingDP uses checkout snapshots, and current terms only for legacy

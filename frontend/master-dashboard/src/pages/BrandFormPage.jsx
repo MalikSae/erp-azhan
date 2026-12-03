@@ -66,11 +66,14 @@ const initialFormData = {
   biaya_pendaftaran_agen: '',
   no_wa_admin_travel: '',
   minimal_dp: '',
+  minimal_booking_seat: '5000000',
+  batas_booking_seat_hari: '60',
   batas_pelunasan_hari: '45',
   ketentuan_pembatalan: '',
   cashback_alumni: '',
   biaya_mode: 'gratis',
   ujroh_closing: '',
+  ujroh_pelunasan: '',
   ujroh_pembinaan: '',
   ujroh_repeat_booking: '',
   syarat_ketentuan_agen: '',
@@ -135,11 +138,14 @@ const BrandFormPage = () => {
             biaya_pendaftaran_agen: data.biaya_pendaftaran_agen ? String(data.biaya_pendaftaran_agen) : '',
             no_wa_admin_travel: data.no_wa_admin_travel || '',
             minimal_dp: data.minimal_dp ? String(data.minimal_dp) : '',
+            minimal_booking_seat: data.minimal_booking_seat ? String(data.minimal_booking_seat) : '5000000',
+            batas_booking_seat_hari: data.batas_booking_seat_hari ? String(data.batas_booking_seat_hari) : '60',
             batas_pelunasan_hari: data.batas_pelunasan_hari ? String(data.batas_pelunasan_hari) : '45',
             ketentuan_pembatalan: data.ketentuan_pembatalan || '',
             cashback_alumni: data.cashback_alumni ? String(data.cashback_alumni) : '',
             biaya_mode: Number(data.biaya_pendaftaran_agen) > 0 ? 'berbayar' : 'gratis',
             ujroh_closing: data.ujroh_closing ? String(data.ujroh_closing) : '',
+            ujroh_pelunasan: data.ujroh_pelunasan ? String(data.ujroh_pelunasan) : '',
             ujroh_pembinaan: data.ujroh_pembinaan ? String(data.ujroh_pembinaan) : '',
             ujroh_repeat_booking: data.ujroh_repeat_booking ? String(data.ujroh_repeat_booking) : '',
             syarat_ketentuan_agen: data.syarat_ketentuan_agen || '',
@@ -273,6 +279,20 @@ const BrandFormPage = () => {
       return;
     }
 
+    const bookingSeatHari = Number(String(formData.batas_booking_seat_hari).replace(/\D/g, ''));
+    if (!bookingSeatHari || bookingSeatHari > 365) {
+      setFormErrors("Batas Booking Seat harus antara 1 dan 365.");
+      return;
+    }
+    if (bookingSeatHari <= pelunasanHari) {
+      setFormErrors("Batas Booking Seat harus lebih awal dari batas pelunasan.");
+      return;
+    }
+    if ((Number(formData.minimal_booking_seat) || 0) <= (Number(formData.minimal_dp) || 0)) {
+      setFormErrors("Booking Seat harus lebih besar dari DP.");
+      return;
+    }
+
     if (formData.primary_color && !/^#[0-9A-Fa-f]{6}$/.test(formData.primary_color)) {
       setFormErrors("Warna Utama Brand harus berformat Hex yang valid, contoh #1B3A6B.");
       return;
@@ -313,6 +333,7 @@ const BrandFormPage = () => {
           ? Number(String(formData.biaya_pendaftaran_agen).replace(/\D/g, '')) || 0
           : 0,
         ujroh_closing: Number(String(formData.ujroh_closing).replace(/\D/g, '')) || 0,
+        ujroh_pelunasan: Number(String(formData.ujroh_pelunasan).replace(/\D/g, '')) || 0,
         ujroh_pembinaan: Number(String(formData.ujroh_pembinaan).replace(/\D/g, '')) || 0,
         ujroh_repeat_booking: Number(String(formData.ujroh_repeat_booking).replace(/\D/g, '')) || 0,
         syarat_ketentuan_agen: formData.syarat_ketentuan_agen ? formData.syarat_ketentuan_agen.trim() : null,
@@ -324,6 +345,8 @@ const BrandFormPage = () => {
         // yang tidak terkirim akan me-reset nilainya ke 0.
         minimal_dp: Number(String(formData.minimal_dp).replace(/\D/g, '')) || 0,
         batas_pelunasan_hari: Number(String(formData.batas_pelunasan_hari).replace(/\D/g, '')) || 45,
+        minimal_booking_seat: Number(String(formData.minimal_booking_seat).replace(/\D/g, '')) || 5000000,
+        batas_booking_seat_hari: Number(String(formData.batas_booking_seat_hari).replace(/\D/g, '')) || 60,
         ketentuan_pembatalan: formData.ketentuan_pembatalan ? formData.ketentuan_pembatalan.trim() : null,
         cashback_alumni: Number(String(formData.cashback_alumni).replace(/\D/g, '')) || 0,
       };
@@ -685,13 +708,31 @@ const BrandFormPage = () => {
 
           <FormSection id="sec-sk" title="S&K Booking">
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Minimal DP (Rp)"
+                  label="Minimal DP (Rp/pax)"
                   name="minimal_dp"
                   value={formData.minimal_dp ? Number(formData.minimal_dp).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, minimal_dp: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="mis. 1.500.000"
+                  inputMode="numeric"
+                  className="!mb-0"
+                />
+                <Input
+                  label="Booking Seat (Rp/pax)"
+                  name="minimal_booking_seat"
+                  value={formData.minimal_booking_seat ? Number(formData.minimal_booking_seat).toLocaleString('id-ID') : ''}
+                  onChange={(e) => setFormData(prev => ({ ...prev, minimal_booking_seat: e.target.value.replace(/\D/g, '') }))}
                   placeholder="mis. 5.000.000"
+                  inputMode="numeric"
+                  className="!mb-0"
+                />
+                <Input
+                  label="Batas Booking Seat (H-)"
+                  name="batas_booking_seat_hari"
+                  value={formData.batas_booking_seat_hari}
+                  onChange={(e) => setFormData(prev => ({ ...prev, batas_booking_seat_hari: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
+                  placeholder="mis. 60"
                   inputMode="numeric"
                   className="!mb-0"
                 />
@@ -700,7 +741,7 @@ const BrandFormPage = () => {
                     name="batas_pelunasan_hari"
                     value={formData.batas_pelunasan_hari}
                     onChange={(e) => setFormData(prev => ({ ...prev, batas_pelunasan_hari: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
-                    placeholder="mis. 45"
+                    placeholder="mis. 30"
                     inputMode="numeric"
                     className="!mb-0"
                   />
@@ -744,12 +785,21 @@ const BrandFormPage = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
                   label="Komisi Langsung Bawaan (Rp/pax)"
                   name="ujroh_closing"
                   value={formData.ujroh_closing ? Number(formData.ujroh_closing).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_closing: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="mis. 500.000"
+                  inputMode="numeric"
+                  className="!mb-0"
+                />
+                <Input
+                  label="Komisi Pelunasan Bawaan (Rp/pax)"
+                  name="ujroh_pelunasan"
+                  value={formData.ujroh_pelunasan ? Number(formData.ujroh_pelunasan).toLocaleString('id-ID') : ''}
+                  onChange={(e) => setFormData(prev => ({ ...prev, ujroh_pelunasan: e.target.value.replace(/\D/g, '') }))}
                   placeholder="mis. 500.000"
                   inputMode="numeric"
                   className="!mb-0"

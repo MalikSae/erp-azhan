@@ -20,7 +20,7 @@ func NewRepository(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const selectCols = `id, kode_brand, jamaah_counter, name, domain, whatsapp_number, email, phone, address, city, province, gmaps_url, jam_kantor, legalitas, ppiu_number, pihk_number, akreditasi, bank_name, bank_account_number, bank_account_holder, social_facebook, social_instagram, social_tiktok, social_youtube, logo_url, icon_url, primary_color, meta_title, meta_description, og_image_url, google_verification_code, minimal_dp, batas_pelunasan_hari, ketentuan_pembatalan, cashback_alumni, biaya_pendaftaran_agen, ujroh_closing, ujroh_pembinaan, ujroh_repeat_booking, syarat_ketentuan_agen, gambar_rekrutmen_agen, benefit_agen, mou_agen, no_wa_admin_travel, created_at`
+const selectCols = `id, kode_brand, jamaah_counter, name, domain, whatsapp_number, email, phone, address, city, province, gmaps_url, jam_kantor, legalitas, ppiu_number, pihk_number, akreditasi, bank_name, bank_account_number, bank_account_holder, social_facebook, social_instagram, social_tiktok, social_youtube, logo_url, icon_url, primary_color, meta_title, meta_description, og_image_url, google_verification_code, minimal_dp, minimal_booking_seat, batas_pelunasan_hari, batas_booking_seat_hari, ketentuan_pembatalan, cashback_alumni, biaya_pendaftaran_agen, ujroh_closing, ujroh_pelunasan, ujroh_pembinaan, ujroh_repeat_booking, syarat_ketentuan_agen, gambar_rekrutmen_agen, benefit_agen, mou_agen, no_wa_admin_travel, created_at`
 
 func scanBrand(scanner interface{ Scan(dest ...any) error }, b *Brand) error {
 	return scanner.Scan(
@@ -56,11 +56,14 @@ func scanBrand(scanner interface{ Scan(dest ...any) error }, b *Brand) error {
 		&b.OgImageURL,
 		&b.GoogleVerificationCode,
 		&b.MinimalDP,
+		&b.MinimalBookingSeat,
 		&b.BatasPelunasanHari,
+		&b.BatasBookingSeatHari,
 		&b.KetentuanPembatalan,
 		&b.CashbackAlumni,
 		&b.BiayaPendaftaranAgen,
 		&b.UjrohClosing,
+		&b.UjrohPelunasan,
 		&b.UjrohPembinaan,
 		&b.UjrohRepeatBooking,
 		&b.SyaratKetentuanAgen,
@@ -145,19 +148,19 @@ func (r *Repository) Create(ctx context.Context, req CreateBrandRequest) (*Brand
 			bank_name, bank_account_number, bank_account_holder,
 			social_facebook, social_instagram, social_tiktok, social_youtube,
 			logo_url, icon_url, primary_color,
-			meta_title, meta_description, og_image_url, google_verification_code, minimal_dp,
-			batas_pelunasan_hari, ketentuan_pembatalan, cashback_alumni,
-			biaya_pendaftaran_agen, ujroh_closing, ujroh_pembinaan, ujroh_repeat_booking, syarat_ketentuan_agen, gambar_rekrutmen_agen, benefit_agen, mou_agen, no_wa_admin_travel
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			meta_title, meta_description, og_image_url, google_verification_code, minimal_dp, minimal_booking_seat,
+			batas_pelunasan_hari, batas_booking_seat_hari, ketentuan_pembatalan, cashback_alumni,
+			biaya_pendaftaran_agen, ujroh_closing, ujroh_pelunasan, ujroh_pembinaan, ujroh_repeat_booking, syarat_ketentuan_agen, gambar_rekrutmen_agen, benefit_agen, mou_agen, no_wa_admin_travel
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	res, err := r.db.ExecContext(ctx, q,
 		req.KodeBrand, req.Name, req.Domain, req.WhatsappNumber, req.Email, req.Phone, req.Address, req.City, req.Province, req.GmapsURL, req.JamKantor, req.Legalitas, req.PPIUNumber, req.PIHKNumber, req.Akreditasi,
 		req.BankName, req.BankAccountNumber, req.BankAccountHolder,
 		req.SocialFacebook, req.SocialInstagram, req.SocialTiktok, req.SocialYoutube,
 		req.LogoURL, req.IconURL, req.PrimaryColor,
-		req.MetaTitle, req.MetaDescription, req.OgImageURL, req.GoogleVerificationCode, req.MinimalDP,
-		req.BatasPelunasanHari, req.KetentuanPembatalan, req.CashbackAlumni,
-		req.BiayaPendaftaranAgen, req.UjrohClosing, req.UjrohPembinaan, req.UjrohRepeatBooking, req.SyaratKetentuanAgen, req.GambarRekrutmenAgen, req.BenefitAgen, req.MouAgen, req.NoWAAdminTravel,
+		req.MetaTitle, req.MetaDescription, req.OgImageURL, req.GoogleVerificationCode, req.MinimalDP, req.MinimalBookingSeat,
+		req.BatasPelunasanHari, req.BatasBookingSeatHari, req.KetentuanPembatalan, req.CashbackAlumni,
+		req.BiayaPendaftaranAgen, req.UjrohClosing, req.UjrohPelunasan, req.UjrohPembinaan, req.UjrohRepeatBooking, req.SyaratKetentuanAgen, req.GambarRekrutmenAgen, req.BenefitAgen, req.MouAgen, req.NoWAAdminTravel,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("brand.Create Exec: %w", err)
@@ -180,9 +183,9 @@ func (r *Repository) Update(ctx context.Context, id uint64, req UpdateBrandReque
 	}
 	defer tx.Rollback()
 
-	var langsungLama, pembinaanLama float64
-	err = tx.QueryRowContext(ctx, `SELECT ujroh_closing, ujroh_pembinaan FROM brands WHERE id = ? FOR UPDATE`, id).
-		Scan(&langsungLama, &pembinaanLama)
+	var langsungLama, pelunasanLama, pembinaanLama float64
+	err = tx.QueryRowContext(ctx, `SELECT ujroh_closing, ujroh_pelunasan, ujroh_pembinaan FROM brands WHERE id = ? FOR UPDATE`, id).
+		Scan(&langsungLama, &pelunasanLama, &pembinaanLama)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -196,9 +199,9 @@ func (r *Repository) Update(ctx context.Context, id uint64, req UpdateBrandReque
 		    bank_name = ?, bank_account_number = ?, bank_account_holder = ?,
 		    social_facebook = ?, social_instagram = ?, social_tiktok = ?, social_youtube = ?,
 		    logo_url = ?, icon_url = ?, primary_color = ?,
-		    meta_title = ?, meta_description = ?, og_image_url = ?, google_verification_code = ?, minimal_dp = ?,
-		    batas_pelunasan_hari = ?, ketentuan_pembatalan = ?, cashback_alumni = ?,
-		    biaya_pendaftaran_agen = ?, ujroh_closing = ?, ujroh_pembinaan = ?, ujroh_repeat_booking = ?, syarat_ketentuan_agen = ?, gambar_rekrutmen_agen = ?, benefit_agen = ?, mou_agen = ?, no_wa_admin_travel = ?
+		    meta_title = ?, meta_description = ?, og_image_url = ?, google_verification_code = ?, minimal_dp = ?, minimal_booking_seat = ?,
+		    batas_pelunasan_hari = ?, batas_booking_seat_hari = ?, ketentuan_pembatalan = ?, cashback_alumni = ?,
+		    biaya_pendaftaran_agen = ?, ujroh_closing = ?, ujroh_pelunasan = ?, ujroh_pembinaan = ?, ujroh_repeat_booking = ?, syarat_ketentuan_agen = ?, gambar_rekrutmen_agen = ?, benefit_agen = ?, mou_agen = ?, no_wa_admin_travel = ?
 		WHERE id = ?
 	`
 	_, err = tx.ExecContext(ctx, q,
@@ -206,25 +209,25 @@ func (r *Repository) Update(ctx context.Context, id uint64, req UpdateBrandReque
 		req.BankName, req.BankAccountNumber, req.BankAccountHolder,
 		req.SocialFacebook, req.SocialInstagram, req.SocialTiktok, req.SocialYoutube,
 		req.LogoURL, req.IconURL, req.PrimaryColor,
-		req.MetaTitle, req.MetaDescription, req.OgImageURL, req.GoogleVerificationCode, req.MinimalDP,
-		req.BatasPelunasanHari, req.KetentuanPembatalan, req.CashbackAlumni,
-		req.BiayaPendaftaranAgen, req.UjrohClosing, req.UjrohPembinaan, req.UjrohRepeatBooking, req.SyaratKetentuanAgen, req.GambarRekrutmenAgen, req.BenefitAgen, req.MouAgen, req.NoWAAdminTravel,
+		req.MetaTitle, req.MetaDescription, req.OgImageURL, req.GoogleVerificationCode, req.MinimalDP, req.MinimalBookingSeat,
+		req.BatasPelunasanHari, req.BatasBookingSeatHari, req.KetentuanPembatalan, req.CashbackAlumni,
+		req.BiayaPendaftaranAgen, req.UjrohClosing, req.UjrohPelunasan, req.UjrohPembinaan, req.UjrohRepeatBooking, req.SyaratKetentuanAgen, req.GambarRekrutmenAgen, req.BenefitAgen, req.MouAgen, req.NoWAAdminTravel,
 		id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("brand.Update Exec: %w", err)
 	}
 
-	if langsungLama != req.UjrohClosing || pembinaanLama != req.UjrohPembinaan {
+	if langsungLama != req.UjrohClosing || pelunasanLama != req.UjrohPelunasan || pembinaanLama != req.UjrohPembinaan {
 		var oleh any
 		if adminID > 0 {
 			oleh = adminID
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO brand_komisi_log
-			  (brand_id, komisi_langsung_lama, komisi_langsung_baru, bonus_pembinaan_lama, bonus_pembinaan_baru, diubah_oleh)
-			VALUES (?, ?, ?, ?, ?, ?)`,
-			id, langsungLama, req.UjrohClosing, pembinaanLama, req.UjrohPembinaan, oleh); err != nil {
+			  (brand_id, komisi_langsung_lama, komisi_langsung_baru, komisi_pelunasan_lama, komisi_pelunasan_baru, bonus_pembinaan_lama, bonus_pembinaan_baru, diubah_oleh)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, langsungLama, req.UjrohClosing, pelunasanLama, req.UjrohPelunasan, pembinaanLama, req.UjrohPembinaan, oleh); err != nil {
 			return nil, fmt.Errorf("brand.Update catat log komisi: %w", err)
 		}
 	}

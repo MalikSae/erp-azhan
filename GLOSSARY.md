@@ -116,6 +116,10 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **DP minimal paket**: DP per jamaah dewasa yang berlaku untuk sebuah paket: DP kategori paket bila diisi, selain itu DP brand. Dibekukan ke booking saat booking dibuat (`dp_per_pax`). Spek: `docs/spek/SPEK-DP-KOMISI-KATEGORI-2026-12-02.md`.
 
+**Booking Seat**: tahap pembayaran antara DP dan lunas: terbayar minimal nominal Booking Seat per pax (awal Rp 5.000.000), paling lambat H-60; status booking `booking_seat`. Nama tahap pembayaran, bukan hold seat. Disepakati 3 Desember 2026, belum dibangun (ADR 0008, `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`). Skema yang sama: DP minimal Rp 1.500.000 per pax, pelunasan paling lambat H-30.
+
+**Komisi pelunasan**: nominal flat per pax untuk upline jamaah saat booking lunas, bisa dicairkan H+3 berangkat. Dalam skema yang sama komisi langsung pindah ke saat DP terkonfirmasi dan langsung bisa dicairkan. Disepakati 3 Desember 2026, belum dibangun (ADR 0008).
+
 **Saldo tersedia / tertahan**: komisi aktif yang sudah / belum lewat 3 hari kalender dari tanggal berangkat jadwalnya. Saldo tersedia dikurangi pencairan dan boleh negatif.
 
 **Ujroh**: istilah untuk komisi agen di sisi pengguna.
