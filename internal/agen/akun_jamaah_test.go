@@ -30,12 +30,12 @@ func newFxTertaut(t *testing.T, biaya float64, o testdb.JamaahOpts, uplineAkun i
 	sched, _ := testdb.Schedule(t, f.tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	x := &fxJamaahTertaut{f: f, sched: sched, nik: "9999999999993001"}
 	x.ibrahim = testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Ibrahim", StatusAgen: "aktif"})
-	if o.Direkrut == -1 {
-		o.Direkrut = x.ibrahim
+	if o.Upline == -1 {
+		o.Upline = x.ibrahim
 	}
 	o.Nama, o.NIK = "Ahmad", x.nik
 	x.jamaah = testdb.NewJamaah(t, f.tx, f.brandID, o)
-	x.akunUji = testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "AkunAhmad", Direkrut: uplineAkun})
+	x.akunUji = testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "AkunAhmad", Upline: uplineAkun})
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, x.jamaah, x.akunUji)
 	return x
 }
@@ -60,8 +60,8 @@ func (x *fxJamaahTertaut) akunJamaah(t *testing.T) bool {
 // akunJamaah hanya untuk jamaah tertaut terikat_agen dengan pemilik kunci = upline akun dan booking dp/lunas.
 func TestAkunJamaahSempit(t *testing.T) {
 	// Terikat, upline akun = pemilik kunci.
-	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Direkrut: -1}, 0)
-	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
+	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Upline: -1}, 0)
+	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
 	if x.akunJamaah(t) {
 		t.Fatal("tanpa booking: bukan akun jamaah")
 	}
@@ -99,21 +99,17 @@ func TestAkunJamaahSempit(t *testing.T) {
 
 	// Upline akun berbeda dari pemilik kunci, atau belum terisi.
 	z := testdb.NewAkun(t, x.f.tx, x.f.brandID, testdb.AkunOpts{Nama: "Z", StatusAgen: "aktif"})
-	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=? WHERE id=?`, z, x.akunUji)
+	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, z, x.akunUji)
 	if x.akunJamaah(t) {
 		t.Fatal("upline akun beda dari pemilik kunci: bukan akun jamaah")
 	}
-	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=NULL WHERE id=?`, x.akunUji)
+	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=NULL WHERE id=?`, x.akunUji)
 	if x.akunJamaah(t) {
 		t.Fatal("upline akun kosong: bukan akun jamaah")
 	}
-	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=?, upline_akun_id=? WHERE id=?`, x.ibrahim, z, x.akunUji)
-	if x.akunJamaah(t) {
-		t.Fatal("upline_akun_id terisi beda: bukan akun jamaah")
-	}
 	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
 	if !x.akunJamaah(t) {
-		t.Fatal("upline_akun_id = pemilik kunci: akun jamaah")
+		t.Fatal("upline akun = upline jamaah: akun jamaah")
 	}
 }
 
@@ -132,7 +128,7 @@ func tanpaAgenDanBelumDitentukan(t *testing.T, o testdb.JamaahOpts) {
 			t.Fatalf("jamaah %+v: bukan akun jamaah", o)
 		}
 		// Upline akun terisi tidak mengubah hasilnya.
-		testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
+		testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
 		if x.akunJamaah(t) {
 			t.Fatalf("jamaah %+v dengan upline akun: bukan akun jamaah", o)
 		}
@@ -166,9 +162,9 @@ func TestAkunJamaahBookingSendiriTetapBerlaku(t *testing.T) {
 // Akun hasil aktivasi dengan jamaah terikat Ibrahim: ajukan gratis dan aktif, nik_agen dari jamaah, upline Ibrahim.
 // Isian NIK pengguna diabaikan.
 func TestAjukanAkunTertautOtomatisAktif(t *testing.T) {
-	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Direkrut: -1}, 0)
+	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Upline: -1}, 0)
 	x.booking(t, "dp")
-	// Aktivasi menautkan lewat IkatAkunDariKunciTx; akun uji belum punya direkrut.
+	// Aktivasi menautkan lewat IkatAkunDariKunciTx; akun uji belum punya upline.
 	must(t, "ikat", IkatAkunDariKunciTx(context.Background(), x.f.tx, x.akunUji, x.jamaah))
 
 	req := ajuan
@@ -177,11 +173,11 @@ func TestAjukanAkunTertautOtomatisAktif(t *testing.T) {
 
 	var status string
 	var nik sql.NullString
-	var upline, direkrut sql.NullInt64
-	must(t, "baca akun", x.f.tx.QueryRow(`SELECT status_agen, nik_agen, upline_akun_id, direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, x.akunUji).
-		Scan(&status, &nik, &upline, &direkrut))
-	if status != "aktif" || nik.String != x.nik || upline.Int64 != x.ibrahim || direkrut.Int64 != x.ibrahim {
-		t.Fatalf("akun = %s nik=%q upline=%d direkrut=%d, want aktif %s Ibrahim", status, nik.String, upline.Int64, direkrut.Int64, x.nik)
+	var upline sql.NullInt64
+	must(t, "baca akun", x.f.tx.QueryRow(`SELECT status_agen, nik_agen, upline_akun_id FROM customer_accounts WHERE id=?`, x.akunUji).
+		Scan(&status, &nik, &upline))
+	if status != "aktif" || nik.String != x.nik || upline.Int64 != x.ibrahim {
+		t.Fatalf("akun = %s nik=%q upline=%d, want aktif %s Ibrahim", status, nik.String, upline.Int64, x.nik)
 	}
 	var bayar string
 	var otomatis bool
@@ -193,10 +189,10 @@ func TestAjukanAkunTertautOtomatisAktif(t *testing.T) {
 
 // Akun beda upline dari pemilik kunci: pengajuan tidak otomatis; admin memutuskan dengan biaya normal.
 func TestAjukanAkunTertautBedaUplineLewatAdmin(t *testing.T) {
-	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Direkrut: -1}, 0)
+	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Upline: -1}, 0)
 	x.booking(t, "dp")
 	z := testdb.NewAkun(t, x.f.tx, x.f.brandID, testdb.AkunOpts{Nama: "Z", StatusAgen: "aktif"})
-	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET direkrut_oleh_akun_id=? WHERE id=?`, z, x.akunUji)
+	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, z, x.akunUji)
 	must(t, "ajukan", ajukanTx(context.Background(), x.f.tx, x.akunUji, ajuan))
 	if s := x.f.status(t, x.akunUji); s.StatusAgen != "pengajuan" || s.AkunJamaah {
 		t.Fatalf("status %s akunJamaah=%v, want pengajuan dan bukan akun jamaah", s.StatusAgen, s.AkunJamaah)
@@ -211,7 +207,7 @@ func TestAjukanAkunTertautBedaUplineLewatAdmin(t *testing.T) {
 
 // NIK jamaah tertaut sudah dipegang akun lain: galat "Hubungi admin"; admin menyelesaikan lewat Kosongkan NIK Agen.
 func TestAjukanAkunTertautNIKDipegangAkunLain(t *testing.T) {
-	x := newFxTertaut(t, 0, testdb.JamaahOpts{Direkrut: -1}, 0)
+	x := newFxTertaut(t, 0, testdb.JamaahOpts{Upline: -1}, 0)
 	x.booking(t, "dp")
 	penyerobot := testdb.NewAkun(t, x.f.tx, x.f.brandID, testdb.AkunOpts{Nama: "Penyerobot", StatusAgen: "pengajuan"})
 	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, x.nik, penyerobot)
@@ -250,7 +246,7 @@ func TestAjukanAkunTidakTertautNIKJamaahDitolak(t *testing.T) {
 // Pemilik kunci yang mengajukan sebagai agen untuk jamaahnya sendiri (kunci = akun itu): tidak bentrok, tidak otomatis.
 func TestAjukanAkunTertautPemilikKunciSendiri(t *testing.T) {
 	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{}, 0)
-	testdb.Exec(t, x.f.tx, `UPDATE jamaah SET direkrut_oleh_akun_id=?, kaitan_status='terikat_agen' WHERE id=?`, x.akunUji, x.jamaah)
+	testdb.Exec(t, x.f.tx, `UPDATE jamaah SET upline_akun_id=?, kaitan_status='terikat_agen' WHERE id=?`, x.akunUji, x.jamaah)
 	x.booking(t, "dp")
 	must(t, "ajukan", ajukanTx(context.Background(), x.f.tx, x.akunUji, ajuan))
 	if s := x.f.status(t, x.akunUji); s.StatusAgen != "pengajuan" || s.AkunJamaah {
@@ -270,8 +266,8 @@ func TestGantiUplineAkunJamaahKomisiMengikutiKunci(t *testing.T) {
 	})
 	ibrahim := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Ibrahim", StatusAgen: "aktif"})
 	z := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Z", StatusAgen: "aktif"})
-	jamaah := testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Ahmad", Direkrut: ibrahim, NIK: "9999999999993201"})
-	ahmad := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "AkunAhmad", Direkrut: ibrahim})
+	jamaah := testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Ahmad", Upline: ibrahim, NIK: "9999999999993201"})
+	ahmad := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "AkunAhmad", Upline: ibrahim})
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaah, ahmad)
 	b1, _ := testdb.NewBookingPax(t, f.tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaah})
 	testdb.Exec(t, f.tx, `UPDATE bookings SET customer_account_id=? WHERE id=?`, ibrahim, b1)

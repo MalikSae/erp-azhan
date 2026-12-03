@@ -210,12 +210,12 @@ func totalPerJenis(ctx context.Context, q querier, akunID int64) (TotalPerJenis,
 	return t, nil
 }
 
-// jaringan: jumlah downline (agen yang upline-nya agen ini) dan jumlah
-// jamaah yang di-closing (direkrut_oleh = agen ini).
+// jaringan: jumlah downline (akun berstatus agen yang upline-nya agen ini; akun biasa juga punya upline, jadi
+// tidak dihitung) dan jumlah jamaah yang upline-nya agen ini.
 func jaringan(ctx context.Context, q querier, agenID int64) (downline, closing int, err error) {
 	err = q.QueryRowContext(ctx, `
-		SELECT (SELECT COUNT(*) FROM customer_accounts WHERE upline_akun_id = ?),
-		       (SELECT COUNT(*) FROM jamaah WHERE direkrut_oleh_akun_id = ?)`, agenID, agenID).
+		SELECT (SELECT COUNT(*) FROM customer_accounts WHERE upline_akun_id = ? AND status_agen IN ('aktif','nonaktif')),
+		       (SELECT COUNT(*) FROM jamaah WHERE upline_akun_id = ?)`, agenID, agenID).
 		Scan(&downline, &closing)
 	if err != nil {
 		err = fmt.Errorf("agen: jaringan: %w", err)
@@ -366,17 +366,16 @@ func listAgen(ctx context.Context, q querier, brandID *int64, cari string, renta
 		syaratRentang = ` AND tk.created_at >= ? AND tk.created_at < DATE_ADD(?, INTERVAL 1 DAY)`
 		argRentang = []any{rentang.Dari, rentang.Sampai}
 	}
-	// Upline agen: upline_akun_id (disalin saat disetujui); akun lama yang belum punya memakai direkrut_oleh_akun_id.
 	query := `
 		SELECT j.id, j.brand_id, b.name, j.nama_lengkap, j.kode_referral, j.status_agen, j.disetujui_agen_at,
 		       up.id, up.nama_lengkap,
-		       (SELECT COUNT(*) FROM jamaah r WHERE r.direkrut_oleh_akun_id = j.id),
+		       (SELECT COUNT(*) FROM jamaah r WHERE r.upline_akun_id = j.id),
 		       (SELECT COUNT(DISTINCT tk.booking_pax_id) FROM transaksi_komisi tk
 		         WHERE tk.akun_penerima_id = j.id AND tk.jenis IN ('langsung','repeat_order') AND tk.dibatalkan_at IS NULL` + syaratRentang + `),
 		       (SELECT COALESCE(SUM(tk.nominal),0) FROM transaksi_komisi tk
 		         WHERE tk.akun_penerima_id = j.id AND tk.jenis <> 'cashback' AND tk.dibatalkan_at IS NULL` + syaratRentang + `)
 		FROM customer_accounts j JOIN brands b ON b.id = j.brand_id
-		LEFT JOIN customer_accounts up ON up.id = COALESCE(j.upline_akun_id, j.direkrut_oleh_akun_id)
+		LEFT JOIN customer_accounts up ON up.id = j.upline_akun_id
 		WHERE j.status_agen IN ('aktif','nonaktif')`
 	args := append(append([]any{}, argRentang...), argRentang...)
 	if brandID != nil {

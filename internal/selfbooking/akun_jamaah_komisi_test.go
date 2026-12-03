@@ -129,13 +129,13 @@ func TestKomisiAkunJamaahUjungKeUjung(t *testing.T) {
 	// Tanpa aktivasi: pax Ahmad tidak berkomisi untuk Ahmad (komisi hanya ke Ibrahim saat lunas, dicek di bawah).
 	testdb.Exec(t, tx, `UPDATE bookings SET status='dp' WHERE id=?`, b1)
 
-	// 2. Ahmad aktivasi (E2): akun tertaut, direkrut = Ibrahim.
+	// 2. Ahmad aktivasi (E2): akun tertaut, uplineAkun = Ibrahim.
 	ahmad := aktivasiUji(t, tx, brand, "Ahmad Fulan", jamaahA)
 	nama[ahmad] = "Ahmad"
-	var direkrut sql.NullInt64
-	tx.QueryRow(`SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, ahmad).Scan(&direkrut)
-	if direkrut.Int64 != ibrahim {
-		t.Fatalf("direkrut Ahmad = %d, want Ibrahim", direkrut.Int64)
+	var uplineAkun sql.NullInt64
+	tx.QueryRow(`SELECT upline_akun_id FROM customer_accounts WHERE id=?`, ahmad).Scan(&uplineAkun)
+	if uplineAkun.Int64 != ibrahim {
+		t.Fatalf("uplineAkun Ahmad = %d, want Ibrahim", uplineAkun.Int64)
 	}
 
 	// 3. Ahmad ajukan agen: akun jamaah (B1 dp, terikat, upline = pemilik kunci), biaya bebas, aktif, nik_agen = NIK jamaah.

@@ -29,14 +29,12 @@ type AkunKaitan struct {
 	BrandID     int64   `json:"brand_id"`
 	BrandName   string  `json:"brand_name"`
 	StatusAgen  string  `json:"status_agen"`
-	AgenID      *int64  `json:"agen_id"`
-	AgenNama    *string `json:"agen_nama"`
 	UplineID    *int64  `json:"upline_akun_id"`
 	UplineNama  *string `json:"upline_nama"`
 }
 
 type GantiAgenAkunRequest struct {
-	AgenAkunID *int64 `json:"agen_akun_id"` // null = lepas upline; akun yang sudah menjadi agen ikut mengganti upline_akun_id
+	AgenAkunID *int64 `json:"agen_akun_id"` // agen yang menjadi upline baru; null = lepas upline
 	Alasan     string `json:"alasan"`
 }
 
@@ -44,7 +42,6 @@ type AkunKaitanLog struct {
 	ID           int64     `json:"id"`
 	AgenLamaNama *string   `json:"agen_lama_nama"`
 	AgenBaruNama *string   `json:"agen_baru_nama"`
-	UplineDiubah bool      `json:"upline_diubah"`
 	DigantiOleh  string    `json:"diganti_oleh"`
 	DigantiAt    time.Time `json:"diganti_at"`
 	Alasan       string    `json:"alasan"`
@@ -52,21 +49,17 @@ type AkunKaitanLog struct {
 
 const qAkunKaitan = `
 	SELECT a.id, a.nama_lengkap, a.email, a.no_hp, a.brand_id, b.name, a.status_agen,
-	       a.direkrut_oleh_akun_id, ag.nama_lengkap, a.upline_akun_id, up.nama_lengkap
+	       a.upline_akun_id, up.nama_lengkap
 	FROM customer_accounts a
 	JOIN brands b ON b.id = a.brand_id
-	LEFT JOIN customer_accounts ag ON ag.id = a.direkrut_oleh_akun_id
 	LEFT JOIN customer_accounts up ON up.id = a.upline_akun_id`
 
 func scanAkunKaitan(sc interface{ Scan(...any) error }) (AkunKaitan, error) {
 	var a AkunKaitan
-	var agen, up sql.NullInt64
+	var up sql.NullInt64
 	if err := sc.Scan(&a.AkunID, &a.NamaLengkap, &a.Email, &a.NoHP, &a.BrandID, &a.BrandName, &a.StatusAgen,
-		&agen, &a.AgenNama, &up, &a.UplineNama); err != nil {
+		&up, &a.UplineNama); err != nil {
 		return a, err
-	}
-	if agen.Valid {
-		a.AgenID = &agen.Int64
 	}
 	if up.Valid {
 		a.UplineID = &up.Int64
@@ -112,7 +105,7 @@ func cariAkunKaitan(ctx context.Context, q querier, brandID *int64, cari string)
 // tetap dihitung karena ikatannya sudah terjadi saat booking itu dibuat.
 const qJamaahIkutUpline = `
 	SELECT j.id FROM jamaah j
-	WHERE j.direkrut_oleh_akun_id = ? AND j.kaitan_status = 'terikat_agen'
+	WHERE j.upline_akun_id = ? AND j.kaitan_status = 'terikat_agen'
 	  AND COALESCE(j.kaitan_sumber, '') <> 'jalur3'
 	  AND (SELECT b.customer_account_id FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
 	       WHERE bp.jamaah_id = j.id AND b.status <> 'draft' ORDER BY b.id LIMIT 1) = ?
@@ -143,10 +136,10 @@ func jamaahIkutUpline(ctx context.Context, q querier, akunID, uplineLamaID int64
 // Komisi yang sudah tercatat tetap milik agen lama; booking yang belum lunas mengikuti agen baru saat lunas.
 // kaitan_sumber dibiarkan supaya penggantian upline berikutnya tetap membawa jamaah yang sama.
 func pindahkanJamaahIkutUplineTx(ctx context.Context, tx *sql.Tx, a AkunKaitan, baru *int64, adminID int64, alasan string) (int, error) {
-	if a.AgenID == nil {
+	if a.UplineID == nil {
 		return 0, nil
 	}
-	ids, err := jamaahIkutUpline(ctx, tx, a.AkunID, *a.AgenID, true)
+	ids, err := jamaahIkutUpline(ctx, tx, a.AkunID, *a.UplineID, true)
 	if err != nil {
 		return 0, err
 	}
@@ -157,13 +150,13 @@ func pindahkanJamaahIkutUplineTx(ctx context.Context, tx *sql.Tx, a AkunKaitan, 
 	}
 	catatan := fmt.Sprintf("Ikut ganti upline akun %s: %s", a.NamaLengkap, alasan)
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE jamaah SET direkrut_oleh_akun_id = ?, kaitan_status = ? WHERE id = ?`, agenBaru, status, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE jamaah SET upline_akun_id = ?, kaitan_status = ? WHERE id = ?`, agenBaru, status, id); err != nil {
 			return 0, fmt.Errorf("agen: pindah jamaah ikut upline: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO jamaah_kaitan_log (jamaah_id, direkrut_oleh_akun_id_lama, direkrut_oleh_akun_id_baru,
+			INSERT INTO jamaah_kaitan_log (jamaah_id, upline_akun_id_lama, upline_akun_id_baru,
 			                               kaitan_status_lama, kaitan_status_baru, diganti_oleh, alasan, komisi_dipindah, komisi_dihapus)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)`, id, *a.AgenID, agenBaru, kaitanTerikatAgen, status, adminID, catatan); err != nil {
+			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)`, id, *a.UplineID, agenBaru, kaitanTerikatAgen, status, adminID, catatan); err != nil {
 			return 0, fmt.Errorf("agen: log jamaah ikut upline: %w", err)
 		}
 	}
@@ -199,7 +192,7 @@ func gantiAgenAkunDanJamaahTx(ctx context.Context, tx *sql.Tx, brandID *int64, a
 		cur := *req.AgenAkunID
 		for i := 0; i < 50; i++ {
 			var next sql.NullInt64
-			if err := tx.QueryRowContext(ctx, `SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE id = ? FOR UPDATE`, cur).Scan(&next); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT upline_akun_id FROM customer_accounts WHERE id = ? FOR UPDATE`, cur).Scan(&next); err != nil {
 				return fmt.Errorf("agen: telusuri rantai pengikat: %w", err)
 			}
 			if !next.Valid {
@@ -213,22 +206,16 @@ func gantiAgenAkunDanJamaahTx(ctx context.Context, tx *sql.Tx, brandID *int64, a
 		baru = *req.AgenAkunID
 	}
 	samaID := func(x, y *int64) bool { return (x == nil && y == nil) || (x != nil && y != nil && *x == *y) }
-	// Upline satu konsep dengan pengajak: akun yang sudah menjadi agen selalu ikut dipindah (bonus pembinaan menuju upline).
-	ubahUpline := sudahAgen(a.StatusAgen)
-	if samaID(a.AgenID, req.AgenAkunID) && (!ubahUpline || samaID(a.UplineID, req.AgenAkunID)) {
+	if samaID(a.UplineID, req.AgenAkunID) {
 		return ErrKaitanTidakBerubah
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE customer_accounts SET direkrut_oleh_akun_id = ? WHERE id = ?`, baru, akunID); err != nil {
-		return fmt.Errorf("agen: ganti agen akun: %w", err)
-	}
-	if ubahUpline {
-		if _, err := tx.ExecContext(ctx, `UPDATE customer_accounts SET upline_akun_id = ? WHERE id = ?`, baru, akunID); err != nil {
-			return fmt.Errorf("agen: ganti upline akun: %w", err)
-		}
+	// Satu kolom upline: untuk akun agen, ini sekaligus penerima bonus pembinaan.
+	if _, err := tx.ExecContext(ctx, `UPDATE customer_accounts SET upline_akun_id = ? WHERE id = ?`, baru, akunID); err != nil {
+		return fmt.Errorf("agen: ganti upline akun: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO akun_kaitan_log (akun_id, direkrut_oleh_akun_id_lama, direkrut_oleh_akun_id_baru, upline_diubah, diganti_oleh, alasan)
-		VALUES (?, ?, ?, ?, ?, ?)`, akunID, a.AgenID, baru, ubahUpline, adminID, req.Alasan); err != nil {
+		INSERT INTO akun_kaitan_log (akun_id, upline_akun_id_lama, upline_akun_id_baru, diganti_oleh, alasan)
+		VALUES (?, ?, ?, ?, ?)`, akunID, a.UplineID, baru, adminID, req.Alasan); err != nil {
 		return fmt.Errorf("agen: log kaitan akun: %w", err)
 	}
 	n, err := pindahkanJamaahIkutUplineTx(ctx, tx, a, req.AgenAkunID, adminID, req.Alasan)
@@ -248,10 +235,10 @@ func (r *Repository) JamaahIkutUpline(ctx context.Context, brandID *int64, akunI
 	if err != nil {
 		return 0, fmt.Errorf("agen: baca akun kaitan: %w", err)
 	}
-	if a.AgenID == nil {
+	if a.UplineID == nil {
 		return 0, nil
 	}
-	ids, err := jamaahIkutUpline(ctx, r.db, akunID, *a.AgenID, false)
+	ids, err := jamaahIkutUpline(ctx, r.db, akunID, *a.UplineID, false)
 	return len(ids), err
 }
 
@@ -265,10 +252,10 @@ func listAkunKaitanLog(ctx context.Context, q querier, brandID *int64, akunID in
 		return nil, ErrNotFound
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT l.id, lama.nama_lengkap, baru.nama_lengkap, l.upline_diubah, COALESCE(au.display_name, au.email, 'Sistem'), l.diganti_at, l.alasan
+		SELECT l.id, lama.nama_lengkap, baru.nama_lengkap, COALESCE(au.display_name, au.email, 'Sistem'), l.diganti_at, l.alasan
 		FROM akun_kaitan_log l
-		LEFT JOIN customer_accounts lama ON lama.id = l.direkrut_oleh_akun_id_lama
-		LEFT JOIN customer_accounts baru ON baru.id = l.direkrut_oleh_akun_id_baru
+		LEFT JOIN customer_accounts lama ON lama.id = l.upline_akun_id_lama
+		LEFT JOIN customer_accounts baru ON baru.id = l.upline_akun_id_baru
 		LEFT JOIN admin_users au ON au.id = l.diganti_oleh
 		WHERE l.akun_id = ? ORDER BY l.id DESC`, akunID)
 	if err != nil {
@@ -278,7 +265,7 @@ func listAkunKaitanLog(ctx context.Context, q querier, brandID *int64, akunID in
 	items := []AkunKaitanLog{}
 	for rows.Next() {
 		var l AkunKaitanLog
-		if err := rows.Scan(&l.ID, &l.AgenLamaNama, &l.AgenBaruNama, &l.UplineDiubah, &l.DigantiOleh, &l.DigantiAt, &l.Alasan); err != nil {
+		if err := rows.Scan(&l.ID, &l.AgenLamaNama, &l.AgenBaruNama, &l.DigantiOleh, &l.DigantiAt, &l.Alasan); err != nil {
 			return nil, fmt.Errorf("agen: scan log kaitan akun: %w", err)
 		}
 		items = append(items, l)

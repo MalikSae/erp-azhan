@@ -76,7 +76,7 @@ func TestLangkah17ApproveTidakMenungguPembayaran(t *testing.T) {
 	f := setup(t, 150_000)
 	ctx := context.Background()
 	adam := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	zainab := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Zainab", Direkrut: adam})
+	zainab := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: "Zainab", Upline: adam})
 
 	must(t, "ajukan", ajukanTx(ctx, f.tx, zainab, ajuan))
 	s := f.status(t, zainab)
@@ -256,7 +256,7 @@ func TestNIKAgenUnikDanPeringatanAdmin(t *testing.T) {
 	nikW := "9999999999990001"
 
 	// NIK yang sudah tercatat sebagai NIK jamaah di brand ini ditolak saat mengajukan (E3).
-	testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Jamaah Lain", Direkrut: x, NIK: "9999999999990002"})
+	testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Jamaah Lain", Upline: x, NIK: "9999999999990002"})
 	tolakReq := ajuan
 	tolakReq.NIK = "9999999999990002"
 	mustErr(t, "NIK jamaah lain", ajukanTx(ctx, f.tx, y, tolakReq), ErrNIKAgenTidakBisaDipakai)
@@ -265,7 +265,7 @@ func TestNIKAgenUnikDanPeringatanAdmin(t *testing.T) {
 	req := ajuan
 	req.NIK = nikW
 	must(t, "ajukan Z", ajukanTx(ctx, f.tx, z, req))
-	testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Jamaah W", Direkrut: x, NIK: nikW})
+	testdb.NewJamaah(t, f.tx, f.brandID, testdb.JamaahOpts{Nama: "Jamaah W", Upline: x, NIK: nikW})
 	row := findPengajuan(t, f, z)
 	if row == nil || row.NIKMasked != "••••••••••••0001" {
 		t.Fatalf("nik_masked = %+v", row)

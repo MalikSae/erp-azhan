@@ -17,9 +17,9 @@ func TestDaftarKomisiPaginasiRingkasanDanBatal(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Direkrut: adam, Upline: adam})
-	a := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahA", Direkrut: nuh})
-	c := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahC", Direkrut: nuh})
+	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
+	a := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahA", Upline: nuh})
+	c := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahC", Upline: nuh})
 
 	lunasi := func(jamaah int64) int64 {
 		t.Helper()

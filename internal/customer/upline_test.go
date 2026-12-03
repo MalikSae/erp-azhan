@@ -14,9 +14,9 @@ func TestCariUplineHanyaAgenAktifYangMengajak(t *testing.T) {
 	aktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineAktif", StatusAgen: "aktif"})
 	nonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineNonaktif", StatusAgen: "nonaktif"})
 	tanpa := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "TanpaUpline"})
-	diajak := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Diajak", Direkrut: aktif})
-	diajakNonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "DiajakNonaktif", Direkrut: nonaktif})
-	leader := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenDiajak", StatusAgen: "aktif", Direkrut: aktif, Upline: aktif})
+	diajak := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Diajak", Upline: aktif})
+	diajakNonaktif := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "DiajakNonaktif", Upline: nonaktif})
+	leader := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenDiajak", StatusAgen: "aktif", Upline: aktif})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET no_hp='0812-3456-7890', foto_url=? WHERE id=?`, fotoA, aktif)
 
 	u, err := cariUpline(ctx, tx, diajak)

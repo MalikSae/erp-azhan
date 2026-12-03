@@ -79,17 +79,17 @@ func TestSkenarioAcuan(t *testing.T) {
 
 	// Skenario 1: agen A membawa jamaah X -> A komisi langsung.
 	u := akun(testdb.AkunOpts{Nama: "U", StatusAgen: "aktif"}) // upline A
-	a := akun(testdb.AkunOpts{Nama: "A", StatusAgen: "aktif", Direkrut: u, Upline: u})
-	jamaahX := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: a})
+	a := akun(testdb.AkunOpts{Nama: "A", StatusAgen: "aktif", Upline: u})
+	jamaahX := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: a})
 	b1, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaahX})
 	lunas(t, tx, b1)
 	expect(t, "skenario 1", ledger(t, tx, b1, nama), "A:langsung:1000000", "U:pembinaan:300000")
 
 	// Skenario 2: X mendaftar jadi agen, akunnya terikat ke A -> upline X adalah A.
-	x := akun(testdb.AkunOpts{Nama: "AkunX", StatusAgen: "aktif", Direkrut: a, Upline: a})
+	x := akun(testdb.AkunOpts{Nama: "AkunX", StatusAgen: "aktif", Upline: a})
 
 	// Skenario 3: agen X membawa jamaah Y -> X komisi langsung, A bonus pembinaan.
-	jamaahY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Y", Direkrut: x})
+	jamaahY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Y", Upline: x})
 	b3, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaahY})
 	lunas(t, tx, b3)
 	expect(t, "skenario 3", ledger(t, tx, b3, nama), "AkunX:langsung:1000000", "A:pembinaan:300000")
@@ -130,9 +130,9 @@ func TestPaxBayiDanBatalTidakMenghasilkanKomisi(t *testing.T) {
 	upline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Upline", StatusAgen: "aktif"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Upline: upline})
 	nama := map[int64]string{upline: "Upline", agen: "Agen"}
-	p1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "P1", Direkrut: agen})
-	bayi := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Bayi", Direkrut: agen})
-	p3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "P3", Direkrut: agen})
+	p1 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "P1", Upline: agen})
+	bayi := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Bayi", Upline: agen})
+	p3 := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "P3", Upline: agen})
 	b, pax := testdb.NewBookingPax(t, tx, sched, "dp", 3000,
 		testdb.Pax{JamaahID: p1}, testdb.Pax{JamaahID: bayi}, testdb.Pax{JamaahID: p3, Batal: true})
 	testdb.Exec(t, tx, `UPDATE booking_pax SET pax_type='infant' WHERE id=?`, pax[1])
@@ -150,7 +150,7 @@ func TestBookingUlangDihitungSepertiBiasa(t *testing.T) {
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Upline: upline})
 	pelanggan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemesan"})
 	nama := map[int64]string{upline: "Upline", agen: "Agen", pelanggan: "Pemesan"}
-	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Direkrut: agen})
+	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Upline: agen})
 
 	b1, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	lunas(t, tx, b1)
@@ -174,7 +174,7 @@ func TestCabangRepeatCashbackTetapAdaDiBawahFlag(t *testing.T) {
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Upline: upline})
 	pemesan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemesan"})
 	nama := map[int64]string{upline: "Upline", agen: "Agen", pemesan: "Pemesan"}
-	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Direkrut: agen})
+	j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "J", Upline: agen})
 
 	b1, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	lunas(t, tx, b1)
@@ -192,7 +192,7 @@ func TestIdempotenSaatLunasBerulang(t *testing.T) {
 	})
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
-	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Direkrut: nuh})
+	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Upline: nuh})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: hud})
 
 	// lunas -> dp -> lunas -> hook dipanggil lagi: ledger tetap 2 baris.
@@ -213,7 +213,7 @@ func TestAgenNonaktifDanJadwalTanpaProgram(t *testing.T) {
 	})
 	upline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Upline", StatusAgen: "aktif"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "nonaktif", Upline: upline})
-	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: agen})
+	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: agen})
 	nama := map[int64]string{upline: "Upline", agen: "Agen"}
 
 	// Agen nonaktif tidak dapat langsung; upline aktif tetap dapat pembinaan.
@@ -224,7 +224,7 @@ func TestAgenNonaktifDanJadwalTanpaProgram(t *testing.T) {
 	// Jadwal tanpa nominal (NULL) -> tidak ikut program, ledger kosong.
 	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=NULL, nominal_bonus_pembinaan=NULL")
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET status_agen='aktif' WHERE id=?`, agen)
-	y := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Y", Direkrut: agen})
+	y := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Y", Upline: agen})
 	b3, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: y})
 	lunas(t, tx, b3)
 	expect(t, "jadwal tanpa program", ledger(t, tx, b3, nama))
@@ -250,7 +250,7 @@ func TestSnapshotTidakBerubahSaatJadwalDiedit(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif"})
-	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: agen})
+	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: agen})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: x})
 
 	// Snapshot saat booking dibuat, lalu jadwal diedit sebelum lunas (D9).
@@ -274,7 +274,7 @@ func TestSaldoTersediaTertahanDanCashback(t *testing.T) {
 	})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif"})
 	pemesan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemesan"})
-	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: agen})
+	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: agen})
 
 	// Booking 1 berangkat di masa lalu -> komisi tersedia.
 	b1, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: x})
@@ -326,15 +326,15 @@ func TestBookingPribadiAgenKeUpline(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "X", StatusAgen: "aktif"})
-	y := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Y", StatusAgen: "aktif", Direkrut: x, Upline: x})
+	y := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Y", StatusAgen: "aktif", Upline: x})
 	nama := map[int64]string{x: "X", y: "Y"}
 	const nikY = "9999999999990601"
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, nikY, y)
 
 	// Y mendaftar bersama Z. Y memilih "Isi baru" dengan NIK-nya sendiri, jadi jamaahnya terkunci ke Y; Z juga terkunci ke Y.
-	jamaahY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahY", Direkrut: y, NIK: nikY})
+	jamaahY := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahY", Upline: y, NIK: nikY})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaahY, y) // diri agen = jamaah tertaut (bukan NIK-sama)
-	jamaahZ := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Z", Direkrut: y})
+	jamaahZ := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Z", Upline: y})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 2000, testdb.Pax{JamaahID: jamaahY}, testdb.Pax{JamaahID: jamaahZ})
 	lunas(t, tx, b)
 	expect(t, "Y dan Z", ledger(t, tx, b, nama),
@@ -343,7 +343,7 @@ func TestBookingPribadiAgenKeUpline(t *testing.T) {
 		"X:pembinaan:300000") // pembinaan dari closing Z
 
 	// Y sendirian lewat "Saya sendiri" (tanpa kecocokan NIK pada jamaah): hasilnya sama, hanya ke X.
-	jamaahTanpaNIK := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "YTanpaNIK", Direkrut: y})
+	jamaahTanpaNIK := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "YTanpaNIK", Upline: y})
 	b2, pax2 := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jamaahTanpaNIK})
 	testdb.Exec(t, tx, `UPDATE booking_pax SET saya_sendiri_akun_id=? WHERE id=?`, y, pax2[0])
 	lunas(t, tx, b2)
@@ -365,7 +365,7 @@ func TestBookingPribadiAgenRantaiDanTanpaUpline(t *testing.T) {
 		return id
 	}
 	pribadi := func(agen int64, nik string) int64 {
-		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: fmt.Sprintf("diri-%d", agen), Direkrut: agen, NIK: nik})
+		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: fmt.Sprintf("diri-%d", agen), Upline: agen, NIK: nik})
 		testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, j, agen)
 		b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: j})
 		lunas(t, tx, b)
@@ -374,8 +374,8 @@ func TestBookingPribadiAgenRantaiDanTanpaUpline(t *testing.T) {
 
 	// Rantai bergeser satu tingkat: W (atas X), X (atas Y). Booking pribadi Y: X komisi langsung, W bonus pembinaan.
 	w := akun(testdb.AkunOpts{Nama: "W", StatusAgen: "aktif"}, "")
-	x := akun(testdb.AkunOpts{Nama: "X", StatusAgen: "aktif", Direkrut: w, Upline: w}, "")
-	y := akun(testdb.AkunOpts{Nama: "Y", StatusAgen: "aktif", Direkrut: x, Upline: x}, "9999999999990611")
+	x := akun(testdb.AkunOpts{Nama: "X", StatusAgen: "aktif", Upline: w}, "")
+	y := akun(testdb.AkunOpts{Nama: "Y", StatusAgen: "aktif", Upline: x}, "9999999999990611")
 	expect(t, "rantai bergeser", ledger(t, tx, pribadi(y, "9999999999990611"), nama), "X:langsung:1000000", "W:pembinaan:300000")
 
 	// Agen tanpa upline: booking pribadinya tidak menghasilkan komisi apa pun.
@@ -384,20 +384,20 @@ func TestBookingPribadiAgenRantaiDanTanpaUpline(t *testing.T) {
 
 	// Upline tidak aktif: tidak ada komisi langsung (hanya agen aktif yang menerima); bonus pembinaan tetap ke upline-nya bila aktif.
 	atas := akun(testdb.AkunOpts{Nama: "Atas", StatusAgen: "aktif"}, "")
-	mati := akun(testdb.AkunOpts{Nama: "Mati", StatusAgen: "nonaktif", Direkrut: atas, Upline: atas}, "")
-	agen := akun(testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Direkrut: mati, Upline: mati}, "9999999999990613")
+	mati := akun(testdb.AkunOpts{Nama: "Mati", StatusAgen: "nonaktif", Upline: atas}, "")
+	agen := akun(testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Upline: mati}, "9999999999990613")
 	expect(t, "upline nonaktif", ledger(t, tx, pribadi(agen, "9999999999990613"), nama), "Atas:pembinaan:300000")
 
 	// Pemohon agen yang belum disetujui (pengajuan) belum agen: NIK-nya tidak membuat pax dianggap booking pribadi, jamaah mengikuti kunci biasa.
-	pemohon := akun(testdb.AkunOpts{Nama: "Pemohon", StatusAgen: "pengajuan", Direkrut: x}, "9999999999990614")
-	jp := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahPemohon", Direkrut: x, NIK: "9999999999990614"})
+	pemohon := akun(testdb.AkunOpts{Nama: "Pemohon", StatusAgen: "pengajuan", Upline: x}, "9999999999990614")
+	jp := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahPemohon", Upline: x, NIK: "9999999999990614"})
 	bp, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: jp})
 	lunas(t, tx, bp)
 	expect(t, "pemohon belum agen", ledger(t, tx, bp, nama), "X:langsung:1000000", "W:pembinaan:300000")
 	_ = pemohon
 
 	// Jamaah yang bukan agen (NIK tidak cocok) tetap mengikuti kunci biasa.
-	biasa := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Biasa", Direkrut: y, NIK: "9999999999990699"})
+	biasa := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Biasa", Upline: y, NIK: "9999999999990699"})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: biasa})
 	lunas(t, tx, b)
 	expect(t, "jamaah biasa", ledger(t, tx, b, nama), "Y:langsung:1000000", "X:pembinaan:300000")

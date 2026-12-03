@@ -35,8 +35,8 @@ func TestLangkah8dan9Pencairan(t *testing.T) {
 	})
 	admin := adminUji(t, tx)
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	idris := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Idris", Direkrut: adam})
-	istri := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Istri", Direkrut: adam})
+	idris := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Idris", Upline: adam})
+	istri := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Istri", Upline: adam})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 2000, testdb.Pax{JamaahID: idris}, testdb.Pax{JamaahID: istri})
 	must(t, "snapshot", komisi.SnapshotNominal(ctx, tx, b))
 	testdb.Exec(t, tx, `UPDATE bookings SET status='lunas' WHERE id=?`, b)
@@ -136,7 +136,7 @@ func kaitanSumber(t *testing.T, tx *sql.Tx, id int64) (string, int64, string) {
 	var st string
 	var by sql.NullInt64
 	var sumber sql.NullString
-	must(t, "baca", tx.QueryRow(`SELECT kaitan_status, direkrut_oleh_akun_id, kaitan_sumber FROM jamaah WHERE id=?`, id).Scan(&st, &by, &sumber))
+	must(t, "baca", tx.QueryRow(`SELECT kaitan_status, upline_akun_id, kaitan_sumber FROM jamaah WHERE id=?`, id).Scan(&st, &by, &sumber))
 	return st, by.Int64, sumber.String
 }
 

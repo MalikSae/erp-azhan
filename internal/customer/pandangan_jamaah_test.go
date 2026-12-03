@@ -26,10 +26,10 @@ func siapkanPeran(t *testing.T, tx *sql.Tx) skenarioPeran {
 	var s skenarioPeran
 	s.jadwal, s.brand = testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-03-01"})
 	s.ibrahim = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "Ibrahim", StatusAgen: "aktif"})
-	s.ahmad = testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Ahmad", Direkrut: s.ibrahim})
-	s.istri = testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Istri", Direkrut: s.ibrahim})
+	s.ahmad = testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: s.ibrahim})
+	s.istri = testdb.NewJamaah(t, tx, s.brand, testdb.JamaahOpts{Nama: "Istri", Upline: s.ibrahim})
 	testdb.Exec(t, tx, `UPDATE jamaah SET dibuat_oleh_akun_id=? WHERE id IN (?,?)`, s.ibrahim, s.ahmad, s.istri)
-	s.ahmadAkun = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AhmadAkun", Direkrut: s.ibrahim, Upline: s.ibrahim})
+	s.ahmadAkun = testdb.NewAkun(t, tx, s.brand, testdb.AkunOpts{Nama: "AhmadAkun", Upline: s.ibrahim})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, s.ahmad, s.ahmadAkun)
 	s.booking, _ = testdb.NewBookingPax(t, tx, s.jadwal, "dp", 54321000, testdb.Pax{JamaahID: s.ahmad}, testdb.Pax{JamaahID: s.istri})
 	testdb.Exec(t, tx, `UPDATE bookings SET customer_account_id=? WHERE id=?`, s.ibrahim, s.booking)

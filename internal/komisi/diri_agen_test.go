@@ -24,9 +24,9 @@ func newFxDiri(t *testing.T) *fxDiri {
 	return &fxDiri{tx: tx, sched: sched, brand: brand, nama: map[int64]string{}}
 }
 
-func (f *fxDiri) akun(t *testing.T, nama, status string, direkrut, upline int64) int64 {
+func (f *fxDiri) akun(t *testing.T, nama, status string, upline int64) int64 {
 	t.Helper()
-	id := testdb.NewAkun(t, f.tx, f.brand, testdb.AkunOpts{Nama: nama, StatusAgen: status, Direkrut: direkrut, Upline: upline})
+	id := testdb.NewAkun(t, f.tx, f.brand, testdb.AkunOpts{Nama: nama, StatusAgen: status, Upline: upline})
 	f.nama[id] = nama
 	return id
 }
@@ -49,33 +49,33 @@ func (f *fxDiri) lunas(t *testing.T, o testdb.JamaahOpts, tautKe int64, sayaSend
 // bonus pembinaan ke upline pemilik kunci. Berlaku untuk akun yang belum atau sudah agen.
 func TestDiriTertautTerikatMemakaiPemilikKunci(t *testing.T) {
 	f := newFxDiri(t)
-	atas := f.akun(t, "Atas", "aktif", 0, 0)
-	ibrahim := f.akun(t, "Ibrahim", "aktif", atas, atas)
-	z := f.akun(t, "Z", "aktif", 0, 0)
+	atas := f.akun(t, "Atas", "aktif", 0)
+	ibrahim := f.akun(t, "Ibrahim", "aktif", atas)
+	z := f.akun(t, "Z", "aktif", 0)
 
 	// Akun biasa (belum agen) tertaut ke jamaahnya.
-	ahmad := f.akun(t, "Ahmad", "tidak_aktif", ibrahim, 0)
-	expect(t, "akun biasa tertaut", f.lunas(t, testdb.JamaahOpts{Nama: "JA", Direkrut: ibrahim}, ahmad, 0),
+	ahmad := f.akun(t, "Ahmad", "tidak_aktif", ibrahim)
+	expect(t, "akun biasa tertaut", f.lunas(t, testdb.JamaahOpts{Nama: "JA", Upline: ibrahim}, ahmad, 0),
 		"Ibrahim:langsung:1000000", "Atas:pembinaan:300000")
 
 	// Ahmad agen aktif, upline akun diganti ke Z: jamaahnya tetap terikat ke Ibrahim, komisi tetap ke Ibrahim.
-	agen := f.akun(t, "AhmadAgen", "aktif", z, z)
-	expect(t, "agen tertaut, upline akun Z", f.lunas(t, testdb.JamaahOpts{Nama: "JA2", Direkrut: ibrahim}, agen, 0),
+	agen := f.akun(t, "AhmadAgen", "aktif", z)
+	expect(t, "agen tertaut, upline akun Z", f.lunas(t, testdb.JamaahOpts{Nama: "JA2", Upline: ibrahim}, agen, 0),
 		"Ibrahim:langsung:1000000", "Atas:pembinaan:300000")
 
 	// Saya sendiri atas jamaah yang terikat ke agen lain (W): pemilik kunci W, bukan upline agen (Z).
-	w := f.akun(t, "W", "aktif", 0, 0)
-	expect(t, "saya sendiri, jamaah terikat W", f.lunas(t, testdb.JamaahOpts{Nama: "JW", Direkrut: w}, 0, agen),
+	w := f.akun(t, "W", "aktif", 0)
+	expect(t, "saya sendiri, jamaah terikat W", f.lunas(t, testdb.JamaahOpts{Nama: "JW", Upline: w}, 0, agen),
 		"W:langsung:1000000")
 }
 
 // Pemilik kunci nonaktif: komisi langsung hangus, bonus pembinaan tetap ke upline aktif di atasnya (tanpa backfill).
 func TestDiriPemilikKunciNonaktifHangus(t *testing.T) {
 	f := newFxDiri(t)
-	atas := f.akun(t, "Atas", "aktif", 0, 0)
-	ibrahim := f.akun(t, "Ibrahim", "nonaktif", atas, atas)
-	ahmad := f.akun(t, "Ahmad", "aktif", ibrahim, ibrahim)
-	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Direkrut: ibrahim})
+	atas := f.akun(t, "Atas", "aktif", 0)
+	ibrahim := f.akun(t, "Ibrahim", "nonaktif", atas)
+	ahmad := f.akun(t, "Ahmad", "aktif", ibrahim)
+	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Upline: ibrahim})
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, j, ahmad)
 	b, _ := testdb.NewBookingPax(t, f.tx, f.sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	lunas(t, f.tx, b)
@@ -87,9 +87,9 @@ func TestDiriPemilikKunciNonaktifHangus(t *testing.T) {
 // 2026-11-24 butir 5: dulu tanpa_agen pilihan admin tidak berkomisi). Pax bukan diri yang tanpa_agen tidak berkomisi.
 func TestDiriTanpaAgenMengikutiUplineAkun(t *testing.T) {
 	f := newFxDiri(t)
-	atas := f.akun(t, "Atas", "aktif", 0, 0)
-	u := f.akun(t, "U", "aktif", atas, atas)
-	y := f.akun(t, "Y", "aktif", u, u)
+	atas := f.akun(t, "Atas", "aktif", 0)
+	u := f.akun(t, "U", "aktif", atas)
+	y := f.akun(t, "Y", "aktif", u)
 	expect(t, "tertaut tanpa_agen admin", f.lunas(t, testdb.JamaahOpts{Nama: "JT", TanpaAgen: true}, y, 0),
 		"U:langsung:1000000", "Atas:pembinaan:300000")
 	expect(t, "saya sendiri tanpa_agen admin", f.lunas(t, testdb.JamaahOpts{Nama: "JS", TanpaAgen: true}, 0, y),
@@ -105,25 +105,25 @@ func TestDiriTanpaAgenMengikutiUplineAkun(t *testing.T) {
 func TestNIKSamaBukanDiriAgen(t *testing.T) {
 	f := newFxDiri(t)
 	const nik = "9999999999990901"
-	atas := f.akun(t, "Atas", "aktif", 0, 0)
-	u := f.akun(t, "U", "aktif", atas, atas)
-	y := f.akun(t, "Y", "aktif", u, u)
+	atas := f.akun(t, "Atas", "aktif", 0)
+	u := f.akun(t, "U", "aktif", atas)
+	y := f.akun(t, "Y", "aktif", u)
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, nik, y)
-	w := f.akun(t, "W", "aktif", 0, 0)
+	w := f.akun(t, "W", "aktif", 0)
 
 	// Jamaah ber-NIK agen, terikat ke W, dipesan admin: komisi ke W (bukan ke upline Y).
-	expect(t, "NIK sama, terikat W", f.lunas(t, testdb.JamaahOpts{Nama: "JNIK", Direkrut: w, NIK: nik}, 0, 0), "W:langsung:1000000")
+	expect(t, "NIK sama, terikat W", f.lunas(t, testdb.JamaahOpts{Nama: "JNIK", Upline: w, NIK: nik}, 0, 0), "W:langsung:1000000")
 	// Terikat ke Y sendiri: komisi langsung ke Y (bukan booking pribadi), pembinaan ke U.
-	expect(t, "NIK sama, terikat Y", f.lunas(t, testdb.JamaahOpts{Nama: "JNIK2", Direkrut: y, NIK: "9999999999990902"}, 0, 0),
+	expect(t, "NIK sama, terikat Y", f.lunas(t, testdb.JamaahOpts{Nama: "JNIK2", Upline: y, NIK: "9999999999990902"}, 0, 0),
 		"Y:langsung:1000000", "U:pembinaan:300000")
 }
 
 // Komisi untuk keberangkatan berbeda tetap dibayar; repeat dan cashback tetap mati.
 func TestKomisiKeberangkatanBerbedaDibayarLagi(t *testing.T) {
 	f := newFxDiri(t)
-	ibrahim := f.akun(t, "Ibrahim", "aktif", 0, 0)
-	ahmad := f.akun(t, "Ahmad", "aktif", ibrahim, ibrahim)
-	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Direkrut: ibrahim})
+	ibrahim := f.akun(t, "Ibrahim", "aktif", 0)
+	ahmad := f.akun(t, "Ahmad", "aktif", ibrahim)
+	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Upline: ibrahim})
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, j, ahmad)
 
 	var sched2 int64
@@ -145,9 +145,9 @@ func TestKomisiKeberangkatanBerbedaDibayarLagi(t *testing.T) {
 // batal setelah lunas (komisi lunas tidak ditarik saat batal) lalu jamaah memesan lagi di jadwal yang sama.
 func TestKomisiSatuPerKeberangkatanSetelahBookingBatal(t *testing.T) {
 	f := newFxDiri(t)
-	atas := f.akun(t, "Atas", "aktif", 0, 0)
-	ibrahim := f.akun(t, "Ibrahim", "aktif", atas, atas)
-	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Direkrut: ibrahim})
+	atas := f.akun(t, "Atas", "aktif", 0)
+	ibrahim := f.akun(t, "Ibrahim", "aktif", atas)
+	j := testdb.NewJamaah(t, f.tx, f.brand, testdb.JamaahOpts{Nama: "JA", Upline: ibrahim})
 
 	b1, _ := testdb.NewBookingPax(t, f.tx, f.sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	lunas(t, f.tx, b1)

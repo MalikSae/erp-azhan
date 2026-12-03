@@ -127,14 +127,14 @@ func scanAccount(row interface{ Scan(...any) error }) (*Account, error) {
 }
 
 // Create membuat akun. kodeReferral (cookie azhan_ref) diselesaikan menjadi agen aktif pemilik kode di brand yang
-// sama dan disimpan sebagai direkrut_oleh_akun_id; kode kosong, tidak dikenal, atau milik agen nonaktif diabaikan.
+// sama dan disimpan sebagai upline_akun_id; kode kosong, tidak dikenal, atau milik agen nonaktif diabaikan.
 func (r *Repository) Create(ctx context.Context, brandID int64, nama, email, noHP, passwordHash, kodeReferral string, bio Biodata) (*Account, error) {
 	agenID, err := agen.ResolveKodeReferral(ctx, r.db, brandID, kodeReferral)
 	if err != nil {
 		return nil, err
 	}
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, direkrut_oleh_akun_id,
+		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, upline_akun_id,
 		 jenis_kelamin, domisili, tanggal_lahir) VALUES (?,?,?,?,?,?,?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
 		brandID, nama, strings.TrimSpace(email), NormalizeEmail(email), noHP, passwordHash, nullableAgen(agenID),
 		bio.JenisKelamin, bio.Domisili, bio.TanggalLahir)
@@ -145,13 +145,13 @@ func (r *Repository) Create(ctx context.Context, brandID int64, nama, email, noH
 	return r.GetByID(ctx, id)
 }
 
-// CreateTx membuat akun di dalam transaksi aktivasi jamaah: tertaut ke jamaahID, dengan upline (direkrut) opsional
+// CreateTx membuat akun di dalam transaksi aktivasi jamaah: tertaut ke jamaahID, dengan upline opsional
 // dan biodata dari data jamaah. Create dan CreateGoogle tidak berubah. Mengembalikan id akun.
-func (r *Repository) CreateTx(ctx context.Context, tx *sql.Tx, brandID int64, nama, email, noHP, passwordHash string, direkrutID, jamaahID int64, bio Biodata) (int64, error) {
+func (r *Repository) CreateTx(ctx context.Context, tx *sql.Tx, brandID int64, nama, email, noHP, passwordHash string, uplineID, jamaahID int64, bio Biodata) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, direkrut_oleh_akun_id,
+		`INSERT INTO customer_accounts (brand_id, nama_lengkap, email, email_normal, no_hp, password_hash, upline_akun_id,
 		 jamaah_id, jenis_kelamin, domisili, tanggal_lahir) VALUES (?,?,?,?,?,?,?,?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
-		brandID, nama, strings.TrimSpace(email), NormalizeEmail(email), noHP, passwordHash, nullableAgen(direkrutID),
+		brandID, nama, strings.TrimSpace(email), NormalizeEmail(email), noHP, passwordHash, nullableAgen(uplineID),
 		nullableAgen(jamaahID), bio.JenisKelamin, bio.Domisili, bio.TanggalLahir)
 	if err != nil {
 		return 0, mapDuplicate(err, "create account tx")

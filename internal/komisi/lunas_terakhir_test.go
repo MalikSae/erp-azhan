@@ -53,7 +53,7 @@ func TestKomisiBatalSaatTurunDariLunasLaluDihitungUlang(t *testing.T) {
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
 	baqir := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Baqir", StatusAgen: "aktif"})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
-	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Direkrut: nuh})
+	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Upline: nuh})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "baru", 1000, testdb.Pax{JamaahID: hud})
 	nama := map[int64]string{adam: "Adam", baqir: "Baqir", nuh: "Nuh"}
 	if err := komisi.SnapshotNominal(ctx, tx, b); err != nil {
@@ -103,7 +103,7 @@ func TestBookingBatalSetelahLunasKomisiTetap(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif"})
-	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Direkrut: nuh})
+	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Upline: nuh})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "baru", 1000, testdb.Pax{JamaahID: hud})
 	nama := map[int64]string{nuh: "Nuh"}
 	if err := komisi.SnapshotNominal(ctx, tx, b); err != nil {
@@ -127,7 +127,7 @@ func TestSaldoHPlus3DanNegatif(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif"})
-	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Direkrut: nuh})
+	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Upline: nuh})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: hud})
 	lunas(t, tx, b)
 

@@ -165,8 +165,8 @@ func (r *Repository) List(ctx context.Context, brandID *int64, status string, op
 		) / 22.0 * 100) AS pct_data,
 		` + tipeDokumenSQL + ` AS tipe_dokumen, ` + dokumenDisetujuiSQL + ` AS dokumen_disetujui,
 		created_at,
-		kaitan_status, direkrut_oleh_akun_id,
-		(SELECT a.nama_lengkap FROM customer_accounts a WHERE a.id = jamaah.direkrut_oleh_akun_id) AS direkrut_oleh_nama,
+		kaitan_status, upline_akun_id,
+		(SELECT a.nama_lengkap FROM customer_accounts a WHERE a.id = jamaah.upline_akun_id) AS upline_nama,
 		(SELECT COUNT(*) FROM (
 			SELECT id AS booking_id FROM bookings WHERE pic_jamaah_id = jamaah.id
 			UNION
@@ -217,7 +217,7 @@ func (r *Repository) List(ctx context.Context, brandID *int64, status string, op
 		var item JamaahListItem
 		var tipe, disetujui string
 		if err := rows.Scan(&item.ID, &item.BrandID, &item.IDJamaah, &item.KodeJamaah, &item.NamaLengkap, &item.JenisKelamin, &item.NIK, &item.TanggalLahir, &item.NoHP, &item.Email, &item.Status, &item.PctData, &tipe, &disetujui, &item.CreatedAt,
-			&item.KaitanStatus, &item.DirekrutOlehAkunID, &item.DirekrutOlehNama, &item.TotalBooking); err != nil {
+			&item.KaitanStatus, &item.UplineAkunID, &item.UplineNama, &item.TotalBooking); err != nil {
 			return nil, fmt.Errorf("jamaah.List scan: %w", err)
 		}
 		item.DokumenWajibDisetujui, item.DokumenWajibTotal, item.PctDokumen = kelengkapanDokumen(tipe, disetujui)
@@ -239,8 +239,8 @@ func (r *Repository) GetByID(ctx context.Context, id int64, brandID *int64) (*Ja
 		alamat, kota, catatan, status, emergency_nama, emergency_nik, emergency_hp, emergency_hubungan, emergency_alamat,
 		created_at,
 		EXISTS(SELECT 1 FROM customer_accounts WHERE jamaah_id = jamaah.id) AS portal_aktif,
-		kaitan_status, direkrut_oleh_akun_id,
-		(SELECT a.nama_lengkap FROM customer_accounts a WHERE a.id = jamaah.direkrut_oleh_akun_id) AS direkrut_oleh_nama,
+		kaitan_status, upline_akun_id,
+		(SELECT a.nama_lengkap FROM customer_accounts a WHERE a.id = jamaah.upline_akun_id) AS upline_nama,
 		` + tipeDokumenSQL + ` AS tipe_dokumen, ` + dokumenDisetujuiSQL + ` AS dokumen_disetujui
 		FROM jamaah WHERE id=?`
 
@@ -262,7 +262,7 @@ func (r *Repository) GetByID(ctx context.Context, id int64, brandID *int64) (*Ja
 		&j.Alamat, &j.Kota, &j.Catatan, &j.Status, &j.EmergencyNama, &j.EmergencyNIK, &j.EmergencyHP, &j.EmergencyHubungan, &j.EmergencyAlamat,
 		&j.CreatedAt,
 		&j.PortalAktif,
-		&j.KaitanStatus, &j.DirekrutOlehAkunID, &j.DirekrutOlehNama,
+		&j.KaitanStatus, &j.UplineAkunID, &j.UplineNama,
 		&tipe, &disetujui,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -492,7 +492,7 @@ func (r *Repository) CekPindahBrand(ctx context.Context, existing *Jamaah, targe
 	if bookings > 0 {
 		return "jamaah sudah memiliki booking sehingga tidak bisa dipindah ke brand lain", nil
 	}
-	if existing.DirekrutOlehAkunID != nil {
+	if existing.UplineAkunID != nil {
 		return "jamaah terikat dengan agen sehingga tidak bisa dipindah ke brand lain", nil
 	}
 	return pesanMenungguPeriksa(ctx, r.db, existing.ID)

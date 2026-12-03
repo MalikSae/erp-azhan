@@ -120,7 +120,7 @@ const bookingTercatat = `b.status IN ('dp', 'lunas')`
 // sqlJamaahAgen: baris jamaah di menu Jamaah agen (spek menu Jamaah 2026-11-25), alias j, bp, b; dua argumen akun agen.
 // Jamaah terikat ke agen dari booking minimal DP, ditambah jamaah dari booking yang dibuat agen sendiri (termasuk
 // yang belum DP). Booking yang dibuat agen = bookings.dibuat_oleh_agen_akun_id (diisi untuk agen aktif di jalur mana pun).
-const sqlJamaahAgen = `((j.direkrut_oleh_akun_id = ? AND b.status IN ('dp', 'lunas')) OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'lunas')))`
+const sqlJamaahAgen = `((j.upline_akun_id = ? AND b.status IN ('dp', 'lunas')) OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'lunas')))`
 
 // JamaahAgen: satu jamaah dalam satu booking di menu Jamaah agen.
 type JamaahAgen struct {
@@ -261,12 +261,12 @@ func listAgenBinaan(ctx context.Context, q querier, akunID int64, now time.Time)
 			(SELECT COUNT(*) FROM jamaah j
 				JOIN booking_pax bp ON bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
 				JOIN bookings b ON b.id = bp.booking_id
-				WHERE j.direkrut_oleh_akun_id = a.id AND `+bookingTercatat+`),
+				WHERE j.upline_akun_id = a.id AND `+bookingTercatat+`),
 			(SELECT COUNT(DISTINCT b.schedule_id) FROM jamaah j
 				JOIN booking_pax bp ON bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
 				JOIN bookings b ON b.id = bp.booking_id
 				JOIN schedules s ON s.id = b.schedule_id
-				WHERE j.direkrut_oleh_akun_id = a.id AND `+bookingTercatat+` AND s.berangkat_tanggal > ?)
+				WHERE j.upline_akun_id = a.id AND `+bookingTercatat+` AND s.berangkat_tanggal > ?)
 		FROM customer_accounts a
 		WHERE a.upline_akun_id = ? AND a.status_agen IN ('aktif', 'nonaktif')
 		ORDER BY a.nama_lengkap, a.id`, hariIni, akunID)

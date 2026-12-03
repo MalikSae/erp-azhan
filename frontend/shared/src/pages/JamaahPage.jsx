@@ -13,7 +13,7 @@ import LoadingSpinner from "../components/ui/LoadingSpinner";
 import CustomDropdown from "../components/ui/CustomDropdown";
 import ActionMenu from "../components/ui/ActionMenu";
 
-const terikatAgen = (j) => j.kaitan_status === "terikat_agen" && !!j.direkrut_oleh_nama;
+const terikatAgen = (j) => j.kaitan_status === "terikat_agen" && !!j.upline_nama;
 
 // Brand: titik warna + nama (gaya sama dengan daftar Paket).
 const BrandChip = ({ brand, brandId }) => (
@@ -133,7 +133,7 @@ export const JamaahPage = ({ showBrandColumn = false, subnav }) => {
     ];
     if (showBrandColumn) cols.push({ header: "Brand", key: "brand_id" });
     cols.push(
-      { header: "Agen", key: "direkrut_oleh_nama", sortable: true },
+      { header: "Agen", key: "upline_nama", sortable: true },
       { header: "Data", key: "pct_data", sortable: true, sortFn: (a, b) => (a.pct_data || 0) - (b.pct_data || 0) },
       { header: "Dokumen", key: "pct_dokumen", sortable: true, sortFn: (a, b) => (a.pct_dokumen || 0) - (b.pct_dokumen || 0) },
       { header: "Aksi", key: "aksi" },
@@ -172,9 +172,9 @@ export const JamaahPage = ({ showBrandColumn = false, subnav }) => {
       );
     }
 
-    if (key === "direkrut_oleh_nama") {
+    if (key === "upline_nama") {
       return terikatAgen(row)
-        ? <span className="text-sm font-body font-medium text-neutral-800 whitespace-nowrap">{row.direkrut_oleh_nama}</span>
+        ? <span className="text-sm font-body font-medium text-neutral-800 whitespace-nowrap">{row.upline_nama}</span>
         : <span className="text-sm font-body text-neutral-400 whitespace-nowrap">Tanpa agen</span>;
     }
 

@@ -67,7 +67,7 @@ func TestKomisiBawaanBrandTercatatSaatLunas(t *testing.T) {
 	testdb.Exec(t, tx, `UPDATE brands SET ujroh_closing=500000, ujroh_pembinaan=100000 WHERE id=?`, brand)
 	upline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Upline", StatusAgen: "aktif"})
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Agen", StatusAgen: "aktif", Upline: upline})
-	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Direkrut: agen})
+	x := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "X", Upline: agen})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 1000, testdb.Pax{JamaahID: x})
 	if err := komisi.SnapshotNominal(ctx, tx, b); err != nil {
 		t.Fatalf("snapshot: %v", err)

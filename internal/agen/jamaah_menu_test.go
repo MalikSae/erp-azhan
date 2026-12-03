@@ -19,10 +19,10 @@ func TestMenuJamaahAgen(t *testing.T) {
 	testdb.Exec(t, tx, `UPDATE schedules SET berangkat_tanggal='2020-01-01' WHERE id=?`, lampau)
 
 	agen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenMenuJamaahQzp", StatusAgen: "aktif"})
-	pelanggan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "PelangganMenuJamaahQzp", Direkrut: agen})
+	pelanggan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "PelangganMenuJamaahQzp", Upline: agen})
 
-	booking := func(nama string, sched int64, status string, akun int64, buatanAgen bool, direkrut int64, pembuat int64) (int64, int64, int64) {
-		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: nama, Direkrut: direkrut})
+	booking := func(nama string, sched int64, status string, akun int64, buatanAgen bool, uplineJamaah int64, pembuat int64) (int64, int64, int64) {
+		j := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: nama, Upline: uplineJamaah})
 		var dibuatOleh any
 		if pembuat > 0 {
 			dibuatOleh = pembuat

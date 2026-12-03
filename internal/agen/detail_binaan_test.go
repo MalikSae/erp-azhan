@@ -17,16 +17,16 @@ func TestDetailAgenBinaan(t *testing.T) {
 	jadwal, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-06-01"})
 
 	upline := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineDetailQzp", StatusAgen: "aktif"})
-	binaan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanDetailQzp", StatusAgen: "aktif", Upline: upline, Direkrut: upline})
-	cucu := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "CucuDetailQzp", StatusAgen: "aktif", Upline: binaan, Direkrut: binaan})
+	binaan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "BinaanDetailQzp", StatusAgen: "aktif", Upline: upline})
+	cucu := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "CucuDetailQzp", StatusAgen: "aktif", Upline: binaan})
 	uplineLain := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "UplineLainQzp", StatusAgen: "aktif"})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET domisili = 'Kota Depok', disetujui_agen_at = '2099-01-02 09:00:00', no_hp = '081299990001' WHERE id = ?`, binaan)
 
 	// Jamaah binaan: satu DP, satu lunas, satu sudah berangkat, satu booking baru (tidak dihitung).
-	jDP := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanDPQzp", Direkrut: binaan})
-	jLunas := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanLunasQzp", Direkrut: binaan})
-	jLalu := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanLaluQzp", Direkrut: binaan})
-	jBaru := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanBaruQzp", Direkrut: binaan})
+	jDP := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanDPQzp", Upline: binaan})
+	jLunas := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanLunasQzp", Upline: binaan})
+	jLalu := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanLaluQzp", Upline: binaan})
+	jBaru := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "JamaahBinaanBaruQzp", Upline: binaan})
 	bDP, paxDP := testdb.NewBookingPax(t, tx, jadwal, "dp", 1000, testdb.Pax{JamaahID: jDP})
 	testdb.NewBookingPax(t, tx, jadwal, "lunas", 1000, testdb.Pax{JamaahID: jLunas})
 	testdb.NewBookingPax(t, tx, jadwal, "baru", 1000, testdb.Pax{JamaahID: jBaru})

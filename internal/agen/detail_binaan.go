@@ -121,7 +121,7 @@ func detailAgenBinaan(ctx context.Context, q querier, akunID, binaanID int64, no
 		JOIN booking_pax bp ON bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
 		JOIN bookings b ON b.id = bp.booking_id
 		JOIN schedules s ON s.id = b.schedule_id
-		WHERE j.direkrut_oleh_akun_id = ? AND `+bookingTercatat, hariIni, hariIni, hariIni, hariIni, binaanID).
+		WHERE j.upline_akun_id = ? AND `+bookingTercatat, hariIni, hariIni, hariIni, hariIni, binaanID).
 		Scan(&d.Jamaah.DP, &d.Jamaah.Lunas, &d.Jamaah.Berangkat, &d.PaketAktif); err != nil {
 		return nil, fmt.Errorf("agen: detail binaan jamaah: %w", err)
 	}
@@ -135,7 +135,7 @@ func detailAgenBinaan(ctx context.Context, q querier, akunID, binaanID int64, no
 		JOIN jamaah j ON j.id = tk.jamaah_sumber_id
 		JOIN bookings b ON b.id = tk.booking_id
 		JOIN schedules s ON s.id = b.schedule_id
-		WHERE tk.akun_penerima_id = ? AND tk.jenis = ? AND tk.dibatalkan_at IS NULL AND j.direkrut_oleh_akun_id = ?`,
+		WHERE tk.akun_penerima_id = ? AND tk.jenis = ? AND tk.dibatalkan_at IS NULL AND j.upline_akun_id = ?`,
 		akunID, komisi.JenisPembinaan, binaanID).Scan(&d.Bonus.Tertahan, &d.Bonus.Tersedia); err != nil {
 		return nil, fmt.Errorf("agen: detail binaan bonus: %w", err)
 	}
@@ -155,7 +155,7 @@ const sqlRincianDari = `
 	JOIN jamaah j ON j.id = tk.jamaah_sumber_id
 	JOIN bookings b ON b.id = tk.booking_id
 	JOIN schedules s ON s.id = b.schedule_id
-	WHERE tk.akun_penerima_id = ? AND tk.jenis = ? AND j.direkrut_oleh_akun_id = ?`
+	WHERE tk.akun_penerima_id = ? AND tk.jenis = ? AND j.upline_akun_id = ?`
 
 var (
 	sqlBonusTersedia = "tk.dibatalkan_at IS NULL AND " + komisi.SQLTersediaMulai + " <= CURRENT_DATE"

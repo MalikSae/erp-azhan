@@ -39,8 +39,8 @@ type Jamaah struct {
 	CreatedAt            time.Time `json:"created_at"`
 	PortalAktif          bool      `json:"portal_aktif"`
 	KaitanStatus         string    `json:"kaitan_status"`
-	DirekrutOlehAkunID *int64    `json:"direkrut_oleh_akun_id"`
-	DirekrutOlehNama     *string   `json:"direkrut_oleh_nama"`
+	UplineAkunID *int64    `json:"upline_akun_id"`
+	UplineNama     *string   `json:"upline_nama"`
 	// Dokumen wajib sesuai tipe pax di booking aktif terakhir (reguler bila tanpa booking) dan jumlah yang disetujui.
 	DokumenWajib          []string `json:"dokumen_wajib"`
 	DokumenWajibDisetujui int      `json:"dokumen_wajib_disetujui"`
@@ -67,8 +67,8 @@ type JamaahListItem struct {
 	DokumenWajibTotal     int       `json:"dokumen_wajib_total"`
 	CreatedAt            time.Time `json:"created_at"`
 	KaitanStatus         string    `json:"kaitan_status"`
-	DirekrutOlehAkunID *int64    `json:"direkrut_oleh_akun_id"`
-	DirekrutOlehNama     *string   `json:"direkrut_oleh_nama"`
+	UplineAkunID *int64    `json:"upline_akun_id"`
+	UplineNama     *string   `json:"upline_nama"`
 	// Jumlah booking yang melibatkan jamaah ini (sebagai PIC atau peserta), semua status.
 	TotalBooking int `json:"total_booking"`
 }

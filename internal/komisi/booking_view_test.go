@@ -34,11 +34,11 @@ func TestRingkasanBookingAgenKomisi(t *testing.T) {
 		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
-	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Direkrut: adam, Upline: adam})
+	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
 	hud := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Hud", StatusAgen: "aktif"})
 	nama := map[int64]string{adam: "Adam", nuh: "Nuh", hud: "Hud"}
 
-	umar := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Umar", Direkrut: nuh})
+	umar := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Umar", Upline: nuh})
 	salman := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Salman", TanpaAgen: true})
 	b, _ := testdb.NewBookingPax(t, tx, sched, "dp", 2000, testdb.Pax{JamaahID: umar}, testdb.Pax{JamaahID: salman})
 	testdb.Exec(t, tx, `UPDATE bookings SET dibuat_oleh_agen_akun_id=?, agen_klaim_akun_id=? WHERE id=?`, nuh, hud, b)
@@ -101,7 +101,7 @@ func TestRingkasanBookingAgenKomisi(t *testing.T) {
 	}
 
 	// Kaitan jamaah berubah setelah komisi tercatat: agen pax tetap penerima tercatat, ditandai upline_berubah.
-	testdb.Exec(t, tx, `UPDATE jamaah SET direkrut_oleh_akun_id=? WHERE id=?`, hud, umar)
+	testdb.Exec(t, tx, `UPDATE jamaah SET upline_akun_id=? WHERE id=?`, hud, umar)
 	r, err = komisi.RingkasanBooking(ctx, tx, b, true)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestRingkasanBookingAgenKomisi(t *testing.T) {
 	}
 
 	// Pax tanpa agen sudah dikaitkan: klaim tidak ditampilkan lagi.
-	testdb.Exec(t, tx, `UPDATE jamaah SET direkrut_oleh_akun_id=?, kaitan_status='terikat_agen' WHERE id=?`, hud, salman)
+	testdb.Exec(t, tx, `UPDATE jamaah SET upline_akun_id=?, kaitan_status='terikat_agen' WHERE id=?`, hud, salman)
 	r, err = komisi.RingkasanBooking(ctx, tx, b, true)
 	if err != nil {
 		t.Fatal(err)

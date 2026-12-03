@@ -64,7 +64,7 @@ type HasilListAkun struct {
 type JamaahRingkas struct {
 	ID   int64  `json:"id"`
 	Nama string `json:"nama_lengkap"`
-	// Kunci jamaah tertaut: status kaitan agen dan akun pemilik kunci (direkrut jamaah); nil bila tanpa agen.
+	// Kunci jamaah tertaut: status kaitan agen dan upline jamaah; nil bila tanpa agen.
 	KaitanStatus     string  `json:"kaitan_status"`
 	PemilikKunciID   *int64  `json:"pemilik_kunci_akun_id"`
 	PemilikKunciNama *string `json:"pemilik_kunci_nama"`
@@ -114,7 +114,7 @@ type AkunDetail struct {
 	CreatedAt       time.Time  `json:"created_at"`
 	LastLoginAt     *time.Time `json:"last_login_at"`
 	FotoURL         *string    `json:"foto_url"` // privat; admin membukanya lewat media terlindungi
-	// Upline = agen yang mengajak akun ini (direkrut_oleh_akun_id); untuk agen sama dengan upline_akun_id penerima bonus pembinaan.
+	// Upline = agen yang mengajak akun ini; bila akun ini agen, upline-nya penerima bonus pembinaan.
 	UplineID   *int64  `json:"upline_akun_id"`
 	UplineNama *string `json:"upline_nama"`
 	// Agen
@@ -191,9 +191,9 @@ func listAkun(ctx context.Context, q adminQuerier, brandID *int64, f FilterAkun)
 	}
 	switch f.Upline {
 	case "ada":
-		where = append(where, "a.direkrut_oleh_akun_id IS NOT NULL")
+		where = append(where, "a.upline_akun_id IS NOT NULL")
 	case "tanpa":
-		where = append(where, "a.direkrut_oleh_akun_id IS NULL")
+		where = append(where, "a.upline_akun_id IS NULL")
 	}
 	if cari := strings.TrimSpace(f.Cari); cari != "" {
 		like := "%" + escapeLike(cari) + "%"
@@ -208,11 +208,11 @@ func listAkun(ctx context.Context, q adminQuerier, brandID *int64, f FilterAkun)
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT a.id, a.nama_lengkap, a.email, a.no_hp, a.brand_id, b.name, a.status_agen, a.kode_referral,
-		       a.direkrut_oleh_akun_id, up.nama_lengkap,
+		       a.upline_akun_id, up.nama_lengkap,
 		       (SELECT COUNT(*) FROM bookings WHERE customer_account_id = a.id), a.jamaah_id, jt.nama_lengkap, a.created_at, a.last_login_at
 		FROM customer_accounts a
 		JOIN brands b ON b.id = a.brand_id
-		LEFT JOIN customer_accounts up ON up.id = a.direkrut_oleh_akun_id
+		LEFT JOIN customer_accounts up ON up.id = a.upline_akun_id
 		LEFT JOIN jamaah jt ON jt.id = a.jamaah_id
 		WHERE `+cond+` ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`,
 		append(args, f.PerPage, (f.Page-1)*f.PerPage)...)
@@ -245,17 +245,17 @@ func getAkunDetail(ctx context.Context, q adminQuerier, brandID *int64, akunID i
 	var nik, jamaahNama, kaitan, kunciNama sql.NullString
 	err := q.QueryRowContext(ctx, `
 		SELECT a.id, a.brand_id, b.name, a.nama_lengkap, a.email, a.no_hp, a.domisili, a.created_at, a.last_login_at,
-		       a.direkrut_oleh_akun_id, up.nama_lengkap, a.status_agen, a.kode_referral, a.diajukan_agen_at, a.disetujui_agen_at, a.nik_agen,
-		       a.jamaah_id, j.nama_lengkap, j.kaitan_status, j.direkrut_oleh_akun_id, ku.nama_lengkap,
-		       (SELECT COUNT(*) FROM jamaah WHERE direkrut_oleh_akun_id = a.id),
-		       (SELECT COUNT(*) FROM customer_accounts WHERE direkrut_oleh_akun_id = a.id),
+		       a.upline_akun_id, up.nama_lengkap, a.status_agen, a.kode_referral, a.diajukan_agen_at, a.disetujui_agen_at, a.nik_agen,
+		       a.jamaah_id, j.nama_lengkap, j.kaitan_status, j.upline_akun_id, ku.nama_lengkap,
+		       (SELECT COUNT(*) FROM jamaah WHERE upline_akun_id = a.id),
+		       (SELECT COUNT(*) FROM customer_accounts WHERE upline_akun_id = a.id),
 		       (SELECT COUNT(*) FROM bookings WHERE customer_account_id = a.id), a.foto_url,
 		       DATE_FORMAT(a.tanggal_lahir, '%Y-%m-%d'), a.jenis_kelamin
 		FROM customer_accounts a
 		JOIN brands b ON b.id = a.brand_id
-		LEFT JOIN customer_accounts up ON up.id = a.direkrut_oleh_akun_id
+		LEFT JOIN customer_accounts up ON up.id = a.upline_akun_id
 		LEFT JOIN jamaah j ON j.id = a.jamaah_id
-		LEFT JOIN customer_accounts ku ON ku.id = j.direkrut_oleh_akun_id
+		LEFT JOIN customer_accounts ku ON ku.id = j.upline_akun_id
 		WHERE a.id = ?`, akunID).
 		Scan(&d.AkunID, &d.BrandID, &d.BrandName, &d.NamaLengkap, &d.Email, &d.NoHP, &d.Domisili, &d.CreatedAt, &d.LastLoginAt,
 			&upline, &d.UplineNama, &d.StatusAgen, &d.KodeReferral, &d.DiajukanAt, &d.DisetujuiAt, &nik,

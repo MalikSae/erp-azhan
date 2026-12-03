@@ -62,13 +62,13 @@ type KaitanLog struct {
 
 const qJamaahKaitan = `
 	SELECT j.id, COALESCE(j.id_jamaah,''), j.nama_lengkap, j.no_hp, j.brand_id, b.name,
-	       j.kaitan_status, j.kaitan_sumber, j.direkrut_oleh_akun_id, ag.nama_lengkap,
+	       j.kaitan_status, j.kaitan_sumber, j.upline_akun_id, ag.nama_lengkap,
 	       EXISTS (SELECT 1 FROM transaksi_komisi tk WHERE tk.jamaah_sumber_id = j.id AND tk.dibatalkan_at IS NULL),
 	       (SELECT COUNT(DISTINCT bp.booking_id) FROM booking_pax bp JOIN bookings bk ON bk.id = bp.booking_id
 	         WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bk.status IN ('draft','baru','dp'))
 	FROM jamaah j
 	JOIN brands b ON b.id = j.brand_id
-	LEFT JOIN customer_accounts ag ON ag.id = j.direkrut_oleh_akun_id`
+	LEFT JOIN customer_accounts ag ON ag.id = j.upline_akun_id`
 
 func scanJamaahKaitan(sc interface{ Scan(...any) error }) (JamaahKaitan, error) {
 	var j JamaahKaitan
@@ -163,11 +163,11 @@ func gantiKaitanTx(ctx context.Context, tx *sql.Tx, jamaahID, adminID int64, req
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE jamaah SET direkrut_oleh_akun_id = ?, kaitan_status = ?, kaitan_sumber = 'jalur3' WHERE id = ?`, agenBaru, statusBaru, jamaahID); err != nil {
+		`UPDATE jamaah SET upline_akun_id = ?, kaitan_status = ?, kaitan_sumber = 'jalur3' WHERE id = ?`, agenBaru, statusBaru, jamaahID); err != nil {
 		return fmt.Errorf("agen: ganti kaitan: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO jamaah_kaitan_log (jamaah_id, direkrut_oleh_akun_id_lama, direkrut_oleh_akun_id_baru,
+		INSERT INTO jamaah_kaitan_log (jamaah_id, upline_akun_id_lama, upline_akun_id_baru,
 		                               kaitan_status_lama, kaitan_status_baru, diganti_oleh, alasan, komisi_dipindah, komisi_dihapus)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, jamaahID, j.AgenID, agenBaru, j.KaitanStatus, statusBaru, adminID, req.Alasan, dipindah, dihapus); err != nil {
 		return fmt.Errorf("agen: log kaitan: %w", err)
@@ -187,8 +187,8 @@ func listKaitanLog(ctx context.Context, q querier, jamaahID int64) ([]KaitanLog,
 		SELECT l.id, lama.nama_lengkap, baru.nama_lengkap, l.kaitan_status_lama, l.kaitan_status_baru,
 		       COALESCE(au.display_name, au.email), l.diganti_at, l.alasan, l.komisi_dipindah, l.komisi_dihapus
 		FROM jamaah_kaitan_log l
-		LEFT JOIN customer_accounts lama ON lama.id = l.direkrut_oleh_akun_id_lama
-		LEFT JOIN customer_accounts baru ON baru.id = l.direkrut_oleh_akun_id_baru
+		LEFT JOIN customer_accounts lama ON lama.id = l.upline_akun_id_lama
+		LEFT JOIN customer_accounts baru ON baru.id = l.upline_akun_id_baru
 		JOIN admin_users au ON au.id = l.diganti_oleh
 		WHERE l.jamaah_id = ? ORDER BY l.id DESC`, jamaahID)
 	if err != nil {

@@ -47,7 +47,7 @@ func kaitan(t *testing.T, tx *sql.Tx, id int64) (string, int64, string) {
 	var st string
 	var by sql.NullInt64
 	var sumber sql.NullString
-	if err := tx.QueryRow(`SELECT kaitan_status, direkrut_oleh_akun_id, kaitan_sumber FROM jamaah WHERE id=?`, id).Scan(&st, &by, &sumber); err != nil {
+	if err := tx.QueryRow(`SELECT kaitan_status, upline_akun_id, kaitan_sumber FROM jamaah WHERE id=?`, id).Scan(&st, &by, &sumber); err != nil {
 		t.Fatalf("baca jamaah %d: %v", id, err)
 	}
 	return st, by.Int64, sumber.String
@@ -72,7 +72,7 @@ func TestBookingAgenPortal(t *testing.T) {
 	tx, sched, brand, agenID := setupAgenBooking(t)
 	ctx := context.Background()
 	nikMilik := nikUji()
-	milik := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "MilikAgen", Direkrut: agenID, NIK: nikMilik})
+	milik := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "MilikAgen", Upline: agenID, NIK: nikMilik})
 
 	req := agenReq(sched,
 		PICInput{NamaLengkap: "PIC Baru Portal", JenisKelamin: "L", RoomType: "Quad", NIK: nikp(nikUji())},
@@ -125,7 +125,7 @@ func TestBookingAgenJamaahTerkunciAgenLainTanpaPeringatan(t *testing.T) {
 	ctx := context.Background()
 	agenX := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})
 	nik := nikUji()
-	terkunci := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Terkunci", Direkrut: agenX, NIK: nik})
+	terkunci := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah Terkunci", Upline: agenX, NIK: nik})
 	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000")
 
 	req := agenReq(sched, PICInput{NamaLengkap: "Jamaah Terkunci (uji)", JenisKelamin: "L", RoomType: "Quad", NIK: nikp(nik)})
@@ -208,10 +208,10 @@ func TestBookingAgenSayaSendiriKomisiUntukUpline(t *testing.T) {
 	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000")
 	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, sched)
 	a := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenA", StatusAgen: "aktif"})
-	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif", Direkrut: a, Upline: a})
+	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif", Upline: a})
 	nik := nikUji()
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, nik, x) // NIK yang diisi X saat mendaftar agen (K24)
-	jamaahX := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Agen X", Direkrut: a, NIK: nik})
+	jamaahX := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Agen X", Upline: a, NIK: nik})
 
 	req := agenIkut(sched, PICInput{NamaLengkap: "Agen X (uji)", JenisKelamin: "L", RoomType: "Quad", NIK: nikp(nik)})
 	resp, err := processBookingTx(ctx, tx, brand, req, inisiatorAgen(x))
@@ -259,7 +259,7 @@ func TestBookingAgenSayaSendiriDitolakBilaNIKBukanMilikAgen(t *testing.T) {
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})
 	z := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenZ", StatusAgen: "aktif"})
 	nikW := nikUji()
-	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah W", Direkrut: x, NIK: nikW})
+	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Jamaah W", Upline: x, NIK: nikW})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, nikUji(), z)
 
 	req := agenIkut(sched, PICInput{NamaLengkap: "Jamaah W (uji)", JenisKelamin: "L", RoomType: "Quad", NIK: nikp(nikW)})
@@ -352,10 +352,10 @@ func TestBookingPublikMengikutiUplineAkun(t *testing.T) {
 	ctx := context.Background()
 	w := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenW", StatusAgen: "aktif"})
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})
-	zTerikat := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z", Direkrut: x}) // terikat ke X; W dan Q tidak berperan
+	zTerikat := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Z", Upline: x}) // terikat ke X; W dan Q tidak berperan
 	zTanpaAgen := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "ZTanpa"})
 	nikTerkunci := nikUji()
-	terkunciW := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Milik W", Direkrut: w, NIK: nikTerkunci})
+	terkunciW := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Milik W", Upline: w, NIK: nikTerkunci})
 
 	req := BookingRequest{
 		ScheduleID: sched,
@@ -426,7 +426,7 @@ func TestBookingAgenJamaahDiriDikunciKeUpline(t *testing.T) {
 	testdb.UbahKetentuan(t, tx, sched, "nominal_komisi_langsung=1000000, nominal_bonus_pembinaan=300000")
 	testdb.Exec(t, tx, `UPDATE schedules SET status='published' WHERE id=?`, sched)
 	a := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenA", StatusAgen: "aktif"})
-	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif", Direkrut: a, Upline: a})
+	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif", Upline: a})
 	tanpa := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenTanpa", StatusAgen: "aktif"})
 	nikX, nikTanpa := nikUji(), nikUji()
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET nik_agen=? WHERE id=?`, nikX, x)
@@ -469,7 +469,7 @@ func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
 	y := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenY", StatusAgen: "aktif"})
 	pengikat := func(akun int64) int64 {
 		var v sql.NullInt64
-		if err := tx.QueryRow(`SELECT direkrut_oleh_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&v); err != nil {
+		if err := tx.QueryRow(`SELECT upline_akun_id FROM customer_accounts WHERE id=?`, akun).Scan(&v); err != nil {
 			t.Fatal(err)
 		}
 		return v.Int64
@@ -477,7 +477,7 @@ func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
 
 	// Akun W memakai NIK + nama jamaah terkunci X tanpa tertaut ke jamaah itu: bukan bukti kepemilikan, tidak diikat.
 	nikW := nikUji()
-	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "W Terkunci", Direkrut: x, NIK: nikW})
+	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "W Terkunci", Upline: x, NIK: nikW})
 	akunW := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunW"})
 	if _, err := processBookingTx(ctx, tx, brand, BookingRequest{
 		ScheduleID: sched,
@@ -491,7 +491,7 @@ func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
 
 	// Z dibookingkan X sebelumnya (jamaah terkunci ke X); Z mengaktifkan akun dari jamaahnya (tertaut), lalu memesan sendiri.
 	nikZ := nikUji()
-	jamaahZ := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Z Terkunci", Direkrut: x, NIK: nikZ})
+	jamaahZ := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Z Terkunci", Upline: x, NIK: nikZ})
 	akunZ := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunZ"})
 	if _, err := tx.Exec(`UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaahZ, akunZ); err != nil {
 		t.Fatal(err)
@@ -517,8 +517,8 @@ func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
 
 	// Akun yang sudah punya pengikat Y tidak dipindah ke X walau NIK-nya milik jamaah terkunci X.
 	nikV := nikUji()
-	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "V Terkunci", Direkrut: x, NIK: nikV})
-	akunV := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunV", Direkrut: y})
+	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "V Terkunci", Upline: x, NIK: nikV})
+	akunV := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AkunV", Upline: y})
 	if _, err := processBookingTx(ctx, tx, brand, BookingRequest{
 		ScheduleID: sched,
 		PIC:        PICInput{NamaLengkap: "V Terkunci (uji)", JenisKelamin: "L", RoomType: "Quad", NIK: nikp(nikV)},
@@ -531,7 +531,7 @@ func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
 
 	// Pemesan tidak ikut berangkat: akun tidak diikat walau salah satu penumpang terkunci ke X.
 	nikU := nikUji()
-	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "U Terkunci", Direkrut: x, NIK: nikU})
+	testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "U Terkunci", Upline: x, NIK: nikU})
 	akunPemesan := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemesan"})
 	if _, err := processBookingTx(ctx, tx, brand, BookingRequest{
 		ScheduleID:       sched,

@@ -128,7 +128,7 @@ type AgenTautanBaris struct {
 	JamaahID     int64      `json:"jamaah_id"`
 	JamaahNama   string     `json:"jamaah_nama"`
 	KaitanStatus string     `json:"kaitan_status"`
-	// PemilikKunciID: akun pemilik kunci jamaah tertaut (direkrut jamaah); nil bila tanpa agen.
+	// PemilikKunciID: upline jamaah tertaut; nil bila tanpa agen.
 	PemilikKunciID   *int64  `json:"pemilik_kunci_akun_id"`
 	PemilikKunciNama *string `json:"pemilik_kunci_nama"`
 	UplineID         *int64  `json:"upline_akun_id"`
@@ -167,12 +167,12 @@ func listAgenDariTautan(ctx context.Context, q adminQuerier, brandID *int64, pag
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT a.id, a.nama_lengkap, a.brand_id, a.status_agen, a.disetujui_agen_at, a.created_at, j.id, j.nama_lengkap, j.kaitan_status,
-		       j.direkrut_oleh_akun_id, ku.nama_lengkap, a.upline_akun_id, up.nama_lengkap,
+		       j.upline_akun_id, ku.nama_lengkap, a.upline_akun_id, up.nama_lengkap,
 		       EXISTS (SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id AND b.status IN ('dp','lunas')
 		               WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant')
 		FROM customer_accounts a
 		JOIN jamaah j ON j.id = a.jamaah_id
-		LEFT JOIN customer_accounts ku ON ku.id = j.direkrut_oleh_akun_id
+		LEFT JOIN customer_accounts ku ON ku.id = j.upline_akun_id
 		LEFT JOIN customer_accounts up ON up.id = a.upline_akun_id
 		WHERE `+where+` ORDER BY a.id DESC LIMIT ? OFFSET ?`, append(args, perPage, (page-1)*perPage)...)
 	if err != nil {

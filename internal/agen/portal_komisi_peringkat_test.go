@@ -74,7 +74,7 @@ func TestPeringkatPortalAgen(t *testing.T) {
 		pax := make([]testdb.Pax, n)
 		for i := range pax {
 			seq++
-			pax[i] = testdb.Pax{JamaahID: testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: fmt.Sprintf("JamaahPeringkat%dQzp", seq), Direkrut: agen})}
+			pax[i] = testdb.Pax{JamaahID: testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: fmt.Sprintf("JamaahPeringkat%dQzp", seq), Upline: agen})}
 		}
 		b, ids := testdb.NewBookingPax(t, tx, jadwal, "lunas", 1000, pax...)
 		for i, id := range ids {

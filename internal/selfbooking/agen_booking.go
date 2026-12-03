@@ -37,7 +37,7 @@ type JamaahSayaItem struct {
 // jadi batasnya harus jauh di atas jumlah jamaah satu agen (dulu 50: jamaah ke-51 tidak bisa dipilih).
 const maksJamaahSaya = 1000
 
-// ListJamaahSaya: jamaah yang terkunci ke agen ini (direkrut_oleh_akun_id = agen).
+// ListJamaahSaya: jamaah yang terkunci ke agen ini (upline_akun_id = agen).
 func (r *Repository) ListJamaahSaya(ctx context.Context, agenAkunID int64, cari string) ([]JamaahSayaItem, error) {
 	return listJamaahSaya(ctx, r.db, agenAkunID, cari)
 }
@@ -51,7 +51,7 @@ func listJamaahSaya(ctx context.Context, q interface {
 	like := "%" + strings.TrimSpace(cari) + "%"
 	rows, err := q.QueryContext(ctx, `
 		SELECT j.id, j.nama_lengkap, j.no_hp, j.jenis_kelamin FROM jamaah j
-		WHERE j.direkrut_oleh_akun_id = ? AND (? = '%%' OR j.nama_lengkap LIKE ?)
+		WHERE j.upline_akun_id = ? AND (? = '%%' OR j.nama_lengkap LIKE ?)
 		  AND (j.dibuat_oleh_akun_id = ? OR EXISTS (
 		        SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
 		        WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif'

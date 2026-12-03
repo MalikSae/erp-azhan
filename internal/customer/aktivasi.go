@@ -339,7 +339,7 @@ func (a *Aktivasi) cariKandidat(ctx context.Context, q dbq, brandID int64, kode,
 	var jk, lahir sql.NullString
 	var kunci sql.NullInt64
 	err := q.QueryRowContext(ctx, `
-		SELECT j.id, b.id, j.nama_lengkap, j.jenis_kelamin, DATE_FORMAT(j.tanggal_lahir, '%Y-%m-%d'), j.kaitan_status, j.direkrut_oleh_akun_id
+		SELECT j.id, b.id, j.nama_lengkap, j.jenis_kelamin, DATE_FORMAT(j.tanggal_lahir, '%Y-%m-%d'), j.kaitan_status, j.upline_akun_id
 		FROM bookings b
 		JOIN schedules s ON s.id = b.schedule_id AND s.brand_id = ?
 		JOIN booking_pax bp ON bp.booking_id = b.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'

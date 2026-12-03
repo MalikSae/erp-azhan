@@ -31,7 +31,7 @@ JOIN brands br ON br.id = s.brand_id
 LEFT JOIN package_categories pc ON pc.id = s.category_id
 JOIN booking_pax bp ON bp.booking_id = b.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
 JOIN jamaah j ON j.id = bp.jamaah_id
-LEFT JOIN customer_accounts a ON a.id = j.direkrut_oleh_akun_id
+LEFT JOIN customer_accounts a ON a.id = j.upline_akun_id
 LEFT JOIN customer_accounts u ON u.id = a.upline_akun_id
 WHERE b.status = 'lunas'
   AND b.snapshot_komisi_langsung IS NULL

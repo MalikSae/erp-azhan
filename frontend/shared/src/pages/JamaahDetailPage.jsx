@@ -458,12 +458,12 @@ export const JamaahDetailPage = ({ showBrandColumn = false, bolehLihatPerubahan 
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-medium text-neutral-500 font-body">Terikat ke agen</span>
                 <span className="flex items-center gap-2 text-right">
-                  {jamaah.kaitan_status === "terikat_agen" && jamaah.direkrut_oleh_akun_id ? (
+                  {jamaah.kaitan_status === "terikat_agen" && jamaah.upline_akun_id ? (
                     <Link
-                      to={`/agen/${jamaah.direkrut_oleh_akun_id}`}
+                      to={`/agen/${jamaah.upline_akun_id}`}
                       className="text-sm font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900"
                     >
-                      {jamaah.direkrut_oleh_nama || `#${jamaah.direkrut_oleh_akun_id}`}
+                      {jamaah.upline_nama || `#${jamaah.upline_akun_id}`}
                     </Link>
                   ) : (
                     <span className="text-sm font-medium text-neutral-700">
