@@ -127,7 +127,7 @@ func TestIkatRombongan(t *testing.T) {
 	}
 }
 
-// Booking admin (tanpa akun pemesan): pax yang belum terikat ikut agen pemilik kunci PIC.
+// Booking admin (tanpa akun pemesan): pax yang belum terikat ikut upline jamaah PIC.
 func TestIkatRombonganBookingIkutKunciPIC(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()

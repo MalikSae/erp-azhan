@@ -35,7 +35,7 @@ func TestLepasTautanAkun(t *testing.T) {
 	ctx := context.Background()
 	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	admin := adminId(t, tx)
-	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemilik Kunci", StatusAgen: "aktif"})
+	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Upline Jamaah", StatusAgen: "aktif"})
 	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: kunci, NIK: nikUji(1)})
 	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Upline: kunci})
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, jamaah, akun)
@@ -199,7 +199,7 @@ func TestListAgenDariTautan(t *testing.T) {
 	if ada == nil {
 		t.Fatalf("agen dari tautan tidak ada di daftar (%d baris)", len(h.Items))
 	}
-	if ada.JamaahID != jamaah || ada.PemilikKunciID == nil || *ada.PemilikKunciID != kunci || !ada.UplineSamaKunci || !ada.BookingPendukungAktif || ada.KaitanStatus != "terikat_agen" {
+	if ada.JamaahID != jamaah || ada.UplineJamaahID == nil || *ada.UplineJamaahID != kunci || !ada.UplineSamaKunci || !ada.BookingPendukungAktif || ada.KaitanStatus != "terikat_agen" {
 		t.Fatalf("baris = %+v", *ada)
 	}
 	// Booking pendukung batal: penanda mati.
@@ -327,7 +327,7 @@ func TestDetailAkunJamaahTertautDanRiwayat(t *testing.T) {
 	ctx := context.Background()
 	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
 	admin := adminId(t, tx)
-	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Pemilik Kunci", StatusAgen: "aktif"})
+	kunci := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Upline Jamaah", StatusAgen: "aktif"})
 	nik := nikUji(30)
 	jamaah := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Ahmad", Upline: kunci, NIK: nik})
 	akun := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Akun Ahmad", Upline: kunci})
@@ -339,7 +339,7 @@ func TestDetailAkunJamaahTertautDanRiwayat(t *testing.T) {
 
 	d, err := getAkunDetail(ctx, tx, &brand, akun)
 	must(t, "detail", err)
-	if d.Jamaah == nil || !strings.HasPrefix(d.Jamaah.Nama, "Ahmad") || d.Jamaah.PemilikKunciID == nil || *d.Jamaah.PemilikKunciID != kunci || !strings.HasPrefix(*d.Jamaah.PemilikKunciNama, "Pemilik Kunci") {
+	if d.Jamaah == nil || !strings.HasPrefix(d.Jamaah.Nama, "Ahmad") || d.Jamaah.UplineJamaahID == nil || *d.Jamaah.UplineJamaahID != kunci || !strings.HasPrefix(*d.Jamaah.UplineJamaahNama, "Upline Jamaah") {
 		t.Fatalf("jamaah tertaut = %+v", d.Jamaah)
 	}
 	if len(d.RiwayatAktivasi) != 1 || d.RiwayatAktivasi[0].Aksi != "aktivasi" {

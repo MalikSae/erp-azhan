@@ -30,7 +30,7 @@ type querier interface {
 type paxKomisi struct {
 	paxID                 int64
 	jamaahID              int64
-	penerimaLangsungID    sql.NullInt64 // akun penerima komisi langsung: pemilik kunci jamaah (jamaah.upline_akun_id); pada booking pribadi agen, upline agen itu
+	penerimaLangsungID    sql.NullInt64 // akun penerima komisi langsung: upline jamaah (jamaah.upline_akun_id); pada booking pribadi agen, upline agen itu
 	penerimaLangsungAktif bool
 	uplineID              sql.NullInt64 // upline akun agen tsb (customer_accounts.upline_akun_id)
 	uplineAktif           bool
@@ -171,13 +171,13 @@ func positive(v sql.NullFloat64) bool { return v.Valid && v.Float64 > 0 }
 // Booking pribadi agen: agen tidak mendapat komisi dari booking dirinya sendiri. Pax dianggap "diri agen" bila ditandai "Saya sendiri"
 // (booking_pax.saya_sendiri_akun_id) atau jamaahnya tertaut ke akun (customer_accounts.jamaah_id), jalur booking apa pun.
 // NIK yang sama dengan nik_agen bukan lagi penentu (docs/adr/0004-diri-agen-dan-akun-jamaah.md). Penerima komisi langsung untuk pax diri:
-//   - jamaah terikat_agen dengan pemilik kunci bukan akun itu sendiri: pemilik kunci (jamaah.upline_akun_id);
+//   - jamaah terikat_agen dengan upline jamaah bukan akun itu sendiri: upline jamaah (jamaah.upline_akun_id);
 //   - selain itu, akun agen aktif atau nonaktif: upline agen (upline_akun_id), termasuk jamaah diri yang tanpa_agen
 //     (sejak migrasi 158 status itu juga mencakup bekas belum_ditentukan);
 //   - pax bukan diri yang tanpa_agen: tidak ada komisi.
 //
 // Bonus pembinaan ke upline penerima (satu tingkat). Penerima nonaktif: komisi langsung hangus, tanpa backfill saat
-// diaktifkan lagi; bonus pembinaan tetap ke upline aktif di atasnya. Pax bukan diri: pemilik kunci jamaah.
+// diaktifkan lagi; bonus pembinaan tetap ke upline aktif di atasnya. Pax bukan diri: upline jamaah.
 
 // joinPenerimaSQL menurunkan penerima komisi per pax (alias bp = booking_pax, j = jamaah): diri = akun milik pax,
 // a = penerima komisi langsung menurut kaitan saat ini, u = upline a (penerima bonus pembinaan). Satu sumber untuk

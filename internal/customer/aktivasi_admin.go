@@ -128,12 +128,12 @@ type AgenTautanBaris struct {
 	JamaahID     int64      `json:"jamaah_id"`
 	JamaahNama   string     `json:"jamaah_nama"`
 	KaitanStatus string     `json:"kaitan_status"`
-	// PemilikKunciID: upline jamaah tertaut; nil bila tanpa agen.
-	PemilikKunciID   *int64  `json:"pemilik_kunci_akun_id"`
-	PemilikKunciNama *string `json:"pemilik_kunci_nama"`
+	// UplineJamaahID: upline jamaah tertaut; nil bila tanpa agen.
+	UplineJamaahID   *int64  `json:"upline_jamaah_akun_id"`
+	UplineJamaahNama *string `json:"upline_jamaah_nama"`
 	UplineID         *int64  `json:"upline_akun_id"`
 	UplineNama       *string `json:"upline_nama"`
-	// UplineSamaKunci: upline akun sama dengan pemilik kunci jamaah.
+	// UplineSamaKunci: upline akun sama dengan upline jamaah.
 	UplineSamaKunci bool `json:"upline_sama_kunci"`
 	// BookingPendukungAktif: ada booking dp/lunas dengan pax aktif jamaah tertaut. False berarti pendukung sudah batal.
 	BookingPendukungAktif bool      `json:"booking_pendukung_aktif"`
@@ -183,11 +183,11 @@ func listAgenDariTautan(ctx context.Context, q adminQuerier, brandID *int64, pag
 		var b AgenTautanBaris
 		var kunci, upline sql.NullInt64
 		if err := rows.Scan(&b.AkunID, &b.NamaLengkap, &b.BrandID, &b.StatusAgen, &b.DisetujuiAt, &b.CreatedAt, &b.JamaahID, &b.JamaahNama, &b.KaitanStatus,
-			&kunci, &b.PemilikKunciNama, &upline, &b.UplineNama, &b.BookingPendukungAktif); err != nil {
+			&kunci, &b.UplineJamaahNama, &upline, &b.UplineNama, &b.BookingPendukungAktif); err != nil {
 			return nil, fmt.Errorf("customer: scan agen dari tautan: %w", err)
 		}
 		if kunci.Valid {
-			b.PemilikKunciID = &kunci.Int64
+			b.UplineJamaahID = &kunci.Int64
 		}
 		if upline.Valid {
 			b.UplineID = &upline.Int64

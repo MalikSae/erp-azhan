@@ -175,8 +175,8 @@ func IkatAkunDariJamaah(ctx context.Context, tx *sql.Tx, akunID, jamaahID int64)
 // AlasanIkatAkunDariKunci: alasan di log kaitan akun saat aktivasi akun jamaah mengisi upline.
 const AlasanIkatAkunDariKunci = "aktivasi akun"
 
-// IkatAkunDariKunciTx memberi upline kepada akun BARU hasil aktivasi akun jamaah: upline akun adalah pemilik kunci
-// jamaah yang ditautkan. Berlaku hanya bila jamaah terikat_agen dan pemilik kunci berstatus agen aktif atau nonaktif
+// IkatAkunDariKunciTx memberi upline kepada akun BARU hasil aktivasi akun jamaah: upline akun = upline
+// jamaah yang ditautkan. Berlaku hanya bila jamaah terikat_agen dan upline itu berstatus agen aktif atau nonaktif
 // di brand yang sama (nonaktif tetap mengikat); selain itu tidak ada yang diubah. Pengikatan dicatat di
 // akun_kaitan_log (oleh sistem).
 //
@@ -223,7 +223,7 @@ func IkatRombongan(ctx context.Context, tx *sql.Tx, jamaahIDs []int64, agenAkunI
 }
 
 // IkatRombonganBooking menjalankan pengikatan untuk booking yang sudah tersimpan (booking admin & finalisasi
-// draft, tanpa akun pemesan): pax baru ikut agen pemilik kunci PIC. Tidak mencatat klaim: booking admin tidak
+// draft, tanpa akun pemesan): pax baru ikut upline jamaah PIC. Tidak mencatat klaim: booking admin tidak
 // dibawa agen atau kode referral, jadi pax tanpa agen lainnya tetap diputuskan admin lewat Ganti Agen.
 func IkatRombonganBooking(ctx context.Context, tx *sql.Tx, bookingID int64) error {
 	var upline sql.NullInt64

@@ -232,8 +232,8 @@ export default function DetailAkunPage({ showBrandColumn = false, izin = {} }) {
             <div className="min-w-0">
               <dt className="text-xs font-body text-neutral-500">Agen</dt>
               <dd className="mt-0.5 truncate text-sm font-body font-medium text-neutral-900">
-                {akun.jamaah.pemilik_kunci_akun_id
-                  ? (izin.lihatAgen ? <Link to={`/agen/${akun.jamaah.pemilik_kunci_akun_id}`} className={tautan}>{akun.jamaah.pemilik_kunci_nama}</Link> : akun.jamaah.pemilik_kunci_nama)
+                {akun.jamaah.upline_jamaah_akun_id
+                  ? (izin.lihatAgen ? <Link to={`/agen/${akun.jamaah.upline_jamaah_akun_id}`} className={tautan}>{akun.jamaah.upline_jamaah_nama}</Link> : akun.jamaah.upline_jamaah_nama)
                   : <span className="font-normal text-neutral-400">-</span>}
               </dd>
             </div>

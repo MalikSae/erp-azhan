@@ -66,8 +66,8 @@ type JamaahRingkas struct {
 	Nama string `json:"nama_lengkap"`
 	// Kunci jamaah tertaut: status kaitan agen dan upline jamaah; nil bila tanpa agen.
 	KaitanStatus     string  `json:"kaitan_status"`
-	PemilikKunciID   *int64  `json:"pemilik_kunci_akun_id"`
-	PemilikKunciNama *string `json:"pemilik_kunci_nama"`
+	UplineJamaahID   *int64  `json:"upline_jamaah_akun_id"`
+	UplineJamaahNama *string `json:"upline_jamaah_nama"`
 }
 
 // LogAktivasi: satu baris riwayat aktivasi akun (tanpa kode, NIK, IP, atau perangkat). Alasan adalah sebab
@@ -276,8 +276,8 @@ func getAkunDetail(ctx context.Context, q adminQuerier, brandID *int64, akunID i
 	if jamaahID.Valid {
 		d.Jamaah = &JamaahRingkas{ID: jamaahID.Int64, Nama: jamaahNama.String, KaitanStatus: kaitan.String}
 		if kunciID.Valid {
-			d.Jamaah.PemilikKunciID = &kunciID.Int64
-			d.Jamaah.PemilikKunciNama = &kunciNama.String
+			d.Jamaah.UplineJamaahID = &kunciID.Int64
+			d.Jamaah.UplineJamaahNama = &kunciNama.String
 		}
 	}
 	if nik.Valid && nik.String != "" {

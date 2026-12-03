@@ -39,7 +39,7 @@ const Table = ({ columns, data = [], emptyMessage = "Tidak ada data", renderCell
     <div className="overflow-x-auto w-full">
       {/* Bila kolom diberi lebar, tabel memakai tata letak tetap: lebar kolom tidak lagi mengikuti isi,
           jadi posisinya sama untuk data apa pun. Lebar minimal menjaga isi tidak bertumpuk di layar sempit. */}
-      <table className={`w-full text-left text-sm font-body text-neutral-700 border-collapse min-w-full ${columns.some((c) => c.width) ? 'table-fixed min-w-[880px]' : ''}`}>
+      <table className={`w-full text-left text-sm font-body text-neutral-700 border-collapse ${columns.some((c) => c.width) ? 'table-fixed min-w-[880px]' : 'min-w-full'}`}>
         <thead className="bg-neutral-50 text-neutral-500 font-body text-xs font-medium border-b border-neutral-200">
           <tr>
             {columns.map((col, idx) => {

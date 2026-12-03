@@ -8,7 +8,7 @@ import (
 	"erp-azhan/api/internal/testdb"
 )
 
-// IkatAkunDariKunciTx: upline akun baru = pemilik kunci jamaah yang ditautkan (aktivasi akun jamaah).
+// IkatAkunDariKunciTx: upline akun baru = upline jamaah yang ditautkan (aktivasi akun jamaah).
 func TestIkatAkunDariKunciTx(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
@@ -86,7 +86,7 @@ func TestIkatAkunDariKunciTx(t *testing.T) {
 			t.Fatalf("uplineAkun=%v log=%d", d, n)
 		}
 	})
-	t.Run("pemilik kunci beda brand: tidak mengikat", func(t *testing.T) {
+	t.Run("upline jamaah beda brand: tidak mengikat", func(t *testing.T) {
 		var brandLain int64
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM brands WHERE id <> ? ORDER BY id LIMIT 1`, brand).Scan(&brandLain); err != nil {
 			t.Skip("hanya satu brand")

@@ -203,7 +203,7 @@ type bk struct {
 	paxID     int64
 }
 
-// kunci: akun agen pemilik kunci jamaah (0 = belum ditentukan). tanpaAgen: kaitan tanpa_agen.
+// kunci: akun upline jamaah (0 = belum ditentukan). tanpaAgen: kaitan tanpa_agen.
 func (f *fxAkt) booking(status string, kunci int64, tanpaAgen bool) bk {
 	f.t.Helper()
 	var r bk
@@ -377,7 +377,7 @@ func TestAktivasiCekDanSimpanPublik(t *testing.T) {
 	}
 	var isi string
 	if err := f.db.QueryRow(`SELECT isi FROM notifikasi WHERE akun_id=? AND jenis='jamaah_aktivasi'`, K).Scan(&isi); err != nil {
-		t.Fatalf("notifikasi pemilik kunci: %v", err)
+		t.Fatalf("notifikasi upline jamaah: %v", err)
 	}
 	if isi != "Jamaah Jamaah Aktivasi (uji) sudah mengaktifkan akun." {
 		t.Fatalf("isi notifikasi = %q", isi)
@@ -846,10 +846,10 @@ func TestAktivasiKodeAgen(t *testing.T) {
 		}
 		_, uplineAkun := f.akunDariJamaah(b.jamaahID)
 		if uplineAkun.Int64 != K {
-			t.Fatalf("uplineAkun = %v, mau pemilik kunci %d", uplineAkun, K)
+			t.Fatalf("uplineAkun = %v, mau upline jamaah %d", uplineAkun, K)
 		}
 	})
-	t.Run("pemilik kunci nonaktif tetap mengikat", func(t *testing.T) {
+	t.Run("upline jamaah nonaktif tetap mengikat", func(t *testing.T) {
 		N := f.agen("nonaktif")
 		b := f.booking("lunas", N, false)
 		rec := kirim(h.Publik, ipBaru(), "", f.simpanBody(b))
@@ -912,7 +912,7 @@ func TestAktivasiAkunBaruUplineDariKunci(t *testing.T) {
 		return d
 	}
 
-	t.Run("upline akun baru = pemilik kunci, tercatat, pemilik kunci diberi tahu", func(t *testing.T) {
+	t.Run("upline akun baru = upline jamaah, tercatat, upline jamaah diberi tahu", func(t *testing.T) {
 		b := f.booking("dp", K, false)
 		rec := kirim(h.Publik, ipBaru(), "", f.simpanBody(b))
 		if rec.Code != http.StatusCreated {
@@ -929,10 +929,10 @@ func TestAktivasiAkunBaruUplineDariKunci(t *testing.T) {
 		}
 		_ = f.db.QueryRow(`SELECT COUNT(*) FROM notifikasi WHERE akun_id=? AND jenis='jamaah_aktivasi' AND kunci=?`, K, fmt.Sprint("aktivasi:", b.jamaahID)).Scan(&n)
 		if n != 1 {
-			t.Fatalf("notifikasi pemilik kunci = %d", n)
+			t.Fatalf("notifikasi upline jamaah = %d", n)
 		}
 	})
-	t.Run("pemilik kunci nonaktif tetap mengikat", func(t *testing.T) {
+	t.Run("upline jamaah nonaktif tetap mengikat", func(t *testing.T) {
 		b := f.booking("dp", Kn, false)
 		if rec := kirim(h.Publik, ipBaru(), "", f.simpanBody(b)); rec.Code != http.StatusCreated {
 			t.Fatalf("%d %s", rec.Code, rec.Body)

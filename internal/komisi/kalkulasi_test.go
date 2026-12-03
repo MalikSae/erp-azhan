@@ -114,7 +114,7 @@ func TestSkenarioAcuan(t *testing.T) {
 	lunas(t, tx, b6)
 	expect(t, "skenario 6", ledger(t, tx, b6, nama), "A:langsung:1000000", "U:pembinaan:300000")
 
-	// Skenario 7: agen Y2 mendaftarkan jamaah yang terkunci ke X: komisi ke X (pemilik kunci), bukan Y2.
+	// Skenario 7: agen Y2 mendaftarkan jamaah yang terkunci ke X: komisi ke X (upline jamaah), bukan Y2.
 	y2 := akun(testdb.AkunOpts{Nama: "AgenY2", StatusAgen: "aktif"})
 	b7, _ := testdb.NewBookingPax(t, tx, schedC, "dp", 1000, testdb.Pax{JamaahID: jamaahY})
 	testdb.Exec(t, tx, `UPDATE bookings SET dibuat_oleh_agen_akun_id=?, customer_account_id=? WHERE id=?`, y2, y2, b7)

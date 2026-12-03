@@ -51,7 +51,7 @@ func bacaPemesan(ctx context.Context, tx *sql.Tx, brandID, akunID int64) (pemesa
 // jamaahDiriAgen: jamaah itu diri pemesan agen. Jamaah tertaut ke akunnya selalu diri, sama dengan penentu di
 // komisi.loadPax (tertaut atau saya_sendiri_akun_id). NIK sama dengan nik_agen hanya berlaku bila jamaah tidak
 // tertaut ke akun lain dan tidak dibuat akun lain: nik_agen tidak diverifikasi, jadi NIK jamaah orang lain tidak
-// boleh menjadikannya diri agen. Cabang NIK hanya memilih pemilik kunci (upline, bukan agen); di komisi jamaah
+// boleh menjadikannya diri agen. Cabang NIK hanya memilih upline jamaah (upline agen itu, bukan agen sendiri); di komisi jamaah
 // itu terikat ke upline, sehingga penerimanya sama. Komisi tidak membaca NIK-sama (ADR 0004).
 func jamaahDiriAgen(ctx context.Context, tx *sql.Tx, p pemesan, jamaahID int64) (bool, error) {
 	if p.jamaahID > 0 && p.jamaahID == jamaahID {
@@ -101,8 +101,8 @@ func isiNIKPemesanAgen(ctx context.Context, tx *sql.Tx, p pemesan, req *BookingR
 // jamaah baru yang terikat, jamaah lama tidak pernah berpindah). Mengembalikan agen yang membawa booking ini, untuk
 // dicatat sebagai klaim (agen.CatatKlaimAgen) setelah pax tersimpan; 0 bila tidak ada.
 //
-// Pemesan agen aktif: pemilik kunci = pemesan. Jamaah diri pemesan dikunci ke upline_akun_id pemesan, aktif atau
-// nonaktif. Pemesan bukan agen: akun yang ikut berangkat lebih dulu mengikuti pemilik kunci jamaahnya
+// Pemesan agen aktif: upline jamaah = pemesan. Jamaah diri pemesan dikunci ke upline_akun_id pemesan, aktif atau
+// nonaktif. Pemesan bukan agen: akun yang ikut berangkat lebih dulu mengikuti upline jamaahnya
 // (IkatAkunDariJamaah), lalu semua jamaah dikunci ke upline akun (UplineAkun).
 func kunciJamaahPemesan(ctx context.Context, tx *sql.Tx, p pemesan, picJamaahID int64, pemesanIkut bool, jamaahIDs []int64) (int64, error) {
 	if p.agen {

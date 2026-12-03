@@ -402,11 +402,11 @@ func (a *Aktivasi) alasanGagal(ctx context.Context, q dbq, brandID int64, kode, 
 }
 
 // simpanTx membuat akun baru dalam satu transaksi: kunci booking dan jamaah, ulang kelayakan, buat akun tertaut ke
-// jamaah, isi upline dari kunci jamaah, tulis log, notifikasi ke pemilik kunci. Mengembalikan *galatAlasan untuk sebab
+// jamaah, isi upline dari kunci jamaah, tulis log, notifikasi ke upline jamaah. Mengembalikan *galatAlasan untuk sebab
 // gagal yang dihitung sebagai percobaan.
 // simpanTx membuat akun dari jamaah tertaut. Akun lahir tanpa upline (keputusan 2026-11-24: aktivasi tidak menerima
 // kode agen maupun kode referral; akun tanpa agen hanya dikaitkan admin). Bila jamaah terikat agen, upline akun
-// mengikuti pemilik kunci jamaah lewat IkatAkunDariKunciTx.
+// mengikuti upline jamaah lewat IkatAkunDariKunciTx.
 func (a *Aktivasi) simpanTx(ctx context.Context, in AktivasiInput, k *kandidat, kode, nik, hash string, p *percobaan) (int64, error) {
 	tx, err := a.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
