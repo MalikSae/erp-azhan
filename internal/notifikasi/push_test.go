@@ -373,7 +373,9 @@ func TestPushPerBrand(t *testing.T) {
 	}
 }
 
-// Dua instance API menjalankan putaran bersamaan: tiap notifikasi hanya dikirim sekali (FOR UPDATE SKIP LOCKED + klaim).
+// Beberapa instance API menjalankan putaran bersamaan: tiap notifikasi hanya dikirim sekali (FOR UPDATE SKIP LOCKED + klaim).
+// SKIP LOCKED boleh melewati baris yang sedang terkunci instance lain; baris itu terkirim di putaran berikutnya.
+// Karena itu putaran diulang sampai antrean habis sebelum menghitung.
 func TestPushKlaimParalel(t *testing.T) {
 	db := testdb.DB(t)
 	ctx := context.Background()
@@ -399,6 +401,15 @@ func TestPushKlaimParalel(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	for i := 0; i < 5; i++ {
+		sebelum := len(e.pesan())
+		if err := pengirimUji(db, e, &now, a).KirimPutaran(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if len(e.pesan()) == sebelum {
+			break
+		}
+	}
 	judul := map[string]int{}
 	for _, m := range e.pesan() {
 		judul[m.Title]++
