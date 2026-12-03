@@ -57,9 +57,9 @@ func (x *fxJamaahTertaut) akunJamaah(t *testing.T) bool {
 	return ok
 }
 
-// akunJamaah hanya untuk jamaah tertaut terikat_agen dengan pemilik kunci = upline akun dan booking dp/lunas.
+// akunJamaah hanya untuk jamaah tertaut terikat_agen dengan upline jamaah = upline akun dan booking dp/lunas.
 func TestAkunJamaahSempit(t *testing.T) {
-	// Terikat, upline akun = pemilik kunci.
+	// Terikat, upline akun = upline jamaah.
 	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Upline: -1}, 0)
 	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, x.ibrahim, x.akunUji)
 	if x.akunJamaah(t) {
@@ -97,11 +97,11 @@ func TestAkunJamaahSempit(t *testing.T) {
 	}
 	testdb.Exec(t, x.f.tx, `UPDATE booking_pax SET pax_status='aktif' WHERE booking_id=?`, b)
 
-	// Upline akun berbeda dari pemilik kunci, atau belum terisi.
+	// Upline akun berbeda dari upline jamaah, atau belum terisi.
 	z := testdb.NewAkun(t, x.f.tx, x.f.brandID, testdb.AkunOpts{Nama: "Z", StatusAgen: "aktif"})
 	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=? WHERE id=?`, z, x.akunUji)
 	if x.akunJamaah(t) {
-		t.Fatal("upline akun beda dari pemilik kunci: bukan akun jamaah")
+		t.Fatal("upline akun beda dari upline jamaah: bukan akun jamaah")
 	}
 	testdb.Exec(t, x.f.tx, `UPDATE customer_accounts SET upline_akun_id=NULL WHERE id=?`, x.akunUji)
 	if x.akunJamaah(t) {
@@ -187,7 +187,7 @@ func TestAjukanAkunTertautOtomatisAktif(t *testing.T) {
 	}
 }
 
-// Akun beda upline dari pemilik kunci: pengajuan tidak otomatis; admin memutuskan dengan biaya normal.
+// Akun beda upline dari upline jamaah: pengajuan tidak otomatis; admin memutuskan dengan biaya normal.
 func TestAjukanAkunTertautBedaUplineLewatAdmin(t *testing.T) {
 	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{Upline: -1}, 0)
 	x.booking(t, "dp")
@@ -243,8 +243,8 @@ func TestAjukanAkunTidakTertautNIKJamaahDitolak(t *testing.T) {
 	must(t, "NIK bebas", ajukanTx(ctx, f.tx, akun, req))
 }
 
-// Pemilik kunci yang mengajukan sebagai agen untuk jamaahnya sendiri (kunci = akun itu): tidak bentrok, tidak otomatis.
-func TestAjukanAkunTertautPemilikKunciSendiri(t *testing.T) {
+// Upline jamaah yang mengajukan sebagai agen untuk jamaahnya sendiri (kunci = akun itu): tidak bentrok, tidak otomatis.
+func TestAjukanAkunTertautUplineJamaahSendiri(t *testing.T) {
 	x := newFxTertaut(t, 500_000, testdb.JamaahOpts{}, 0)
 	testdb.Exec(t, x.f.tx, `UPDATE jamaah SET upline_akun_id=?, kaitan_status='terikat_agen' WHERE id=?`, x.akunUji, x.jamaah)
 	x.booking(t, "dp")

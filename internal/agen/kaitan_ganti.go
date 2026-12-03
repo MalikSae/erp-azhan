@@ -31,8 +31,8 @@ type JamaahKaitan struct {
 	BrandName    string  `json:"brand_name"`
 	KaitanStatus string  `json:"kaitan_status"`
 	KaitanSumber *string `json:"kaitan_sumber"`
-	AgenID       *int64  `json:"agen_id"`
-	AgenNama     *string `json:"agen_nama"`
+	UplineID     *int64  `json:"upline_akun_id"`
+	UplineNama   *string `json:"upline_nama"`
 	PunyaKomisi  bool    `json:"punya_komisi"`
 	// BookingBelumLunas: booking aktif (draft/baru/dp) jamaah ini. Komisinya
 	// dicatat saat lunas ke agen yang terkait saat itu, jadi ikut agen baru.
@@ -49,8 +49,8 @@ type GantiKaitanRequest struct {
 
 type KaitanLog struct {
 	ID             int64     `json:"id"`
-	AgenLamaNama   *string   `json:"agen_lama_nama"`
-	AgenBaruNama   *string   `json:"agen_baru_nama"`
+	UplineLamaNama *string   `json:"upline_lama_nama"`
+	UplineBaruNama *string   `json:"upline_baru_nama"`
 	StatusLama     string    `json:"kaitan_status_lama"`
 	StatusBaru     string    `json:"kaitan_status_baru"`
 	DigantiOleh    string    `json:"diganti_oleh"`
@@ -74,12 +74,12 @@ func scanJamaahKaitan(sc interface{ Scan(...any) error }) (JamaahKaitan, error) 
 	var j JamaahKaitan
 	var agen sql.NullInt64
 	err := sc.Scan(&j.JamaahID, &j.IDJamaah, &j.NamaLengkap, &j.NoHP, &j.BrandID, &j.BrandName,
-		&j.KaitanStatus, &j.KaitanSumber, &agen, &j.AgenNama, &j.PunyaKomisi, &j.BookingBelumLunas)
+		&j.KaitanStatus, &j.KaitanSumber, &agen, &j.UplineNama, &j.PunyaKomisi, &j.BookingBelumLunas)
 	if err != nil {
 		return j, err
 	}
 	if agen.Valid {
-		j.AgenID = &agen.Int64
+		j.UplineID = &agen.Int64
 	}
 	return j, nil
 }
@@ -137,7 +137,7 @@ func gantiKaitanTx(ctx context.Context, tx *sql.Tx, jamaahID, adminID int64, req
 		}
 		agenBaru = *req.AgenAkunID
 		statusBaru = kaitanTerikatAgen
-		if j.AgenID != nil && *j.AgenID == *req.AgenAkunID {
+		if j.UplineID != nil && *j.UplineID == *req.AgenAkunID {
 			return ErrKaitanTidakBerubah
 		}
 	case modeKaitanTanpaAgen:
@@ -169,7 +169,7 @@ func gantiKaitanTx(ctx context.Context, tx *sql.Tx, jamaahID, adminID int64, req
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO jamaah_kaitan_log (jamaah_id, upline_akun_id_lama, upline_akun_id_baru,
 		                               kaitan_status_lama, kaitan_status_baru, diganti_oleh, alasan, komisi_dipindah, komisi_dihapus)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, jamaahID, j.AgenID, agenBaru, j.KaitanStatus, statusBaru, adminID, req.Alasan, dipindah, dihapus); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, jamaahID, j.UplineID, agenBaru, j.KaitanStatus, statusBaru, adminID, req.Alasan, dipindah, dihapus); err != nil {
 		return fmt.Errorf("agen: log kaitan: %w", err)
 	}
 	return nil
@@ -198,7 +198,7 @@ func listKaitanLog(ctx context.Context, q querier, jamaahID int64) ([]KaitanLog,
 	items := []KaitanLog{}
 	for rows.Next() {
 		var l KaitanLog
-		if err := rows.Scan(&l.ID, &l.AgenLamaNama, &l.AgenBaruNama, &l.StatusLama, &l.StatusBaru, &l.DigantiOleh, &l.DigantiAt, &l.Alasan, &l.KomisiDipindah, &l.KomisiDihapus); err != nil {
+		if err := rows.Scan(&l.ID, &l.UplineLamaNama, &l.UplineBaruNama, &l.StatusLama, &l.StatusBaru, &l.DigantiOleh, &l.DigantiAt, &l.Alasan, &l.KomisiDipindah, &l.KomisiDihapus); err != nil {
 			return nil, fmt.Errorf("agen: scan log kaitan: %w", err)
 		}
 		items = append(items, l)

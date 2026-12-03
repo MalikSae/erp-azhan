@@ -493,9 +493,9 @@ export const JamaahDetailPage = ({ showBrandColumn = false, bolehLihatPerubahan 
                     {logKaitan.map((l) => (
                       <li key={l.id} className="text-sm font-body">
                         <p className="font-medium text-neutral-900">
-                          {(l.kaitan_status_lama === "terikat_agen" ? l.agen_lama_nama : "Tanpa agen") || "-"}
+                          {(l.kaitan_status_lama === "terikat_agen" ? l.upline_lama_nama : "Tanpa agen") || "-"}
                           {" → "}
-                          {(l.kaitan_status_baru === "terikat_agen" ? l.agen_baru_nama : "Tanpa agen") || "-"}
+                          {(l.kaitan_status_baru === "terikat_agen" ? l.upline_baru_nama : "Tanpa agen") || "-"}
                         </p>
                         <p className="text-xs text-neutral-500">{l.alasan} · {l.diganti_oleh} · {formatDate(l.diganti_at)}</p>
                       </li>

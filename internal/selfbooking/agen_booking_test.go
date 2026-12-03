@@ -41,7 +41,7 @@ func setupAgenBooking(t *testing.T) (*sql.Tx, int64, int64, int64) {
 	return tx, sched, brand, agenID
 }
 
-// kaitan mengembalikan status, pemilik kunci (akun agen), dan sumber kaitan sebuah jamaah.
+// kaitan mengembalikan status, upline jamaah (akun agen), dan sumber kaitan sebuah jamaah.
 func kaitan(t *testing.T, tx *sql.Tx, id int64) (string, int64, string) {
 	t.Helper()
 	var st string
@@ -119,7 +119,7 @@ func TestBookingAgenPortal(t *testing.T) {
 }
 
 // K16: jamaah yang sudah terkunci agen lain tidak ditolak dan tidak ada peringatan di respons. Booking jalan,
-// kunci tidak berubah, booking tercatat milik agen pembuat, komisi mengalir ke pemilik kunci.
+// kunci tidak berubah, booking tercatat milik agen pembuat, komisi mengalir ke upline jamaah.
 func TestBookingAgenJamaahTerkunciAgenLainTanpaPeringatan(t *testing.T) {
 	tx, sched, brand, agenY := setupAgenBooking(t)
 	ctx := context.Background()
@@ -144,7 +144,7 @@ func TestBookingAgenJamaahTerkunciAgenLainTanpaPeringatan(t *testing.T) {
 		t.Fatalf("pembuat booking = %v (err %v), want %d", pembuat, err, agenY)
 	}
 
-	// Saat lunas, komisi ke pemilik kunci (X), bukan agen pembuat (Y).
+	// Saat lunas, komisi ke upline jamaah (X), bukan agen pembuat (Y).
 	lunasDanLedger := func() map[int64]float64 {
 		testdb.Exec(t, tx, `UPDATE bookings SET status='lunas' WHERE id=?`, resp.Booking.BookingID)
 		if err := komisi.SnapshotNominal(ctx, tx, resp.Booking.BookingID); err != nil {
@@ -462,7 +462,7 @@ func TestBookingAgenJamaahDiriDikunciKeUpline(t *testing.T) {
 // Pemesan ikut berangkat sebagai jamaah yang tertaut ke akunnya dan sudah dikunci agen X: akun tanpa pengikat menjadi downline X,
 // sehingga jamaah baru yang ia pesankan juga terkunci ke X. Akun yang sudah punya pengikat tidak berubah, dan pemesan yang tidak ikut
 // berangkat tidak mengikat akunnya.
-func TestBookingPublikMengikatAkunKeAgenPemilikKunciJamaah(t *testing.T) {
+func TestBookingPublikMengikatAkunKeUplineJamaah(t *testing.T) {
 	tx, sched, brand, _ := setupAgenBooking(t)
 	ctx := context.Background()
 	x := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "AgenX", StatusAgen: "aktif"})

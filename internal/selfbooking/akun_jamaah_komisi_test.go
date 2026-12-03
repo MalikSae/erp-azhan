@@ -138,7 +138,7 @@ func TestKomisiAkunJamaahUjungKeUjung(t *testing.T) {
 		t.Fatalf("uplineAkun Ahmad = %d, want Ibrahim", uplineAkun.Int64)
 	}
 
-	// 3. Ahmad ajukan agen: akun jamaah (B1 dp, terikat, upline = pemilik kunci), biaya bebas, aktif, nik_agen = NIK jamaah.
+	// 3. Ahmad ajukan agen: akun jamaah (B1 dp, terikat, upline = upline jamaah), biaya bebas, aktif, nik_agen = NIK jamaah.
 	if err := agen.AjukanTx(ctx, tx, ahmad, ajuanUji); err != nil {
 		t.Fatalf("ajukan: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestKomisiAkunJamaahUjungKeUjung(t *testing.T) {
 	lunasKomisi(t, tx, b2)
 	wantLedger(t, "B1 pendaftaran Ahmad", ledgerBooking(t, tx, b1, nama), "Ibrahim:langsung:1000000")
 	wantLedger(t, "B2 Ahmad dan istri", ledgerBooking(t, tx, b2, nama),
-		"Ibrahim:langsung:1000000", // Ahmad sendiri: keberangkatan lain, komisi langsung kedua ke pemilik kunci
+		"Ibrahim:langsung:1000000", // Ahmad sendiri: keberangkatan lain, komisi langsung kedua ke upline jamaah
 		"Ahmad:langsung:1000000",   // istri
 		"Ibrahim:pembinaan:300000") // pembinaan istri ke upline Ahmad
 
@@ -201,8 +201,8 @@ func TestKomisiAkunJamaahUjungKeUjung(t *testing.T) {
 	}
 }
 
-// Tanpa aktivasi: akun yang bukan tertaut tidak mengubah komisi pax Ahmad; komisi tetap ke pemilik kunci.
-func TestKomisiPaxTanpaAktivasiKePemilikKunci(t *testing.T) {
+// Tanpa aktivasi: akun yang bukan tertaut tidak mengubah komisi pax Ahmad; komisi tetap ke upline jamaah.
+func TestKomisiPaxTanpaAktivasiKeUplineJamaah(t *testing.T) {
 	tx, sched, brand, _ := setupAgenBooking(t)
 	ctx := context.Background()
 	setKomisiJadwal(t, tx, sched)

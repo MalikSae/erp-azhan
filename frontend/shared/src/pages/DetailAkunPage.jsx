@@ -130,7 +130,7 @@ export default function DetailAkunPage({ showBrandColumn = false, izin = {} }) {
     })),
     ...akun.riwayat_upline.map((l) => ({
       key: `u${l.id}`, waktu: l.diganti_at, oleh: l.diganti_oleh, alasan: l.alasan,
-      judul: `Upline: ${l.agen_lama_nama || 'Tanpa upline'} → ${l.agen_baru_nama || 'Tanpa upline'}`,
+      judul: `Upline: ${l.upline_lama_nama || 'Tanpa upline'} → ${l.upline_baru_nama || 'Tanpa upline'}`,
     })),
     ...(akun.riwayat_aktivasi || []).map((l, i) => ({
       key: `a${i}`, waktu: l.dibuat_pada, oleh: l.admin || 'Sistem', alasan: l.aksi === 'lepas_admin' ? l.catatan : '',
@@ -232,8 +232,8 @@ export default function DetailAkunPage({ showBrandColumn = false, izin = {} }) {
             <div className="min-w-0">
               <dt className="text-xs font-body text-neutral-500">Agen</dt>
               <dd className="mt-0.5 truncate text-sm font-body font-medium text-neutral-900">
-                {akun.jamaah.pemilik_kunci_akun_id
-                  ? (izin.lihatAgen ? <Link to={`/agen/${akun.jamaah.pemilik_kunci_akun_id}`} className={tautan}>{akun.jamaah.pemilik_kunci_nama}</Link> : akun.jamaah.pemilik_kunci_nama)
+                {akun.jamaah.upline_jamaah_akun_id
+                  ? (izin.lihatAgen ? <Link to={`/agen/${akun.jamaah.upline_jamaah_akun_id}`} className={tautan}>{akun.jamaah.upline_jamaah_nama}</Link> : akun.jamaah.upline_jamaah_nama)
                   : <span className="font-normal text-neutral-400">-</span>}
               </dd>
             </div>

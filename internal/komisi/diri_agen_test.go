@@ -45,9 +45,9 @@ func (f *fxDiri) lunas(t *testing.T, o testdb.JamaahOpts, tautKe int64, sayaSend
 	return ledger(t, f.tx, b, f.nama)
 }
 
-// Jamaah tertaut terikat ke pemilik kunci: komisi langsung ke pemilik kunci (bukan upline_akun_id akun),
-// bonus pembinaan ke upline pemilik kunci. Berlaku untuk akun yang belum atau sudah agen.
-func TestDiriTertautTerikatMemakaiPemilikKunci(t *testing.T) {
+// Jamaah tertaut terikat ke upline jamaah: komisi langsung ke upline jamaah (bukan upline_akun_id akun),
+// bonus pembinaan ke upline dari upline jamaah. Berlaku untuk akun yang belum atau sudah agen.
+func TestDiriTertautTerikatMemakaiUplineJamaah(t *testing.T) {
 	f := newFxDiri(t)
 	atas := f.akun(t, "Atas", "aktif", 0)
 	ibrahim := f.akun(t, "Ibrahim", "aktif", atas)
@@ -63,14 +63,14 @@ func TestDiriTertautTerikatMemakaiPemilikKunci(t *testing.T) {
 	expect(t, "agen tertaut, upline akun Z", f.lunas(t, testdb.JamaahOpts{Nama: "JA2", Upline: ibrahim}, agen, 0),
 		"Ibrahim:langsung:1000000", "Atas:pembinaan:300000")
 
-	// Saya sendiri atas jamaah yang terikat ke agen lain (W): pemilik kunci W, bukan upline agen (Z).
+	// Saya sendiri atas jamaah yang terikat ke agen lain (W): upline jamaah W, bukan upline agen (Z).
 	w := f.akun(t, "W", "aktif", 0)
 	expect(t, "saya sendiri, jamaah terikat W", f.lunas(t, testdb.JamaahOpts{Nama: "JW", Upline: w}, 0, agen),
 		"W:langsung:1000000")
 }
 
-// Pemilik kunci nonaktif: komisi langsung hangus, bonus pembinaan tetap ke upline aktif di atasnya (tanpa backfill).
-func TestDiriPemilikKunciNonaktifHangus(t *testing.T) {
+// Upline jamaah nonaktif: komisi langsung hangus, bonus pembinaan tetap ke upline aktif di atasnya (tanpa backfill).
+func TestDiriUplineJamaahNonaktifHangus(t *testing.T) {
 	f := newFxDiri(t)
 	atas := f.akun(t, "Atas", "aktif", 0)
 	ibrahim := f.akun(t, "Ibrahim", "nonaktif", atas)
@@ -79,7 +79,7 @@ func TestDiriPemilikKunciNonaktifHangus(t *testing.T) {
 	testdb.Exec(t, f.tx, `UPDATE customer_accounts SET jamaah_id=? WHERE id=?`, j, ahmad)
 	b, _ := testdb.NewBookingPax(t, f.tx, f.sched, "dp", 1000, testdb.Pax{JamaahID: j})
 	lunas(t, f.tx, b)
-	expect(t, "pemilik kunci nonaktif", ledger(t, f.tx, b, f.nama), "Atas:pembinaan:300000")
+	expect(t, "upline jamaah nonaktif", ledger(t, f.tx, b, f.nama), "Atas:pembinaan:300000")
 }
 
 // Diri agen dengan jamaah tanpa_agen: komisi langsung ke upline_akun_id agen, lewat tautan maupun saya_sendiri,
@@ -100,7 +100,7 @@ func TestDiriTanpaAgenMengikutiUplineAkun(t *testing.T) {
 	expect(t, "bukan diri, tanpa_agen admin", f.lunas(t, testdb.JamaahOpts{Nama: "JD", TanpaAgen: true}, 0, 0))
 }
 
-// NIK sama dengan nik_agen tanpa tautan atau saya_sendiri bukan diri agen (booking admin/CRM): komisi ke pemilik kunci jamaah.
+// NIK sama dengan nik_agen tanpa tautan atau saya_sendiri bukan diri agen (booking admin/CRM): komisi ke upline jamaah.
 // Admin menyelesaikan lewat tautan atau Ganti Upline.
 func TestNIKSamaBukanDiriAgen(t *testing.T) {
 	f := newFxDiri(t)
