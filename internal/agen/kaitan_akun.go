@@ -39,12 +39,12 @@ type GantiAgenAkunRequest struct {
 }
 
 type AkunKaitanLog struct {
-	ID           int64     `json:"id"`
-	AgenLamaNama *string   `json:"agen_lama_nama"`
-	AgenBaruNama *string   `json:"agen_baru_nama"`
-	DigantiOleh  string    `json:"diganti_oleh"`
-	DigantiAt    time.Time `json:"diganti_at"`
-	Alasan       string    `json:"alasan"`
+	ID             int64     `json:"id"`
+	UplineLamaNama *string   `json:"upline_lama_nama"`
+	UplineBaruNama *string   `json:"upline_baru_nama"`
+	DigantiOleh    string    `json:"diganti_oleh"`
+	DigantiAt      time.Time `json:"diganti_at"`
+	Alasan         string    `json:"alasan"`
 }
 
 const qAkunKaitan = `
@@ -265,7 +265,7 @@ func listAkunKaitanLog(ctx context.Context, q querier, brandID *int64, akunID in
 	items := []AkunKaitanLog{}
 	for rows.Next() {
 		var l AkunKaitanLog
-		if err := rows.Scan(&l.ID, &l.AgenLamaNama, &l.AgenBaruNama, &l.DigantiOleh, &l.DigantiAt, &l.Alasan); err != nil {
+		if err := rows.Scan(&l.ID, &l.UplineLamaNama, &l.UplineBaruNama, &l.DigantiOleh, &l.DigantiAt, &l.Alasan); err != nil {
 			return nil, fmt.Errorf("agen: scan log kaitan akun: %w", err)
 		}
 		items = append(items, l)

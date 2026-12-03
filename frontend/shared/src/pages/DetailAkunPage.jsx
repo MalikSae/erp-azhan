@@ -130,7 +130,7 @@ export default function DetailAkunPage({ showBrandColumn = false, izin = {} }) {
     })),
     ...akun.riwayat_upline.map((l) => ({
       key: `u${l.id}`, waktu: l.diganti_at, oleh: l.diganti_oleh, alasan: l.alasan,
-      judul: `Upline: ${l.agen_lama_nama || 'Tanpa upline'} → ${l.agen_baru_nama || 'Tanpa upline'}`,
+      judul: `Upline: ${l.upline_lama_nama || 'Tanpa upline'} → ${l.upline_baru_nama || 'Tanpa upline'}`,
     })),
     ...(akun.riwayat_aktivasi || []).map((l, i) => ({
       key: `a${i}`, waktu: l.dibuat_pada, oleh: l.admin || 'Sistem', alasan: l.aksi === 'lepas_admin' ? l.catatan : '',

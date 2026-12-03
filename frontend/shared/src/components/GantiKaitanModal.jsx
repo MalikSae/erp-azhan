@@ -174,7 +174,7 @@ export const GantiAgenJamaahModal = ({ jamaah, isOpen, onClose, onSaved, agenAwa
   };
 
   const agenSekarang = info?.kaitan_status === 'terikat_agen'
-    ? (info.agen_nama || `Agen #${info.agen_id}`)
+    ? (info.upline_nama || `Agen #${info.upline_akun_id}`)
     : 'Tanpa agen';
 
   return (
@@ -214,7 +214,7 @@ export const GantiAgenJamaahModal = ({ jamaah, isOpen, onClose, onSaved, agenAwa
               onChange={(v) => { setKaitan(v); setError(''); }}
               brandId={info.brand_id}
               brandRequired
-              excludeAgenId={info.agen_id ?? undefined}
+              excludeAgenId={info.upline_akun_id ?? undefined}
               tanpaAgenLabel="Tanpa agen"
               label="Agen baru"
               pilihAgenLabel="Pilih agen"

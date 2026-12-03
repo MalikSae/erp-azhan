@@ -141,7 +141,7 @@ func TestOverrideAgenAkun(t *testing.T) {
 	}
 	logs, err := listAkunKaitanLog(ctx, tx, nil, z)
 	must(t, "log", err)
-	if len(logs) != 4 || logs[0].AgenBaruNama == nil || logs[0].Alasan == "" {
+	if len(logs) != 4 || logs[0].UplineBaruNama == nil || logs[0].Alasan == "" {
 		t.Fatalf("log akun = %+v", logs)
 	}
 	if _, err := listAkunKaitanLog(ctx, tx, nil, z+999_999); err != ErrNotFound {
