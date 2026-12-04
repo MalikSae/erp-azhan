@@ -71,7 +71,10 @@ Urutan bila ada migrasi ERP yang dibutuhkan web publik: `api` dulu, baru `hana`/
 - Menambah file migrasi lama dengan nomor yang sudah lewat tetap dijalankan, karena pencocokan memakai nama file, bukan nomor.
 - Jangan ubah isi file migrasi yang sudah tercatat. Buat file baru.
 
+Skrip memantau build web dengan satu koneksi SSH per menit. Bila pemantauan berhenti dengan `Connection reset`, build tetap berjalan di server: tunggu beberapa menit, lalu baca `~/rilis/<brand>.log` sekali (baris `EXIT 0` berarti selesai). Jangan jalankan ulang rilis.
+
 ### Cek setelah rilis
+
 
 ```powershell
 curl.exe -s https://api.azhan.id/api/health
@@ -174,7 +177,7 @@ UptimeRobot (paket gratis, cek tiap 5 menit, peringatan email ke Gmail kantor) m
 
 ## Reboot dan layanan saat boot
 
-Yang menyala sendiri setelah boot (dicek 2026-12-01): nginx, php-fpm-83, MariaDB (`mysqld`), Docker (`erp-mysql` dan kontainer lain dengan `unless-stopped`), `erp-api`, `csumroh-api`, `csumroh-wa`, redis, supervisord, `pm2-root`/`pm2-www` (project `creative-azhan`), fail2ban, ufw, panel aaPanel, dan Node project `hanatours` (Boot dicentang). Node project `alsha` (dibuat 2026-12-02) juga Boot dicentang.
+Yang menyala sendiri setelah boot (dicek 2026-12-01): nginx, php-fpm-83, MariaDB (`mysqld`), Docker (`erp-mysql` dan kontainer lain dengan `unless-stopped`), `erp-api`, `csumroh-api`, `csumroh-wa`, redis, supervisord, `pm2-root`/`pm2-www` (project `creative-azhan`), fail2ban, ufw, panel aaPanel, dan Node project `hanatours` dan `alsha`. Boot keduanya ternyata belum tercentang dan baru dicentang 2026-12-04; cek kotak Boot di Project config setelah mengubah project.
 
 **Tidak menyala sendiri:** Node project `ziaro_staging` (web athia.azhan.id, port 3105). Setelah reboot, nyalakan lewat aaPanel > Node.js Project > ziaro_staging > Modify > Service status > Start. Jangan menyimpan Project config-nya untuk mencentang Boot tanpa cek dulu, karena aaPanel menulis ulang konfigurasi Nginx project saat Project config disimpan.
 
@@ -185,6 +188,14 @@ Reboot di jam sepi setelah backup 02.00 dan kiriman B2 02.30, lalu jalankan bagi
 Isi suntingan sama untuk kedua project; untuk Alsha ganti `hanatours.co.id` dengan `alsha.travel` (pengalihan `www.alsha.travel`).
 
 Disunting di aaPanel > Node.js Project > `hanatours` atau `alsha` > Config. **aaPanel menulis ulang berkas ini setiap kali Project config, domain, atau SSL disimpan**, dan semua suntingan di bawah hilang. Ini terjadi 2026-12-01. Setelah menyimpan pengaturan semacam itu, cek `curl.exe -sI https://www.hanatours.co.id/` (harus 301) dan header `X-Robots-Tag` di `https://hanatours.co.id/`, lalu pasang ulang bila hilang.
+
+Cara aman mengubah Project config (mis. mencentang Boot):
+
+1. Buka tab **Config** dan salin seluruh isinya. Editor sering tampil kosong saat pertama dibuka: pindah ke tab lain lalu kembali sampai isinya muncul.
+2. Buka tab **Project config**. Pastikan form terisi (path, Custom command, port) sebelum menekan Save. Bila kosong, tutup jendela dan buka ulang project; menyimpan form kosong merusak project.
+3. Simpan Project config.
+4. Kembali ke tab Config, ganti seluruh isinya dengan salinan dari langkah 1, lalu Save. Isi yang hilang hanya suntingan di bawah; bila ada perbedaan lain, bandingkan dulu sebelum menimpa.
+5. Cek www (301), `X-Robots-Tag`, dan CMS (307 ke `/masuk`).
 
 - `set_real_ip_from` rentang IP Cloudflare dan `real_ip_header CF-Connecting-IP`, sehingga `$remote_addr` berisi IP pengunjung.
 - `proxy_set_header X-Forwarded-For $remote_addr`, `X-Real-IP $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-Proto $scheme` (menimpa nilai dari klien).
