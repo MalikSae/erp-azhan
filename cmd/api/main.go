@@ -273,6 +273,7 @@ func main() {
 	r.With(requireDB(db)).Post("/api/public/referral/klik", agenHandler.KlikReferral)
 	// Konsultan dari tautan agen: nama + WA agen aktif pemilik kode. Tanpa cache publik, dibatasi per IP.
 	r.With(requireDB(db)).Get("/api/public/v1/agen/konsultan", agenHandler.KonsultanPublik)
+	r.With(requireDB(db)).Get("/api/public/v1/agen/konsultan/foto", agenHandler.KonsultanFotoPublik)
 
 	// Akun pelanggan (email + password): daftar, masuk, lupa password
 	r.Route("/api/public/auth", func(r chi.Router) {

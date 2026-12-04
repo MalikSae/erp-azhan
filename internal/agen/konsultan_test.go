@@ -22,12 +22,25 @@ func TestCariKonsultan(t *testing.T) {
 	setKode(t, tx, bukanAgen, "KSLBKN")
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET no_hp='0812-3456-7890' WHERE id=?`, aktif)
 
-	v, err := CariKonsultan(ctx, tx, brand, " kslakt ")
+	v, err := cariKonsultan(ctx, tx, brand, " kslakt ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v == nil || !strings.HasPrefix(v.NamaLengkap, "Konsultan Aktif") || v.WhatsApp != "6281234567890" {
 		t.Fatalf("agen aktif = %+v, mau Konsultan Aktif / 6281234567890", v)
+	}
+	if v.AdaFoto {
+		t.Fatal("tanpa foto_url, ada_foto = true")
+	}
+
+	foto := "/api/admin/media/dokumen-jamaah/0b2d2967-0000-4000-8000-000000000000.webp"
+	testdb.Exec(t, tx, `UPDATE customer_accounts SET foto_url=? WHERE id=?`, foto, aktif)
+	if v, _ = cariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || !v.AdaFoto || v.berkasFoto != "uploads/dokumen-jamaah/0b2d2967-0000-4000-8000-000000000000.webp" {
+		t.Fatalf("agen dengan foto = %+v", v)
+	}
+	testdb.Exec(t, tx, `UPDATE customer_accounts SET foto_url=? WHERE id=?`, "../../rahasia.txt", aktif)
+	if v, _ = cariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || v.AdaFoto {
+		t.Fatalf("foto_url bukan foto portal harus diabaikan: %+v", v)
 	}
 
 	for _, c := range []struct {
@@ -42,12 +55,12 @@ func TestCariKonsultan(t *testing.T) {
 		{brand, "KSLAK"},
 		{0, "KSLAKT"},
 	} {
-		v, err := CariKonsultan(ctx, tx, c.brand, c.kode)
+		v, err := cariKonsultan(ctx, tx, c.brand, c.kode)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if v != nil {
-			t.Errorf("CariKonsultan(%d, %q) = %+v, mau nil", c.brand, c.kode, v)
+			t.Errorf("cariKonsultan(%d, %q) = %+v, mau nil", c.brand, c.kode, v)
 		}
 	}
 }
@@ -91,6 +104,18 @@ func TestKonsultanPublikKodeTidakValid(t *testing.T) {
 		}
 		if rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%q Cache-Control = %q", q, rec.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+// Foto: kode tidak valid dijawab 404 tanpa menyentuh database dan tanpa cache.
+func TestKonsultanFotoPublikKodeTidakValid(t *testing.T) {
+	h := NewHandler(nil)
+	for _, q := range []string{"", "?brand_id=1", "?brand_id=1&kode=AB-12C", "?kode=AB12CD"} {
+		rec := httptest.NewRecorder()
+		h.KonsultanFotoPublik(rec, httptest.NewRequest(http.MethodGet, "/api/public/v1/agen/konsultan/foto"+q, nil))
+		if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%q -> %d, Cache-Control %q", q, rec.Code, rec.Header().Get("Cache-Control"))
 		}
 	}
 }

@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"path"
-	"path/filepath"
 
 	"erp-azhan/api/internal/agen"
 )
@@ -48,14 +46,6 @@ func simpanFotoAkun(ctx context.Context, db fotoDB, akunID int64, url string) er
 	return nil
 }
 
-// berkasFoto menerjemahkan url foto menjadi lokasi berkas; hanya bentuk url foto portal yang diterima.
-func berkasFoto(url string) (string, bool) {
-	if !agen.FotoPortalURL.MatchString(url) {
-		return "", false
-	}
-	return "uploads/dokumen-jamaah/" + path.Base(url), true
-}
-
 type fotoRequest struct {
 	FotoURL string `json:"foto_url"`
 }
@@ -82,16 +72,9 @@ func (h *Handler) UpdateFoto(w http.ResponseWriter, r *http.Request) {
 // Foto GET /api/account/foto: menyajikan foto milik akun yang login (404 bila belum ada).
 func (h *Handler) Foto(w http.ResponseWriter, r *http.Request) {
 	acc := FromContext(r.Context())
-	if acc.FotoURL == nil {
-		http.NotFound(w, r)
-		return
+	berkas := ""
+	if acc.FotoURL != nil {
+		berkas, _ = agen.BerkasFotoPortal(*acc.FotoURL)
 	}
-	berkas, ok := berkasFoto(*acc.FotoURL)
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeFile(w, r, filepath.FromSlash(berkas))
+	agen.SajikanFoto(w, r, berkas, "private, no-store")
 }

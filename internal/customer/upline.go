@@ -3,10 +3,10 @@ package customer
 import (
 	"context"
 	"database/sql"
+	"erp-azhan/api/internal/agen"
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 )
 
 // Kartu "Konsultan Anda" / "Leader Anda" di situs: data ringkas agen yang mengajak akun ini (upline). Hanya agen yang masih aktif;
@@ -59,16 +59,9 @@ func (h *Handler) Upline(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UplineFoto(w http.ResponseWriter, r *http.Request) {
 	acc := FromContext(r.Context())
 	u, err := cariUpline(r.Context(), h.repo.db, acc.ID)
-	if err != nil || u == nil || !u.AdaFoto {
-		http.NotFound(w, r)
-		return
+	berkas := ""
+	if err == nil && u != nil && u.AdaFoto {
+		berkas, _ = agen.BerkasFotoPortal(u.fotoURL)
 	}
-	berkas, ok := berkasFoto(u.fotoURL)
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeFile(w, r, filepath.FromSlash(berkas))
+	agen.SajikanFoto(w, r, berkas, "private, no-store")
 }

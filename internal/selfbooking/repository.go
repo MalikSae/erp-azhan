@@ -20,7 +20,7 @@ var (
 	ErrDuplicate = errors.New("anda sudah memiliki booking aktif di jadwal ini")
 	ErrNotFound  = errors.New("data tidak ditemukan")
 	ErrDuplicatePaxInBooking = errors.New("jamaah tidak boleh terdaftar lebih dari sekali dalam satu booking")
-	ErrCutoffBooking         = errors.New("pendaftaran online untuk jadwal ini sudah ditutup (30 hari sebelum keberangkatan)")
+	ErrCutoffBooking         = errors.New("pendaftaran untuk jadwal ini sudah ditutup (30 hari sebelum keberangkatan)")
 	ErrAkunTidakValid        = errors.New("akun tidak valid untuk brand ini")
 	// Booking agen (portal agen). Pesan sengaja umum: tidak membocorkan data jamaah atau upline jamaahnya.
 	ErrBukanAgenAktif   = errors.New("akun agen tidak aktif")

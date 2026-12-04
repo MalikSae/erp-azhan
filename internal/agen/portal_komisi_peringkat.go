@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"path"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"time"
@@ -214,33 +212,31 @@ func fotoAgenSebrand(ctx context.Context, q querier, pemanggil, akunID int64) (s
 	var foto sql.NullString
 	err = q.QueryRowContext(ctx, `SELECT foto_url FROM customer_accounts
 		WHERE id = ? AND brand_id = ? AND status_agen = 'aktif' AND dihapus_at IS NULL`, akunID, brandID).Scan(&foto)
-	if errors.Is(err, sql.ErrNoRows) || !FotoPortalURL.MatchString(foto.String) {
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("agen: foto peringkat: %w", err)
 	}
-	return "uploads/dokumen-jamaah/" + path.Base(foto.String), nil
+	berkas, _ := BerkasFotoPortal(foto.String)
+	return berkas, nil
 }
 
 // FotoPeringkatPortal GET /api/portal/agen/peringkat/{akunID}/foto: foto profil agen sebrand (404 bila tidak ada).
 func (h *Handler) FotoPeringkatPortal(w http.ResponseWriter, r *http.Request) {
 	akunID, err := strconv.ParseInt(chi.URLParam(r, "akunID"), 10, 64)
 	if err != nil || akunID <= 0 {
-		http.NotFound(w, r)
+		SajikanFoto(w, r, "", "")
 		return
 	}
 	berkas, err := fotoAgenSebrand(r.Context(), h.repo.db, identity.GetCustomerAccountID(r.Context()), akunID)
 	if err != nil && !errors.Is(err, ErrBukanAgenAktif) {
 		log.Printf("[ERROR] foto peringkat: %v", err)
 	}
-	if err != nil || berkas == "" {
-		http.NotFound(w, r)
-		return
+	if err != nil {
+		berkas = ""
 	}
-	w.Header().Set("Cache-Control", "private, max-age=300")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeFile(w, r, filepath.FromSlash(berkas))
+	SajikanFoto(w, r, berkas, "private, max-age=300")
 }
 
 // KomisiPaketPortal GET /api/portal/agen/komisi-paket: komisi langsung per jadwal tayang brand agen.
