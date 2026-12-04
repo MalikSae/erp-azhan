@@ -196,9 +196,11 @@ func komisiJamaah(ctx context.Context, q querier, syaratPenerima string, akunID,
 	}
 	k := &KomisiJamaah{Nominal: aktif, Status: "tertahan"}
 	k.TersediaMulai, k.Status = tersediaMulai(berangkat, hariIni)
+	// Semua komisi aktif sudah tersedia (mis. hanya komisi langsung, tersedia sejak DP): tanpa tanggal tersedia.
 	if aktif > 0 && tertahan == 0 {
-		k.Status = "tersedia"
+		k.Status, k.TersediaMulai = "tersedia", ""
 	}
+
 	if aktif == 0 && batal > 0 {
 		k.Status = "batal"
 	}

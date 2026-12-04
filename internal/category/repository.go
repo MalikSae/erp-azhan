@@ -7,7 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"erp-azhan/api/internal/brand"
+	"erp-azhan/api/internal/shared"
 )
+
 
 var (
 	ErrNotFound      = errors.New("kategori tidak ditemukan")
@@ -264,7 +268,7 @@ func (r *Repository) Create(ctx context.Context, req CreateCategoryRequest, admi
 	if pesan, err := tahapBayarBentrokTx(ctx, tx, req.KetentuanPaket, req.BrandIDs); err != nil {
 		return nil, fmt.Errorf("category.Create cek tahap bayar: %w", err)
 	} else if pesan != "" {
-		return nil, konflik(pesan)
+		return nil, tahapBayarError(pesan)
 	}
 
 	catID, err := res.LastInsertId()
@@ -295,13 +299,16 @@ func (r *Repository) Create(ctx context.Context, req CreateCategoryRequest, admi
 // ErrConflict: perubahan kategori ditolak karena aturan bisnis; pesannya ditampilkan ke pengguna (409).
 var ErrConflict = errors.New("perubahan kategori ditolak")
 
-// konflikError: penolakan ErrConflict yang pesannya tampil apa adanya, tanpa awalan ErrConflict.
-type konflikError string
+// ErrTahapBayar: nilai tahap bayar melanggar urutan ADR 0008; pesannya ditampilkan ke pengguna (400, sama dengan
+// pemeriksaan di modul brand).
+var ErrTahapBayar = errors.New("tahap bayar tidak valid")
 
-func (e konflikError) Error() string { return string(e) }
-func (e konflikError) Unwrap() error { return ErrConflict }
+// tahapBayarError: penolakan ErrTahapBayar yang pesannya tampil apa adanya.
+type tahapBayarError string
 
-func konflik(pesan string) error { return konflikError(pesan) }
+func (e tahapBayarError) Error() string { return string(e) }
+func (e tahapBayarError) Unwrap() error { return ErrTahapBayar }
+
 
 // ErrForbidden: admin yang terikat satu brand mencoba mengubah kategori yang bukan khusus brand-nya (403).
 var ErrForbidden = errors.New("Kategori ini dipakai brand lain.")
@@ -391,7 +398,7 @@ func (r *Repository) Update(ctx context.Context, id int64, req UpdateCategoryReq
 	if pesan, err := tahapBayarBentrokTx(ctx, tx, req.KetentuanPaket, req.BrandIDs); err != nil {
 		return nil, fmt.Errorf("category.Update cek tahap bayar: %w", err)
 	} else if pesan != "" {
-		return nil, konflik(pesan)
+		return nil, tahapBayarError(pesan)
 	}
 
 	ubahDeskripsi := req.Description != nil
@@ -461,23 +468,79 @@ func tahapBayarBentrokTx(ctx context.Context, tx *sql.Tx, k KetentuanPaket, bran
 		}
 		return "", nil
 	}
-	args := []any{k.MinimalBookingSeat, k.MinimalDP, k.BatasBookingSeatHari, k.BatasPelunasanHari}
-	for _, b := range brandIDs {
-		args = append(args, b)
-	}
-	var seatRendah, batasTerbalik bool
-	err := tx.QueryRowContext(ctx, `
-		SELECT COALESCE(MAX(COALESCE(?, minimal_booking_seat) <= COALESCE(?, minimal_dp)), FALSE),
-		       COALESCE(MAX(COALESCE(?, batas_booking_seat_hari) <= COALESCE(?, batas_pelunasan_hari)), FALSE)
-		FROM brands WHERE id IN (?`+strings.Repeat(",?", len(brandIDs)-1)+`)`, args...).Scan(&seatRendah, &batasTerbalik)
+	nilaiBrand, err := brand.NilaiTahapBayarBrand(ctx, tx, brandIDs)
 	if err != nil {
 		return "", err
+	}
+	var seatRendah, batasTerbalik bool
+	for _, b := range nilaiBrand {
+		n := k.timpa(b)
+		seatRendah = seatRendah || n.SeatTidakDiAtasDP()
+		batasTerbalik = batasTerbalik || n.BatasTerbalik()
 	}
 	if seatRendah {
 		return "Booking Seat harus lebih besar dari DP.", nil
 	}
 	if batasTerbalik {
 		return "Batas Booking Seat harus lebih awal dari batas pelunasan.", nil
+	}
+	return "", nil
+}
+
+// timpa: nilai efektif tahap bayar, yaitu nilai kategori yang diisi, selebihnya nilai brand.
+func (k KetentuanPaket) timpa(b shared.NilaiTahapBayar) shared.NilaiTahapBayar {
+	if k.MinimalDP != nil {
+		b.DP = *k.MinimalDP
+	}
+	if k.MinimalBookingSeat != nil {
+		b.BookingSeat = *k.MinimalBookingSeat
+	}
+	if k.BatasBookingSeatHari != nil {
+		b.BatasBookingSeatHari = *k.BatasBookingSeatHari
+	}
+	if k.BatasPelunasanHari != nil {
+		b.BatasPelunasanHari = *k.BatasPelunasanHari
+	}
+	return b
+}
+
+// TahapBayarBentrokBrand: nilai brand baru tidak boleh membuat kategori brand itu (yang mengisi sebagian nilai
+// sendiri) melanggar urutan tahap bayar (ADR 0008). Dipanggil modul brand sebelum menyimpan. Mengembalikan pesan
+// untuk pengguna, atau string kosong bila aman.
+func (r *Repository) TahapBayarBentrokBrand(ctx context.Context, brandID uint64, nilaiBrand shared.NilaiTahapBayar) (string, error) {
+	return tahapBayarBentrokBrand(ctx, r.db, brandID, nilaiBrand)
+}
+
+func tahapBayarBentrokBrand(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, brandID uint64, nilaiBrand shared.NilaiTahapBayar) (string, error) {
+	rows, err := q.QueryContext(ctx, `
+
+		SELECT pc.minimal_dp, pc.minimal_booking_seat, pc.batas_booking_seat_hari, pc.batas_pelunasan_hari
+		FROM category_brands cb JOIN package_categories pc ON pc.id = cb.category_id
+		WHERE cb.brand_id = ?`, brandID)
+	if err != nil {
+		return "", fmt.Errorf("category: baca tahap bayar kategori brand: %w", err)
+	}
+	defer rows.Close()
+	var seatRendah, batasTerbalik bool
+	for rows.Next() {
+		var k KetentuanPaket
+		if err := rows.Scan(&k.MinimalDP, &k.MinimalBookingSeat, &k.BatasBookingSeatHari, &k.BatasPelunasanHari); err != nil {
+			return "", fmt.Errorf("category: baca tahap bayar kategori brand: %w", err)
+		}
+		n := k.timpa(nilaiBrand)
+		seatRendah = seatRendah || n.SeatTidakDiAtasDP()
+		batasTerbalik = batasTerbalik || n.BatasTerbalik()
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if seatRendah {
+		return "Booking Seat kategori harus lebih besar dari DP.", nil
+	}
+	if batasTerbalik {
+		return "Batas Booking Seat kategori harus lebih awal dari batas pelunasan.", nil
 	}
 	return "", nil
 }

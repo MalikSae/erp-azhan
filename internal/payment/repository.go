@@ -511,7 +511,7 @@ func SyncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error
 	// Kursi diambil setiap kali booking akan ditandai memegang kursi (dp/lunas) tetapi
 	// belum terblokir. Tidak cukup untuk status "baru": booking dp/lunas yang kursinya
 	// dilepas manual lalu naik status juga harus mengambil kursi lagi (SM-01).
-	if memegangKursi(targetStatus) && !isSeatBlocked {
+	if shared.SudahDP(targetStatus) && !isSeatBlocked {
 		if err := ambilKursiTx(ctx, tx, bookingID, scheduleID, seatCount); err != nil {
 			return err
 		}
@@ -520,7 +520,8 @@ func SyncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error
 	// yang sudah dibayar lalu turun ke 'baru' (mis. koreksi diskon/add-on) tetap
 	// memegang kursi tanpa batas waktu sampai admin memutuskan (JB-03). Booking admin
 	// (tanpa booking_checkout) tidak pernah mendapat batas 24 jam (keputusan 2026-11-26).
-	pegang := memegangKursi(targetStatus)
+	pegang := shared.SudahDP(targetStatus)
+
 	if _, err = tx.ExecContext(ctx,
 		`UPDATE bookings SET status=?,is_seat_blocked=IF(?,TRUE,is_seat_blocked),
 		 seat_hold_expires_at=IF(? OR ? > 0 OR NOT EXISTS(SELECT 1 FROM booking_checkout c WHERE c.booking_id=bookings.id),
@@ -565,16 +566,18 @@ func ambilKursiTx(ctx context.Context, tx *sql.Tx, bookingID, scheduleID int64, 
 }
 
 // sinkronKomisiTx: komisi mengikuti tahap pembayaran (ADR 0008, K25). Komisi langsung tercatat saat booking naik ke
-// minimal DP dan batal saat turun di bawah DP; komisi pelunasan dan bonus pembinaan tercatat saat lunas dan batal saat
-// keluar dari lunas. Pencatatan ulang memakai penerima saat itu.
+// minimal DP dan batal hanya bila turun di bawah DP karena void pembayaran; turun karena total naik (ganti kamar,
+// layanan, diskon dihapus) tidak membatalkannya (keputusan 2026-12-04). Komisi pelunasan dan bonus pembinaan tercatat
+// saat lunas dan batal saat keluar dari lunas. Pencatatan ulang memakai penerima saat itu.
 func sinkronKomisiTx(ctx context.Context, tx *sql.Tx, bookingID int64, statusLama, statusBaru string) error {
-	sudahDP := func(s string) bool { return s == bookingDP || s == bookingSeat || s == bookingLunas }
+	sudahDP := shared.SudahDP
 	switch {
-	case sudahDP(statusLama) && !sudahDP(statusBaru):
+	case sudahDP(statusLama) && !sudahDP(statusBaru) && komisi.KarenaVoid(ctx):
 		if _, err := komisi.OnBookingTurunDariDP(ctx, tx, bookingID); err != nil {
 			return err
 		}
 	case statusLama == bookingLunas && statusBaru != bookingLunas:
+
 		if _, err := komisi.OnBookingTurunDariLunas(ctx, tx, bookingID); err != nil {
 			return err
 		}

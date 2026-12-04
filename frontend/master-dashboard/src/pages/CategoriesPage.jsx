@@ -46,7 +46,8 @@ const initialForm = {
 
 const KETENTUAN_GROUPS = [
   {
-    title: 'Tahap bayar',
+    title: 'Tahap Bayar',
+
     fields: [
       { name: 'minimal_dp', label: 'Minimal DP (Rp/pax)' },
       { name: 'minimal_booking_seat', label: 'Booking Seat (Rp/pax)' },

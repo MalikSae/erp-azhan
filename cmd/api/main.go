@@ -176,6 +176,8 @@ func main() {
 
 	brandRepo := brand.NewRepository(db)
 	brandHandler := brand.NewHandler(brandRepo)
+	brandHandler.SetCekKategori(categoryRepo.TahapBayarBentrokBrand)
+
 	brandHandler.SetAktivasiJamaah(aktivasiCfg.Aktif)
 	metaCapiHandler := metacapi.NewHandler(db)
 	versiAppHandler := versiapp.NewHandler(db, func(ctx context.Context, domain string) (int64, error) {

@@ -102,10 +102,20 @@ func TestKomisiPerTahapBayar(t *testing.T) {
 	sync(komisi.DenganSebabBatal(ctx, komisi.SebabVoid), "dp")
 	cek("turun ke DP", map[baris]float64{{komisi.JenisLangsung, nuh}: 1_000_000})
 
-	// Turun di bawah DP: komisi langsung ikut batal.
+	// Turun di bawah DP karena total naik (DP per pax naik, setara ganti kamar): komisi langsung tetap
+	// (keputusan 2026-12-04). Hanya void yang membatalkannya.
+	testdb.Exec(t, tx, `UPDATE bookings SET dp_per_pax=2000000 WHERE id=?`, b)
+	sync(komisi.DenganSebabBatal(ctx, komisi.SebabGantiKamar), "baru")
+	cek("total naik di bawah DP", map[baris]float64{{komisi.JenisLangsung, nuh}: 1_000_000})
+	testdb.Exec(t, tx, `UPDATE bookings SET dp_per_pax=1500000 WHERE id=?`, b)
+	sync(ctx, "dp")
+	cek("DP lagi tanpa komisi ganda", map[baris]float64{{komisi.JenisLangsung, nuh}: 1_000_000})
+
+	// Turun di bawah DP karena void: komisi langsung ikut batal.
 	testdb.Exec(t, tx, `UPDATE payments SET status='void' WHERE id=?`, dp)
 	sync(komisi.DenganSebabBatal(ctx, komisi.SebabVoid), "baru")
 	cek("turun di bawah DP", map[baris]float64{})
+
 
 	// Langsung lunas: ketiganya tercatat sekaligus, penerima saat itu (Ali).
 	testdb.AddPayment(t, tx, b, 30_000_000, "confirmed")

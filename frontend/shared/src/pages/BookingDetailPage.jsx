@@ -24,7 +24,8 @@ import { getScheduleAdmin } from "../api/schedules";
 import { hariIniWIB } from "../utils/tanggal";
 import { listBrands } from "../api/brands";
 import { uploadMedia, openProtectedMedia } from "../api/media";
-import { getSeatLockIcon, getPaymentStatusMeta } from "../utils/bookingStatus";
+import { getSeatLockIcon, getPaymentStatusMeta, getBookingStatusMeta } from "../utils/bookingStatus";
+
 import PageHeader from "../components/ui/PageHeader";
 import { Surface, Section, TableCard, Field, SummaryItem } from "../components/ui/DetailLayout";
 import Badge from "../components/ui/Badge";
@@ -101,15 +102,6 @@ const LogPerlengkapan = ({ pax }) => {
   );
 };
 
-// Nada Badge status booking di header, sama dengan daftar Booking.
-const STATUS_BOOKING_BADGE = {
-  draft: { label: 'Draft', variant: 'warning' },
-  baru: { label: 'Baru', variant: 'info' },
-  dp: { label: 'DP', variant: 'warning' },
-  booking_seat: { label: 'Booking Seat', variant: 'warning' },
-  lunas: { label: 'Lunas', variant: 'success' },
-  batal: { label: 'Batal', variant: 'danger' },
-};
 
 export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = true, bolehGantiAgen = false, bolehLihatAkun = false }) => {
   const { id } = useParams();
@@ -822,8 +814,8 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
         ]}
         badges={(
           <>
-            <Badge variant={STATUS_BOOKING_BADGE[booking.status]?.variant || 'neutral'}>
-              {STATUS_BOOKING_BADGE[booking.status]?.label || booking.status}
+            <Badge variant={getBookingStatusMeta(booking.status).variant}>
+              {getBookingStatusMeta(booking.status).label}
             </Badge>
             {seatLockInfo && (
               <Badge variant={booking.is_seat_blocked ? 'success' : 'warning'}>

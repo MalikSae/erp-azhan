@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"log"
 	"time"
+
+	"erp-azhan/api/internal/shared"
 )
+
 
 // JamPengingat: pengingat harian dikirim mulai pukul 08.00 WIB. Loop berjalan tiap menit; kunci unik
 // membuat tiap pengingat hanya terkirim sekali.
@@ -117,22 +120,22 @@ func holdSeat(ctx context.Context, db Execer, now time.Time) error {
 //     berangkat dikurangi batas pelunasan brand (booking lama).
 func pelunasan(ctx context.Context, db Execer, hari string) error {
 	terbayar := `COALESCE((SELECT SUM(p.jumlah) FROM payments p WHERE p.booking_id = b.id AND p.status = 'confirmed'), 0)`
-	seatPax := `(SELECT COUNT(*) FROM booking_pax bp WHERE bp.booking_id = b.id AND bp.counts_for_seat = TRUE AND bp.pax_status = 'aktif')`
+	// Tahap Booking Seat yang sama dengan total dilewati (target 0), sama dengan shared.HitungTahapBayar.
+	seat := shared.SQLBookingSeatBooking
+	tahapSeat := tahapPengingat{status: "b.status = 'dp'", batas: "b.tenggat_booking_seat",
+		target: "IF(" + seat + " < b.total_harga, " + seat + ", 0)", awal: "Kurang Rp"}
+	tahapLunas := tahapPengingat{status: "b.status IN ('dp','booking_seat')", batas: sqlBatasPelunasan,
+		target: "b.total_harga", awal: "Sisa Rp"}
 	for _, h := range []struct {
-		hari   int
-		judul  string
-		kunci  string // H-7 pelunasan memakai kunci lama, supaya pengingat yang sudah terkirim tidak terkirim dua kali
-		status string
-		batas  string
-		target string // nominal yang harus tercapai sampai batas
-		awal   string
+		hari  int
+		judul string
+		kunci string // H-7 pelunasan memakai kunci lama, supaya pengingat yang sudah terkirim tidak terkirim dua kali
+		tahapPengingat
 	}{
-		{7, "Booking Seat H-7", "booking-seat:", "b.status = 'dp'", "b.tenggat_booking_seat",
-			"IF(b.booking_seat_per_pax * " + seatPax + " < b.total_harga, b.booking_seat_per_pax * " + seatPax + ", 0)", "Kurang Rp"},
-		{1, "Booking Seat besok", "booking-seat-besok:", "b.status = 'dp'", "b.tenggat_booking_seat",
-			"IF(b.booking_seat_per_pax * " + seatPax + " < b.total_harga, b.booking_seat_per_pax * " + seatPax + ", 0)", "Kurang Rp"},
-		{7, "Pelunasan H-7", "pelunasan:", "b.status IN ('dp','booking_seat')", sqlBatasPelunasan, "b.total_harga", "Sisa Rp"},
-		{1, "Pelunasan besok", "pelunasan-besok:", "b.status IN ('dp','booking_seat')", sqlBatasPelunasan, "b.total_harga", "Sisa Rp"},
+		{7, "Booking Seat H-7", "booking-seat:", tahapSeat},
+		{1, "Booking Seat besok", "booking-seat-besok:", tahapSeat},
+		{7, "Pelunasan H-7", "pelunasan:", tahapLunas},
+		{1, "Pelunasan besok", "pelunasan-besok:", tahapLunas},
 	} {
 		_, err := db.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, ref_id, kunci)
 			SELECT x.akun, ?, ?, LEFT(CONCAT(?, FORMAT(x.sisa, 0, 'id_ID'), ' · ', x.paket), 300), ?, x.id,
@@ -155,7 +158,16 @@ func pelunasan(ctx context.Context, db Execer, hari string) error {
 	return nil
 }
 
-const sqlBatasPelunasan = `COALESCE(b.tenggat_pelunasan, DATE(c.due_at), DATE_SUB(s.berangkat_tanggal, INTERVAL br.batas_pelunasan_hari DAY))`
+// tahapPengingat: tahap bayar yang diingatkan, berupa potongan SQL atas booking beralias b.
+type tahapPengingat struct {
+	status string // booking yang masih di bawah tahap ini
+	batas  string // tanggal tenggat
+	target string // nominal yang harus tercapai sampai batas
+	awal   string // awalan teks nominal kurang
+}
+
+const sqlBatasPelunasan =
+ `COALESCE(b.tenggat_pelunasan, DATE(c.due_at), DATE_SUB(s.berangkat_tanggal, INTERVAL br.batas_pelunasan_hari DAY))`
 
 // berangkat: booking dp/lunas yang berangkat 7 hari lagi atau besok.
 func berangkat(ctx context.Context, db Execer, hari string) error {

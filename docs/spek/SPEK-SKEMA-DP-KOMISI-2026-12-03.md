@@ -1,6 +1,6 @@
 # Spek: tahap pembayaran DP, Booking Seat, Lunas dan waktu komisi
 
-Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. PR 1 (pengaturan, snapshot), PR 2 (status, tenggat), dan PR 3 (komisi) dibangun; PR 4–5 belum.
+Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. PR 1–3 (ERP, erp #140 dan #141), PR 4 (web #111), dan PR 5 (app #59) dibangun dan di-merge 4 Desember 2026. Nilai awal DP 1,5 jt dan batas pelunasan 30 hari menyusul di migrasi 176.
 
 ## 1. Tahap pembayaran
 
@@ -40,7 +40,8 @@ menu agen (nilai baru `booking_seat`). Cari semua `'dp'` saat membangun; jangan 
 
 | Jenis | Tercatat saat | Penerima | Bisa dicairkan | Batal bila |
 |---|---|---|---|---|
-| Komisi langsung | pembayaran yang membuat booking minimal DP terkonfirmasi | upline jamaah saat itu | langsung | booking turun di bawah DP (void/tolak pembayaran) |
+| Komisi langsung | pembayaran yang membuat booking minimal DP terkonfirmasi | upline jamaah saat itu | langsung | booking turun di bawah DP karena pembayaran di-void; turun karena total naik tidak membatalkannya (keputusan 4 Desember 2026) |
+
 | Komisi pelunasan (baru) | lunas | upline jamaah saat lunas | H+3 berangkat | booking turun dari lunas |
 | Bonus pembinaan | lunas | upline dari penerima komisi pelunasan | H+3 berangkat | booking turun dari lunas |
 

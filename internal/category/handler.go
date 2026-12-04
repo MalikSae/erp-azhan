@@ -78,7 +78,10 @@ func handleRepoError(w http.ResponseWriter, err error) {
 		shared.WriteError(w, http.StatusNotFound, "Kategori tidak ditemukan.")
 	case errors.Is(err, ErrSlugDuplicate):
 		shared.WriteError(w, http.StatusConflict, "Slug kategori sudah digunakan.")
+	case errors.Is(err, ErrTahapBayar):
+		shared.WriteError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrConflict), errors.Is(err, ErrDipakai), errors.Is(err, ErrDPMelebihiHarga):
+
 		shared.WriteError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrForbidden):
 		shared.WriteError(w, http.StatusForbidden, err.Error())

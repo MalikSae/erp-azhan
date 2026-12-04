@@ -2,7 +2,11 @@
 // itu bawaan brand. Paket tanpa kategori ikut brand. Komisi brand 0 berarti brand tidak memberi komisi.
 // Sama dengan rumus ERP: COALESCE(kategori, brand).
 
-const terisi = (v) => v !== null && v !== undefined && v !== '';
+// Nilai awal tahap bayar brand baru, sama dengan ERP (shared.DPAwal dst., ADR 0008).
+export const TAHAP_AWAL = { dp: 1500000, bookingSeat: 5000000, batasBookingSeat: 60, batasPelunasan: 30 };
+
+const terisi = (v) =>
+ v !== null && v !== undefined && v !== '';
 
 const pilih = (nilaiKategori, nilaiBrand) => (terisi(nilaiKategori)
   ? { nilai: Number(nilaiKategori), dariKategori: true }

@@ -16,6 +16,8 @@ import Textarea from '../components/ui/Textarea';
 import { dateLabel } from '../utils/agen';
 import useProtectedImage from '../utils/useProtectedImage';
 import { StatusAkun } from './DaftarAkunPage';
+import { getBookingStatusMeta } from '../utils/bookingStatus';
+
 
 const dateTime = (v) => (!v ? '-' : new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(v)));
 
@@ -30,17 +32,9 @@ const KAITAN = {
 
 const BULAN = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
 
-// Nada Badge per status booking, sama dengan daftar Booking (satu gaya status, lihat Badge.jsx).
-const STATUS_BOOKING = {
-  draft: { label: 'Draft', variant: 'warning' },
-  baru: { label: 'Baru', variant: 'info' },
-  dp: { label: 'DP', variant: 'warning' },
-  booking_seat: { label: 'Booking Seat', variant: 'warning' },
-  lunas: { label: 'Lunas', variant: 'success' },
-  batal: { label: 'Batal', variant: 'danger' },
-};
+
 const StatusBooking = ({ status }) => {
-  const m = STATUS_BOOKING[status] || { label: status, variant: 'neutral' };
+  const m = getBookingStatusMeta(status);
   return <Badge variant={m.variant}>{m.label}</Badge>;
 };
 

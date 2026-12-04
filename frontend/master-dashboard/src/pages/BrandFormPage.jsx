@@ -19,6 +19,8 @@ import LoadingSpinner from 'shared/ui/LoadingSpinner';
 import { getBrand, createBrand, updateBrand } from '../api/brands';
 import { uploadMedia } from '../api/media';
 import EditorTeks from '../components/EditorTeks';
+import { TAHAP_AWAL } from '../utils/ketentuanPaket';
+
 
 const SECTION_LINKS = [
   { id: 'sec-identitas', label: 'Identitas Brand' },
@@ -65,10 +67,10 @@ const initialFormData = {
   google_verification_code: '',
   biaya_pendaftaran_agen: '',
   no_wa_admin_travel: '',
-  minimal_dp: '',
-  minimal_booking_seat: '5000000',
-  batas_booking_seat_hari: '60',
-  batas_pelunasan_hari: '45',
+  minimal_dp: String(TAHAP_AWAL.dp),
+  minimal_booking_seat: String(TAHAP_AWAL.bookingSeat),
+  batas_booking_seat_hari: String(TAHAP_AWAL.batasBookingSeat),
+  batas_pelunasan_hari: String(TAHAP_AWAL.batasPelunasan),
   ketentuan_pembatalan: '',
   cashback_alumni: '',
   biaya_mode: 'gratis',
@@ -138,9 +140,9 @@ const BrandFormPage = () => {
             biaya_pendaftaran_agen: data.biaya_pendaftaran_agen ? String(data.biaya_pendaftaran_agen) : '',
             no_wa_admin_travel: data.no_wa_admin_travel || '',
             minimal_dp: data.minimal_dp ? String(data.minimal_dp) : '',
-            minimal_booking_seat: data.minimal_booking_seat ? String(data.minimal_booking_seat) : '5000000',
-            batas_booking_seat_hari: data.batas_booking_seat_hari ? String(data.batas_booking_seat_hari) : '60',
-            batas_pelunasan_hari: data.batas_pelunasan_hari ? String(data.batas_pelunasan_hari) : '45',
+            minimal_booking_seat: String(data.minimal_booking_seat || TAHAP_AWAL.bookingSeat),
+            batas_booking_seat_hari: String(data.batas_booking_seat_hari || TAHAP_AWAL.batasBookingSeat),
+            batas_pelunasan_hari: String(data.batas_pelunasan_hari || TAHAP_AWAL.batasPelunasan),
             ketentuan_pembatalan: data.ketentuan_pembatalan || '',
             cashback_alumni: data.cashback_alumni ? String(data.cashback_alumni) : '',
             biaya_mode: Number(data.biaya_pendaftaran_agen) > 0 ? 'berbayar' : 'gratis',
@@ -344,8 +346,8 @@ const BrandFormPage = () => {
         // Wajib dikirim: backend menyimpan minimal_dp apa adanya, jadi field
         // yang tidak terkirim akan me-reset nilainya ke 0.
         minimal_dp: Number(String(formData.minimal_dp).replace(/\D/g, '')) || 0,
-        batas_pelunasan_hari: Number(String(formData.batas_pelunasan_hari).replace(/\D/g, '')) || 45,
-        minimal_booking_seat: Number(String(formData.minimal_booking_seat).replace(/\D/g, '')) || 5000000,
+        batas_pelunasan_hari: Number(String(formData.batas_pelunasan_hari).replace(/\D/g, '')) || TAHAP_AWAL.batasPelunasan,
+        minimal_booking_seat: Number(String(formData.minimal_booking_seat).replace(/\D/g, '')) || TAHAP_AWAL.bookingSeat,
         batas_booking_seat_hari: Number(String(formData.batas_booking_seat_hari).replace(/\D/g, '')) || 60,
         ketentuan_pembatalan: formData.ketentuan_pembatalan ? formData.ketentuan_pembatalan.trim() : null,
         cashback_alumni: Number(String(formData.cashback_alumni).replace(/\D/g, '')) || 0,
@@ -737,7 +739,8 @@ const BrandFormPage = () => {
                   className="!mb-0"
                 />
                 <Input
-                    label="Batas Pelunasan (H-)"
+                    label="Batas pelunasan (H-)"
+
                     name="batas_pelunasan_hari"
                     value={formData.batas_pelunasan_hari}
                     onChange={(e) => setFormData(prev => ({ ...prev, batas_pelunasan_hari: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
@@ -787,7 +790,7 @@ const BrandFormPage = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
-                  label="Komisi Langsung Bawaan (Rp/pax)"
+                  label="Komisi langsung bawaan (Rp/pax)"
                   name="ujroh_closing"
                   value={formData.ujroh_closing ? Number(formData.ujroh_closing).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_closing: e.target.value.replace(/\D/g, '') }))}
@@ -796,7 +799,7 @@ const BrandFormPage = () => {
                   className="!mb-0"
                 />
                 <Input
-                  label="Komisi Pelunasan Bawaan (Rp/pax)"
+                  label="Komisi pelunasan bawaan (Rp/pax)"
                   name="ujroh_pelunasan"
                   value={formData.ujroh_pelunasan ? Number(formData.ujroh_pelunasan).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_pelunasan: e.target.value.replace(/\D/g, '') }))}
@@ -805,7 +808,7 @@ const BrandFormPage = () => {
                   className="!mb-0"
                 />
                 <Input
-                  label="Bonus Pembinaan Bawaan (Rp/pax)"
+                  label="Bonus pembinaan bawaan (Rp/pax)"
                   name="ujroh_pembinaan"
                   value={formData.ujroh_pembinaan ? Number(formData.ujroh_pembinaan).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_pembinaan: e.target.value.replace(/\D/g, '') }))}

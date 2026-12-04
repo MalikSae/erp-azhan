@@ -7,7 +7,8 @@ Status: diterima
 
 Code review area uang (`internal/payment`, `internal/komisi`, refund, cashback, pencairan) menandai dua pola sebagai code smell:
 
-1. Nominal uang memakai `float64` di Go, bukan tipe uang tersendiri. Di MySQL, kolom buku besar (pembayaran, refund, harga pax, total booking, DP per pax, komisi, pencairan) bertipe `DECIMAL(12,0)`, jadi database sendiri tidak menyimpan pecahan; `DOUBLE` hanya dipakai kolom pengaturan `minimal_dp`.
+1. Nominal uang memakai `float64` di Go, bukan tipe uang tersendiri. Di MySQL, kolom buku besar (pembayaran, refund, harga pax, total booking, DP per pax, komisi, pencairan) bertipe `DECIMAL(12,0)`, jadi database sendiri tidak menyimpan pecahan; `DOUBLE` hanya dipakai kolom pengaturan `minimal_dp` dan `minimal_booking_seat` (migrasi 173, mengikuti `minimal_dp`).
+
 2. Nilai status (`'confirmed'`, `'lunas'`, `'batal'`, dan seterusnya) tertulis langsung di banyak kueri SQL.
 
 Keduanya sudah ada sejak awal dan dipakai di hampir seluruh backend.

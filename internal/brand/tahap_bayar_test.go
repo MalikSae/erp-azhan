@@ -1,13 +1,11 @@
 package brand
 
 import (
-	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"erp-azhan/api/internal/testdb"
 )
+
 
 // ADR 0008: Booking Seat brand di atas DP, batas Booking Seat lebih awal dari batas pelunasan; kosong = 5 jt, 60 hari.
 func TestValidasiTahapBayar(t *testing.T) {
@@ -39,28 +37,3 @@ func TestValidasiTahapBayar(t *testing.T) {
 	}
 }
 
-// Nilai brand baru tidak boleh membuat kategori brand ini melanggar urutan tahap bayar (ADR 0008).
-func TestTahapBayarKategoriBentrok(t *testing.T) {
-	_, tx := testdb.Tx(t)
-	ctx := context.Background()
-	_, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
-	testdb.Exec(t, tx, `INSERT INTO package_categories (name, slug, minimal_booking_seat, batas_pelunasan_hari) VALUES ('Uji Tahap', 'uji-tahap-bayar', 4000000, 40)`)
-	testdb.Exec(t, tx, `INSERT INTO category_brands (category_id, brand_id) SELECT id, ? FROM package_categories WHERE slug='uji-tahap-bayar'`, brand)
-	for _, tc := range []struct {
-		label string
-		req   UpdateBrandRequest
-		mau   string
-	}{
-		{"aman", UpdateBrandRequest{MinimalDP: 1_500_000, MinimalBookingSeat: 5_000_000, BatasBookingSeatHari: 60, BatasPelunasanHari: 30}, ""},
-		{"DP brand menyamai Booking Seat kategori", UpdateBrandRequest{MinimalDP: 4_000_000, MinimalBookingSeat: 5_000_000, BatasBookingSeatHari: 60, BatasPelunasanHari: 30}, "Booking Seat kategori harus lebih besar dari DP."},
-		{"batas Booking Seat brand di bawah pelunasan kategori", UpdateBrandRequest{MinimalDP: 1_500_000, MinimalBookingSeat: 5_000_000, BatasBookingSeatHari: 35, BatasPelunasanHari: 30}, "Batas Booking Seat kategori harus lebih awal dari batas pelunasan."},
-	} {
-		got, err := tahapBayarKategoriBentrok(ctx, tx, uint64(brand), tc.req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != tc.mau {
-			t.Fatalf("%s: dapat %q, mau %q", tc.label, got, tc.mau)
-		}
-	}
-}

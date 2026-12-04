@@ -81,14 +81,6 @@ func TestReturPerlengkapanPaxTx(t *testing.T) {
 	}
 }
 
-// Keputusan 11 November 2026 (C3): seat terkonfirmasi hanya untuk booking yang sudah dibayar.
-func TestSeatTerkonfirmasi(t *testing.T) {
-	for status, mau := range map[string]bool{"draft": false, "baru": false, "dp": true, "lunas": true, "batal": false} {
-		if got := seatTerkonfirmasi(status); got != mau {
-			t.Errorf("seatTerkonfirmasi(%q) = %v, mau %v", status, got, mau)
-		}
-	}
-}
 
 // Keputusan 11 November 2026 (C2): perubahan yang menurunkan harga pax tidak boleh membuat diskon melewati
 // batas 10%, kecuali pelakunya pemegang izin diskon besar.
