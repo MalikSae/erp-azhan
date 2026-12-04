@@ -22,7 +22,7 @@ func TestCariKonsultan(t *testing.T) {
 	setKode(t, tx, bukanAgen, "KSLBKN")
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET no_hp='0812-3456-7890' WHERE id=?`, aktif)
 
-	v, err := CariKonsultan(ctx, tx, brand, " kslakt ")
+	v, err := cariKonsultan(ctx, tx, brand, " kslakt ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,11 +35,11 @@ func TestCariKonsultan(t *testing.T) {
 
 	foto := "/api/admin/media/dokumen-jamaah/0b2d2967-0000-4000-8000-000000000000.webp"
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET foto_url=? WHERE id=?`, foto, aktif)
-	if v, _ = CariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || !v.AdaFoto || v.berkasFoto != "uploads/dokumen-jamaah/0b2d2967-0000-4000-8000-000000000000.webp" {
+	if v, _ = cariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || !v.AdaFoto || v.berkasFoto != "uploads/dokumen-jamaah/0b2d2967-0000-4000-8000-000000000000.webp" {
 		t.Fatalf("agen dengan foto = %+v", v)
 	}
 	testdb.Exec(t, tx, `UPDATE customer_accounts SET foto_url=? WHERE id=?`, "../../rahasia.txt", aktif)
-	if v, _ = CariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || v.AdaFoto {
+	if v, _ = cariKonsultan(ctx, tx, brand, "KSLAKT"); v == nil || v.AdaFoto {
 		t.Fatalf("foto_url bukan foto portal harus diabaikan: %+v", v)
 	}
 
@@ -55,12 +55,12 @@ func TestCariKonsultan(t *testing.T) {
 		{brand, "KSLAK"},
 		{0, "KSLAKT"},
 	} {
-		v, err := CariKonsultan(ctx, tx, c.brand, c.kode)
+		v, err := cariKonsultan(ctx, tx, c.brand, c.kode)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if v != nil {
-			t.Errorf("CariKonsultan(%d, %q) = %+v, mau nil", c.brand, c.kode, v)
+			t.Errorf("cariKonsultan(%d, %q) = %+v, mau nil", c.brand, c.kode, v)
 		}
 	}
 }

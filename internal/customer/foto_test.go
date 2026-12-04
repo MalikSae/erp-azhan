@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"erp-azhan/api/internal/agen"
 	"erp-azhan/api/internal/testdb"
 )
 
@@ -54,12 +55,12 @@ func TestSimpanFotoAkunHanyaBerkasMilikSendiri(t *testing.T) {
 }
 
 func TestBerkasFotoDariURL(t *testing.T) {
-	if p, ok := berkasFoto(fotoA); !ok || p != "uploads/dokumen-jamaah/aaaaaaaa-0000-0000-0000-000000000001.jpg" {
-		t.Fatalf("berkasFoto = %q %v", p, ok)
+	if p, ok := agen.BerkasFotoPortal(fotoA); !ok || p != "uploads/dokumen-jamaah/aaaaaaaa-0000-0000-0000-000000000001.jpg" {
+		t.Fatalf("BerkasFotoPortal = %q %v", p, ok)
 	}
 	for _, bad := range []string{"", "/etc/passwd", "/api/admin/media/dokumen-jamaah/../../x.jpg", "/api/admin/media/payment-proofs/aaaaaaaa-0000-0000-0000-000000000001.jpg"} {
-		if _, ok := berkasFoto(bad); ok {
-			t.Errorf("berkasFoto(%q) harus ditolak", bad)
+		if _, ok := agen.BerkasFotoPortal(bad); ok {
+			t.Errorf("agen.BerkasFotoPortal(%q) harus ditolak", bad)
 		}
 	}
 }

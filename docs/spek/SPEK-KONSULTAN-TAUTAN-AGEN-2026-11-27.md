@@ -25,7 +25,8 @@ Agen membagikan tautan paket berkode `?ref`, tetapi tombol WhatsApp di halaman p
 
 **Di mana**
 6. Hanya halaman paket.
-   - Detail paket web (`/paket/...`): di kartu harga, di bawah tombol utama, tampil foto agen (inisial bila tanpa foto), "Konsultan Anda", lalu nama agen, lalu tautan "Tanya via WhatsApp" ke konsultan. Bilah "Tanya via WhatsApp" saat paket penuh atau ditutup juga ke konsultan.
+   - Detail paket web (`/paket/...`): di kartu harga, di bawah tombol utama, satu kartu-tautan WhatsApp (diubah 2026-12-04): foto agen (inisial bila tanpa foto) dengan centang biru, nama agen, dan "Konsultan Umroh"; seluruh kartu ke WhatsApp konsultan. Tanpa konsultan kartu berbunyi "Konsultasi gratis" dan "Chat via WhatsApp" ke brand. Bilah "Tanya via WhatsApp" saat paket penuh atau ditutup juga ke konsultan.
+   - Poster paket di detail web (2026-12-04): bila ada konsultan, pojok kanan bawah poster ditimpa kotak putih berisi logo WhatsApp, "Hubungi Kami", dan nomor agen (format 08). Poster yang diunduh sama dengan yang tampil. Letak kotak diukur dari template poster 1080x1350.
    - Daftar paket web (`/paket`, hub, landing): tautan WA ke konsultan, tanpa baris nama.
    - App Hana, detail paket: kartu "Konsultasi gratis" menampilkan "Konsultan Anda" dan nama, dan WA-nya ke konsultan. "Pesan via WhatsApp" (booking online sudah ditutup) tetap ke tim travel brand.
 7. Tetap ke brand: header, footer, beranda, jadwal, kalkulator, kontak, cabang, jadi agen, checkout, bayar, invoice, dan halaman akun.
@@ -36,7 +37,7 @@ Agen membagikan tautan paket berkode `?ref`, tetapi tombol WhatsApp di halaman p
    `200 {"konsultan": {"nama_lengkap": "...", "whatsapp": "62...", "ada_foto": true}}` atau `200 {"konsultan": null}`.
    - Hanya agen `status_agen = 'aktif'` dengan `brand_id` yang sama. Kode dinormalisasi UPPERCASE dan harus 6 karakter A–Z0–9. Selain itu `null`.
    - Nama, WA, dan penanda foto; tanpa domisili atau kode. Foto agen tampil sejak 2026-12-04 (sebelumnya tanpa foto).
-   - `GET /api/public/v1/agen/konsultan/foto?brand_id=&kode=` menyajikan foto akun agen yang sama (404 bila tanpa foto), dengan batas per IP yang sama. Agen yang tidak mau tampil cukup menghapus foto akunnya.
+   - `GET /api/public/v1/agen/konsultan/foto?brand_id=&kode=` menyajikan foto akun agen yang sama (`404 {"error": "Foto tidak ditemukan."}` bila tanpa foto), dengan batas per IP yang sama. Cache `private, max-age=60`, jadi foto yang dihapus hilang dalam satu menit. Agen yang tidak mau tampil cukup menghapus foto akunnya.
    - Batas jumlah kode berbeda per IP per jam, untuk mencegah pengumpulan nomor WA. IP diambil dengan `shared.ClientIP` (header proxy hanya dipercaya dari `TRUSTED_PROXIES`). Lewat batas: `null`, bukan galat.
    - Respons untuk `null` dan berisi tidak boleh dibedakan selain isinya (status sama).
 10. Tanpa migrasi.
