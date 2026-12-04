@@ -11,6 +11,7 @@ import (
 	"log"
 	"mime"
 	"net"
+	"net/mail"
 	"net/smtp"
 	"os"
 	"strings"
@@ -90,13 +91,27 @@ func clean(s string) string {
 	return strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(s))
 }
 
+// alamatPengirim memecah SMTP_FROM ("Hana Tours <noreply@x>" atau "noreply@x"): amplop MAIL FROM hanya menerima alamat polos,
+// sedangkan header From tetap memuat nama pengirim.
+func alamatPengirim(from string) (amplop, header string, err error) {
+	a, err := mail.ParseAddress(from)
+	if err != nil {
+		return "", "", fmt.Errorf("mailer: SMTP_FROM tidak sah: %w", err)
+	}
+	return a.Address, a.String(), nil
+}
+
 func (s *SMTPSender) Send(ctx context.Context, m Message) error {
-	to, from := clean(m.To), clean(s.From)
-	if to == "" || from == "" {
+	to, pengirim := clean(m.To), clean(s.From)
+	if to == "" || pengirim == "" {
 		return fmt.Errorf("mailer: alamat pengirim atau tujuan kosong")
 	}
+	from, headerFrom, err := alamatPengirim(pengirim)
+	if err != nil {
+		return err
+	}
 	body := strings.Join([]string{
-		"From: " + from,
+		"From: " + headerFrom,
 		"To: " + to,
 		"Subject: " + mime.QEncoding.Encode("utf-8", clean(m.Subject)),
 		"MIME-Version: 1.0",
