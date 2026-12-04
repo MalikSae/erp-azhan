@@ -31,7 +31,8 @@ func TestLangkah8dan9Pencairan(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{
-		KomisiLangsung: rp(1_000_000), BerangkatTanggal: "2000-01-01",
+		// Komisi pelunasan supaya saldo ikut tanggal berangkat (komisi langsung langsung tersedia, ADR 0008).
+		KomisiLangsung: rp(0), KomisiPelunasan: rp(1_000_000), BerangkatTanggal: "2000-01-01",
 	})
 	admin := adminUji(t, tx)
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})

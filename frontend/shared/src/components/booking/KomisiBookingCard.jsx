@@ -13,7 +13,7 @@ const STATUS_KOMISI_BADGE = {
   batal: { label: "Batal", variant: "danger" },
 };
 
-const JENIS_KOMISI_SINGKAT = { langsung: "Langsung", pembinaan: "Pembinaan" };
+const JENIS_KOMISI_SINGKAT = { langsung: "Langsung", pelunasan: "Pelunasan", pembinaan: "Pembinaan" };
 
 const formatRupiah = (angka) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(angka || 0);

@@ -564,15 +564,28 @@ func ambilKursiTx(ctx context.Context, tx *sql.Tx, bookingID, scheduleID int64, 
 	return nil
 }
 
-// sinkronKomisiTx: komisi mengikuti lunas terakhir (K25). Keluar dari lunas membatalkan komisi booking ini,
-// masuk lunas mencatatnya lagi dengan penerima saat itu.
+// sinkronKomisiTx: komisi mengikuti tahap pembayaran (ADR 0008, K25). Komisi langsung tercatat saat booking naik ke
+// minimal DP dan batal saat turun di bawah DP; komisi pelunasan dan bonus pembinaan tercatat saat lunas dan batal saat
+// keluar dari lunas. Pencatatan ulang memakai penerima saat itu.
 func sinkronKomisiTx(ctx context.Context, tx *sql.Tx, bookingID int64, statusLama, statusBaru string) error {
-	if statusLama == bookingLunas {
+	sudahDP := func(s string) bool { return s == bookingDP || s == bookingSeat || s == bookingLunas }
+	switch {
+	case sudahDP(statusLama) && !sudahDP(statusBaru):
+		if _, err := komisi.OnBookingTurunDariDP(ctx, tx, bookingID); err != nil {
+			return err
+		}
+	case statusLama == bookingLunas && statusBaru != bookingLunas:
 		if _, err := komisi.OnBookingTurunDariLunas(ctx, tx, bookingID); err != nil {
 			return err
 		}
 	}
-	if statusBaru == bookingLunas {
+	// OnBookingLunas memastikan komisi langsung sendiri, jadi booking yang langsung lunas cukup memanggilnya.
+	if sudahDP(statusBaru) && !sudahDP(statusLama) && statusBaru != bookingLunas {
+		if err := komisi.OnBookingDP(ctx, tx, bookingID); err != nil {
+			return err
+		}
+	}
+	if statusBaru == bookingLunas && statusLama != bookingLunas {
 		if err := komisi.OnBookingLunas(ctx, tx, bookingID); err != nil {
 			return err
 		}
@@ -654,9 +667,20 @@ func voidTx(ctx context.Context, tx *sql.Tx, id int64, alasan string, adminID in
 	// K20 mempertahankan komisi booking batal karena uang jamaah sudah masuk; void menyatakan pembayaran
 	// itu tidak pernah ada, sehingga dasar komisinya hilang. Refund tidak lewat sini dan tidak mengubah komisi.
 	// Booking yang dibatalkan setelah dp atau lunas mempertahankan total harganya, jadi pembandingnya sama
-	// dengan booking hidup: komisi batal bila sisa pembayaran terkonfirmasi tidak lagi menutup total harga.
+	// dengan booking hidup (ADR 0008): sisa pembayaran terkonfirmasi di bawah total membatalkan komisi pelunasan dan
+	// bonus pembinaan; di bawah DP membatalkan semuanya, termasuk komisi langsung.
 	if bookingStatus == bookingBatal && sisaTerkonfirmasi < totalHarga {
-		if _, err = komisi.BatalkanKomisiBookingTx(komisi.DenganSebabBatal(ctx, komisi.SebabVoid), tx, bookingID); err != nil {
+		wajib, errWajib := shared.TahapBayarBooking(ctx, tx, bookingID, totalHarga)
+		if errWajib != nil {
+			return fmt.Errorf("payment.Void DP wajib booking batal: %w", errWajib)
+		}
+		ctxVoid := komisi.DenganSebabBatal(ctx, komisi.SebabVoid)
+		if sisaTerkonfirmasi < wajib.DP || sisaTerkonfirmasi <= 0 {
+			_, err = komisi.OnBookingTurunDariDP(ctxVoid, tx, bookingID)
+		} else {
+			_, err = komisi.OnBookingTurunDariLunas(ctxVoid, tx, bookingID)
+		}
+		if err != nil {
 			return fmt.Errorf("payment.Void batalkan komisi booking batal: %w", err)
 		}
 	}

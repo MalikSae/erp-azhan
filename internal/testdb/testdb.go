@@ -166,7 +166,8 @@ func uniq() string {
 type ScheduleOpts struct {
 	KomisiLangsung   *float64
 	BonusPembinaan   *float64
-	BerangkatTanggal string // YYYY-MM-DD
+	KomisiPelunasan  *float64 // kosong = 0 (tanpa komisi pelunasan)
+	BerangkatTanggal string   // YYYY-MM-DD
 }
 
 // Schedule memakai jadwal pertama yang brand-nya punya kode_brand, lalu
@@ -179,6 +180,9 @@ func Schedule(t *testing.T, tx *sql.Tx, o ScheduleOpts) (scheduleID, brandID int
 		t.Fatalf("fixture schedule: %v", err)
 	}
 	Ketentuan(t, tx, scheduleID, Nominal(0), o.KomisiLangsung, o.BonusPembinaan)
+	if o.KomisiPelunasan != nil {
+		mustExec(t, tx, `UPDATE package_categories pc JOIN schedules s ON s.category_id = pc.id SET pc.nominal_komisi_pelunasan=? WHERE s.id=?`, *o.KomisiPelunasan, scheduleID)
+	}
 	mustExec(t, tx, `UPDATE schedules SET berangkat_tanggal=?, seat_sisa=seat_sisa+100 WHERE id=?`,
 		o.BerangkatTanggal, scheduleID)
 	// Komisi bawaan brand dinolkan supaya nominal kategori di atas satu-satunya sumber; test yang menguji
@@ -199,8 +203,8 @@ const TanpaBookingSeat = 999_999_999_999
 func Ketentuan(t *testing.T, tx *sql.Tx, scheduleID int64, dp, komisiLangsung, bonusPembinaan *float64) int64 {
 	t.Helper()
 	u := uniq()
-	res := mustExec(t, tx, `INSERT INTO package_categories (name, slug, minimal_dp, minimal_booking_seat, nominal_komisi_langsung, nominal_bonus_pembinaan)
-		VALUES (?,?,?,?,?,?)`, "Kategori Uji "+u, "uji-"+strings.ToLower(u), dp, TanpaBookingSeat, komisiLangsung, bonusPembinaan)
+	res := mustExec(t, tx, `INSERT INTO package_categories (name, slug, minimal_dp, minimal_booking_seat, nominal_komisi_langsung, nominal_komisi_pelunasan, nominal_bonus_pembinaan)
+		VALUES (?,?,?,?,?,0,?)`, "Kategori Uji "+u, "uji-"+strings.ToLower(u), dp, TanpaBookingSeat, komisiLangsung, bonusPembinaan)
 	id, _ := res.LastInsertId()
 	mustExec(t, tx, `INSERT INTO category_brands (category_id, brand_id) SELECT ?, brand_id FROM schedules WHERE id=?`, id, scheduleID)
 	mustExec(t, tx, `UPDATE schedules SET category_id=? WHERE id=?`, id, scheduleID)

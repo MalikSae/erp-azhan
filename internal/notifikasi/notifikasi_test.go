@@ -244,7 +244,7 @@ func TestDokumenAkunTertaut(t *testing.T) {
 	}
 }
 
-// Komisi tersedia (H+3) dikabarkan juga bila booking dibatalkan setelah lunas (K20: komisinya tetap di saldo).
+// Komisi tersedia (H+3; komisi pelunasan, komisi langsung dikabarkan saat DP) dikabarkan juga bila booking dibatalkan setelah lunas (K20: komisinya tetap di saldo).
 // Komisi yang sudah dibatalkan (booking turun dari lunas) tidak dikabarkan.
 func TestKomisiTersediaBookingBatalSetelahLunas(t *testing.T) {
 	_, tx := testdb.Tx(t)
@@ -262,7 +262,7 @@ func TestKomisiTersediaBookingBatalSetelahLunas(t *testing.T) {
 			dibatalkan = time.Now()
 		}
 		testdb.Exec(t, tx, `INSERT INTO transaksi_komisi (brand_id, akun_penerima_id, jamaah_sumber_id, booking_id, booking_pax_id, jenis, nominal, dibatalkan_at)
-			VALUES (?,?,?,?,?,'langsung',500000,?)`, brand, agen, j, b, pax[0], dibatalkan)
+			VALUES (?,?,?,?,?,'pelunasan',500000,?)`, brand, agen, j, b, pax[0], dibatalkan)
 	}
 	komisi("lunas", false)
 	komisi("batal", false) // dibatalkan setelah lunas: komisi tetap

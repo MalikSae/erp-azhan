@@ -177,8 +177,8 @@ func berangkat(ctx context.Context, db Execer, hari string) error {
 	return nil
 }
 
-// komisiTersedia: komisi aktif (bukan cashback) yang mulai bisa dicairkan, yaitu H+3 setelah tanggal
-// berangkat (komisi.SQLTersediaMulai). Jendela 3 hari menutup jeda bila server sempat mati, tanpa
+// komisiTersedia: komisi aktif (bukan cashback, bukan komisi langsung yang dikabarkan saat DP) yang mulai bisa
+// dicairkan, yaitu H+3 setelah tanggal berangkat (komisi.SQLTersediaMulai). Jendela 3 hari menutup jeda bila server sempat mati, tanpa
 // membanjiri agen dengan komisi lama. Status booking tidak disaring, sama dengan saldo (komisi.HitungSaldo):
 // booking yang dibatalkan setelah lunas tetap memberi komisi (K20), sedangkan turun dari lunas membatalkan
 // komisinya lewat dibatalkan_at. Jendela ditulis sebagai tanggal berangkat H-6..H-3 agar idx_schedules_berangkat terpakai.
@@ -191,7 +191,7 @@ func komisiTersedia(ctx context.Context, db Execer, hari string) error {
 		JOIN schedules s ON s.id = b.schedule_id
 		JOIN booking_pax bp ON bp.id = t.booking_pax_id
 		JOIN jamaah j ON j.id = bp.jamaah_id
-		WHERE t.dibatalkan_at IS NULL AND t.jenis <> 'cashback'
+		WHERE t.dibatalkan_at IS NULL AND t.jenis NOT IN ('cashback','langsung')
 		  AND s.berangkat_tanggal BETWEEN DATE_SUB(?, INTERVAL 6 DAY) AND DATE_SUB(?, INTERVAL 3 DAY)`,
 		JenisKomisiTersedia, RefDompet, hari, hari)
 	return err

@@ -289,9 +289,10 @@ func TestSaldoTersediaTertahanDanCashback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HitungSaldo: %v", err)
 	}
-	// Jadwal kini di masa depan -> semua komisi agen (1.000.000 + 500.000) tertahan.
-	if s.Tersedia != 0 || s.Tertahan != 1_500_000 {
-		t.Fatalf("berangkat masa depan: %+v, want tersedia 0 tertahan 1500000", s)
+	// Jadwal kini di masa depan: komisi langsung (1.000.000) tersedia sejak tercatat (ADR 0008), repeat order
+	// (500.000) tertahan sampai H+3 berangkat.
+	if s.Tersedia != 1_000_000 || s.Tertahan != 500_000 {
+		t.Fatalf("berangkat masa depan: %+v, want tersedia 1000000 tertahan 500000", s)
 	}
 
 	// Setelah berangkat: tersedia, dikurangi pencairan pending & disetujui.

@@ -118,13 +118,14 @@ func TestBookingBatalSetelahLunasKomisiTetap(t *testing.T) {
 	expect(t, "setelah batal", ledger(t, tx, b, nama), "Nuh:langsung:1000000")
 }
 
-// K26: komisi tersedia 3 hari kalender setelah tanggal berangkat.
+// K26: komisi pelunasan tersedia 3 hari kalender setelah tanggal berangkat (komisi langsung: lihat
+// TestKomisiLangsungTersediaSaatDP).
 // K27: komisi yang sudah dicairkan lalu batal membuat saldo tersedia negatif.
 func TestSaldoHPlus3DanNegatif(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{
-		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
+		KomisiLangsung: rp(0), KomisiPelunasan: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif"})
 	hud := testdb.NewJamaah(t, tx, brand, testdb.JamaahOpts{Nama: "Hud", Upline: nuh})

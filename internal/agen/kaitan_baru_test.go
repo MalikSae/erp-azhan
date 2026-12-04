@@ -120,12 +120,13 @@ func TestTanpaAgenPilihanAdminTidakTerikatOtomatis(t *testing.T) {
 }
 
 // (c) Pengaitan admin berlaku ke depan. Booking yang sudah lunas sebelum jamaah dikaitkan tidak mendapat komisi,
-// juga saat turun dari lunas lalu lunas lagi. Booking yang masih dp saat dikaitkan mendapat komisi saat lunas.
+// juga saat turun dari lunas lalu lunas lagi. Booking yang masih dp saat dikaitkan tidak mendapat komisi langsung (DP
+// sudah lewat), tetapi mendapat komisi pelunasan dan bonus pembinaan saat lunas (ADR 0008).
 func TestKomisiPengaitanAdminBerlakuKeDepan(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{
-		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
+		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), KomisiPelunasan: rp(500_000), BerangkatTanggal: "2099-01-01",
 	})
 	admin := adminUji(t, tx)
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
@@ -187,8 +188,9 @@ func TestKomisiPengaitanAdminBerlakuKeDepan(t *testing.T) {
 	if st := testdb.Status(t, tx, b2); st != "dp" {
 		t.Fatalf("status b2 = %s, want dp", st)
 	}
+	// DP pertama lebih dulu daripada pengaitan.
+	testdb.Exec(t, tx, `UPDATE bookings SET pertama_dp_at = NOW() - INTERVAL 1 HOUR WHERE id=?`, b2)
 	kaitkan(ali)
-	testdb.Exec(t, tx, `UPDATE jamaah_kaitan_log SET diganti_at = NOW() - INTERVAL 1 HOUR WHERE jamaah_id=?`, ali)
 	pelunasan := testdb.AddPayment(t, tx, b2, 600, "confirmed")
 	sinkron(b2, ctx)
 	if st := testdb.Status(t, tx, b2); st != "lunas" {
@@ -203,7 +205,7 @@ func TestKomisiPengaitanAdminBerlakuKeDepan(t *testing.T) {
 		penerima = append(penerima, id)
 	}
 	rows.Close()
-	// ORDER BY jenis: langsung, pembinaan.
+	// ORDER BY jenis: pelunasan (Nuh), pembinaan (Adam); tanpa komisi langsung.
 	if len(penerima) != 2 || penerima[0] != nuh || penerima[1] != adam {
 		t.Fatalf("komisi b2 = %v, want [Nuh %d, Adam %d]", penerima, nuh, adam)
 	}

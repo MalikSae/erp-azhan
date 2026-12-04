@@ -30,14 +30,15 @@ func TestKinerjaAgen(t *testing.T) {
 
 	d, err := getDashboardAgen(ctx, tx, nuh)
 	must(t, "dashboard", err)
-	if d.Tertahan != 1_000_000 || d.Tersedia != 0 || d.JumlahClosing != 1 || d.JumlahDownline != 0 {
+	// Komisi langsung tersedia sejak tercatat (ADR 0008).
+	if d.Tertahan != 0 || d.Tersedia != 1_000_000 || d.JumlahClosing != 1 || d.JumlahDownline != 0 {
 		t.Fatalf("dashboard Nuh = %+v", d)
 	}
-	if len(d.KomisiTerbaru) != 1 || d.KomisiTerbaru[0].Ketersediaan != "tertahan" || d.KomisiTerbaru[0].Jenis != "langsung" {
+	if len(d.KomisiTerbaru) != 1 || d.KomisiTerbaru[0].Ketersediaan != "tersedia" || d.KomisiTerbaru[0].Jenis != "langsung" {
 		t.Fatalf("komisi terbaru Nuh = %+v", d.KomisiTerbaru)
 	}
 
-	// Berangkat sudah lewat: komisi jadi tersedia.
+	// Berangkat sudah lewat: bonus pembinaan jadi tersedia.
 	testdb.Exec(t, tx, `UPDATE schedules SET berangkat_tanggal='2000-01-01' WHERE id=?`, sched)
 	items, err := listKomisi(ctx, tx, KomisiFilter{PenerimaID: adam})
 	must(t, "riwayat Adam", err)

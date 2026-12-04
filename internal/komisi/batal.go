@@ -4,13 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"erp-azhan/api/internal/notifikasi"
 )
 
-// Komisi mengikuti lunas terakhir (spek keagenan K25, merevisi K20). Booking yang turun dari 'lunas' ke 'dp'
-// atau 'baru' (pembayaran dibatalkan, diskon dihapus, tipe kamar diganti ke yang lebih mahal) belum lunas,
-// jadi komisinya batal. Saat booking lunas lagi, ProcessBookingLunas mencatat baris baru dengan penerima
+// Komisi pelunasan dan bonus pembinaan mengikuti lunas terakhir (spek keagenan K25, merevisi K20; ADR 0008). Booking
+// yang turun dari 'lunas' (pembayaran dibatalkan, diskon dihapus, tipe kamar diganti ke yang lebih mahal) belum lunas,
+// jadi keduanya batal. Komisi langsung mengikuti DP: batal hanya saat terbayar turun di bawah DP. Saat booking lunas lagi, ProcessBookingLunas mencatat baris baru dengan penerima
 // saat itu. Pembatalan booking atau pax setelah lunas tidak membatalkan komisi. Void pembayaran pada booking
 // yang sudah batal membatalkannya bila sisa pembayaran tidak lagi menutup total harga (payment.voidTx):
 // void menyatakan pembayaran itu tidak pernah ada.
@@ -57,13 +58,19 @@ func sebabBatal(ctx context.Context) string {
 // tidak diperiksa di tengah pembatalan. Urutan kunci komisi lalu akun sama dengan pemindahan komisi saat
 // ganti kaitan, supaya keduanya tidak saling menunggu.
 func BatalkanKomisiBookingTx(ctx context.Context, tx *sql.Tx, bookingID int64) (int64, error) {
+	return batalkanKomisiJenisTx(ctx, tx, bookingID)
+}
+
+// batalkanKomisiJenisTx: seperti BatalkanKomisiBookingTx, hanya untuk jenis yang disebut (kosong = semua jenis).
+func batalkanKomisiJenisTx(ctx context.Context, tx *sql.Tx, bookingID int64, jenis ...string) (int64, error) {
 	if err := kunciPenerimaKomisiBookingTx(ctx, tx, bookingID); err != nil {
 		return 0, err
 	}
-	notifikasi.KomisiBatal(ctx, tx, bookingID)
+	notifikasi.KomisiBatal(ctx, tx, bookingID, jenis...)
+	daftar := strings.Join(jenis, ",")
 	res, err := tx.ExecContext(ctx, `
 		UPDATE transaksi_komisi SET dibatalkan_at = NOW(), sebab_batal = ?
-		WHERE booking_id = ? AND dibatalkan_at IS NULL`, sebabBatal(ctx), bookingID)
+		WHERE booking_id = ? AND dibatalkan_at IS NULL AND (? = '' OR FIND_IN_SET(jenis, ?))`, sebabBatal(ctx), bookingID, daftar, daftar)
 	if err != nil {
 		return 0, fmt.Errorf("komisi: batalkan komisi booking %d: %w", bookingID, err)
 	}
@@ -74,9 +81,20 @@ func BatalkanKomisiBookingTx(ctx context.Context, tx *sql.Tx, bookingID int64) (
 	return n, nil
 }
 
-// OnBookingTurunDariLunas dipanggil setiap kali status booking berubah dari 'lunas' ke 'dp' atau 'baru'.
+// OnBookingTurunDariLunas dipanggil setiap kali status booking turun dari 'lunas' tapi masih minimal DP. Komisi
+// pelunasan dan bonus pembinaan batal; komisi langsung tetap karena DP masih terpenuhi (ADR 0008). Selama repeat
+// order dan cashback menyala, komisi langsung juga tercatat saat lunas, jadi semuanya batal.
 // Berupa variabel agar test bisa memverifikasi pemanggilannya. Jangan diganti di kode produksi.
-var OnBookingTurunDariLunas = BatalkanKomisiBookingTx
+var OnBookingTurunDariLunas = func(ctx context.Context, tx *sql.Tx, bookingID int64) (int64, error) {
+	if KomisiRepeatCashbackAktif {
+		return batalkanKomisiJenisTx(ctx, tx, bookingID)
+	}
+	return batalkanKomisiJenisTx(ctx, tx, bookingID, JenisPelunasan, JenisPembinaan, JenisRepeatOrder, JenisCashback)
+}
+
+// OnBookingTurunDariDP dipanggil saat booking turun ke 'baru' (pembayaran di-void atau ditolak sehingga terbayar di
+// bawah DP): semua komisi booking batal, termasuk komisi langsung. Saldo agen boleh negatif (ADR 0008).
+var OnBookingTurunDariDP = BatalkanKomisiBookingTx
 
 // kunciPenerimaKomisiBookingTx mengunci baris komisi aktif sebuah booking, lalu baris akun tiap penerimanya
 // (urut id).

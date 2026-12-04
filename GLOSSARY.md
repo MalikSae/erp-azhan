@@ -80,9 +80,9 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **Lepas seat**: seat dikembalikan ke sisa seat jadwal. Terjadi saat booking atau pax dibatalkan, saat batas waktu hold lewat, atau lewat tombol Lepas Seat pada booking yang belum dibayar.
 
-**Lunas**: status booking yang memicu pencatatan komisi. Komisi mengikuti lunas terakhir: booking yang turun dari lunas membatalkan komisinya, dan komisi dihitung ulang saat booking lunas lagi.
+**Lunas**: status booking yang memicu pencatatan komisi pelunasan dan bonus pembinaan. Keduanya mengikuti lunas terakhir: booking yang turun dari lunas membatalkannya, dan keduanya dihitung ulang saat booking lunas lagi. Komisi langsung mengikuti DP (ADR 0008).
 
-**Komisi batal**: baris komisi yang ditandai batal karena bookingnya turun dari lunas. Tidak dihapus dan tidak dihitung di saldo, total, maupun peringkat.
+**Komisi batal**: baris komisi yang ditandai batal: komisi pelunasan dan bonus pembinaan saat bookingnya turun dari lunas, komisi langsung saat terbayar turun di bawah DP (void atau tolak pembayaran). Tidak dihapus dan tidak dihitung di saldo, total, maupun peringkat.
 
 **Jadwal**: keberangkatan paket pada tanggal tertentu (`schedules`). Sumber nominal komisi.
 
@@ -104,9 +104,9 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **Akun jamaah**: akun yang bebas biaya agen dan aktif otomatis saat mengajukan: punya booking sendiri dp/lunas, atau tertaut ke jamaah `terikat_agen` yang upline akunnya sama dengan upline jamaah dan memuat booking dp/lunas. Jamaah `tanpa_agen` lewat persetujuan admin. `nik_agen` akun tertaut = NIK jamaah tertaut.
 
-**Komisi langsung**: nominal flat per pax berangkat untuk upline jamaah.
+**Komisi langsung**: nominal flat per pax berangkat untuk upline jamaah, tercatat saat booking pertama kali mencapai DP dengan penerima saat itu dan langsung bisa dicairkan (ADR 0008). Tetap saat booking batal.
 
-**Bonus pembinaan**: nominal flat per pax berangkat untuk upline dari upline jamaah itu.
+**Bonus pembinaan**: nominal flat per pax berangkat untuk upline dari penerima komisi pelunasan, tercatat saat lunas, bisa dicairkan H+3 berangkat.
 
 **Komisi bawaan brand**: nominal komisi langsung dan bonus pembinaan yang diatur per brand. Berlaku untuk paket tanpa kategori atau yang kategorinya tidak mengisi nominal. Bawaan kosong berarti brand belum ikut program agen.
 
@@ -118,7 +118,7 @@ _Hindari_: block seat, blokir seat, kunci seat (block seat di industri berarti k
 
 **Booking Seat**: tahap pembayaran antara DP dan lunas: terbayar minimal nominal Booking Seat per pax (awal Rp 5.000.000), paling lambat H-60; status booking `booking_seat`. Nama tahap pembayaran, bukan hold seat. Self-booking yang lewat tenggatnya dibatalkan otomatis; booking admin masuk antrean lonceng "lewat tenggat bayar". Booking yang dibuat sesudah H-60 wajib Booking Seat di pembayaran pertama, sesudah H-30 wajib lunas. Dibangun 4 Desember 2026 (ADR 0008, `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`). Skema yang sama: DP minimal Rp 1.500.000 per pax, pelunasan paling lambat H-30.
 
-**Komisi pelunasan**: nominal flat per pax untuk upline jamaah saat booking lunas, bisa dicairkan H+3 berangkat. Dalam skema yang sama komisi langsung pindah ke saat DP terkonfirmasi dan langsung bisa dicairkan. Disepakati 3 Desember 2026, belum dibangun (ADR 0008).
+**Komisi pelunasan**: nominal flat per pax untuk upline jamaah saat booking lunas (jenis `pelunasan`), bisa dicairkan H+3 berangkat, batal bila booking turun dari lunas. Dibangun 4 Desember 2026 (ADR 0008).
 
 **Saldo tersedia / tertahan**: komisi aktif yang sudah / belum lewat 3 hari kalender dari tanggal berangkat jadwalnya. Saldo tersedia dikurangi pencairan dan boleh negatif.
 

@@ -5,10 +5,13 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"erp-azhan/api/internal/notifikasi"
 )
 
 const (
 	JenisLangsung    = "langsung"
+	JenisPelunasan   = "pelunasan" // ADR 0008: tercatat saat lunas, ke upline jamaah saat itu
 	JenisPembinaan   = "pembinaan"
 	JenisRepeatOrder = "repeat_order"
 	JenisCashback    = "cashback"
@@ -36,18 +39,83 @@ type paxKomisi struct {
 	uplineAktif           bool
 }
 
-// ProcessBookingLunas mencatat komisi untuk satu booking yang baru mencapai
-// 'lunas' (agen-azhan.md Bagian 4, 7.4). Aman dipanggil berulang.
+// ProcessBookingDP mencatat komisi langsung untuk booking yang baru mencapai DP (status dp, booking_seat, atau
+// langsung lunas), dengan penerima saat itu (ADR 0008). Komisi langsung langsung bisa dicairkan. Aman dipanggil
+// berulang: satu baris aktif per pax dan jenis.
+func ProcessBookingDP(ctx context.Context, tx *sql.Tx, bookingID int64) error {
+	var brandID, jadwalID int64
+	var langsung sql.NullFloat64
+	var dpSebelumnya sql.NullTime
+	err := tx.QueryRowContext(ctx, `
+		SELECT s.brand_id, b.schedule_id, b.snapshot_komisi_langsung, `+sqlPertamaDP+`
+		FROM bookings b JOIN schedules s ON s.id = b.schedule_id
+		WHERE b.id = ? FOR UPDATE`, bookingID).Scan(&brandID, &jadwalID, &langsung, &dpSebelumnya)
+	if err != nil {
+		return fmt.Errorf("komisi: baca booking %d: %w", bookingID, err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE bookings SET pertama_dp_at = COALESCE(pertama_lunas_at, NOW()) WHERE id = ? AND pertama_dp_at IS NULL`, bookingID); err != nil {
+		return fmt.Errorf("komisi: tandai DP pertama: %w", err)
+	}
+	// Repeat order dan cashback memakai alur lama: komisi langsung dicatat saat lunas.
+	if KomisiRepeatCashbackAktif || !positive(langsung) {
+		return nil
+	}
+	paxes, err := loadPax(ctx, tx, bookingID)
+	if err != nil {
+		return err
+	}
+	tercatat := false
+	for _, p := range paxes {
+		if !p.penerimaLangsungID.Valid || !p.penerimaLangsungAktif {
+			continue
+		}
+		// Pengaitan admin berlaku ke depan: booking yang sudah pernah DP sebelum jamaah dikaitkan tanpa komisi langsung.
+		if dpSebelumnya.Valid {
+			setelah, err := dikaitkanSetelah(ctx, tx, p.jamaahID, dpSebelumnya.Time)
+			if err != nil {
+				return err
+			}
+			if setelah {
+				continue
+			}
+		}
+		ada, err := sudahDibayarKeberangkatan(ctx, tx, p.jamaahID, jadwalID, bookingID, JenisLangsung)
+		if err != nil {
+			return err
+		}
+		if ada {
+			continue
+		}
+		if err := insertKomisi(ctx, tx, brandID, p.penerimaLangsungID.Int64, p, bookingID, JenisLangsung, langsung.Float64); err != nil {
+			return err
+		}
+		tercatat = true
+	}
+	if tercatat {
+		notifikasi.KomisiLangsungTersedia(ctx, tx, bookingID)
+	}
+	return nil
+}
+
+// ProcessBookingLunas mencatat komisi pelunasan (ke penerima komisi saat lunas) dan bonus pembinaan (ke upline
+// penerima itu) untuk booking yang baru mencapai 'lunas' (ADR 0008).
+// Komisi langsung dipastikan lebih dulu lewat ProcessBookingDP (idempoten), sehingga booking yang langsung lunas mencatat
+// ketiganya. Aman dipanggil berulang.
 func ProcessBookingLunas(ctx context.Context, tx *sql.Tx, bookingID int64) error {
+	if err := ProcessBookingDP(ctx, tx, bookingID); err != nil {
+		return err
+	}
 	// Kunci baris booking dan tandai waktu lunas pertama (sekali saja).
 	var brandID, jadwalID int64
-	var langsung, pembinaan sql.NullFloat64
+	var langsung, pelunasan, pembinaan sql.NullFloat64
 	var akunPemesan sql.NullInt64
 	var lunasSebelumnya sql.NullTime
 	err := tx.QueryRowContext(ctx, `
-		SELECT s.brand_id, b.schedule_id, b.snapshot_komisi_langsung, b.snapshot_bonus_pembinaan, b.customer_account_id, b.pertama_lunas_at
+		SELECT s.brand_id, b.schedule_id, b.snapshot_komisi_langsung, b.snapshot_komisi_pelunasan, b.snapshot_bonus_pembinaan,
+		       b.customer_account_id, b.pertama_lunas_at
 		FROM bookings b JOIN schedules s ON s.id = b.schedule_id
-		WHERE b.id = ? FOR UPDATE`, bookingID).Scan(&brandID, &jadwalID, &langsung, &pembinaan, &akunPemesan, &lunasSebelumnya)
+		WHERE b.id = ? FOR UPDATE`, bookingID).Scan(&brandID, &jadwalID, &langsung, &pelunasan, &pembinaan, &akunPemesan, &lunasSebelumnya)
 	if err != nil {
 		return fmt.Errorf("komisi: baca booking %d: %w", bookingID, err)
 	}
@@ -57,7 +125,7 @@ func ProcessBookingLunas(ctx context.Context, tx *sql.Tx, bookingID int64) error
 	}
 
 	// Snapshot NULL = booking tidak ikut program Syiar (D9).
-	if !langsung.Valid && !pembinaan.Valid {
+	if !langsung.Valid && !pelunasan.Valid && !pembinaan.Valid {
 		return nil
 	}
 
@@ -82,6 +150,21 @@ func ProcessBookingLunas(ctx context.Context, tx *sql.Tx, bookingID int64) error
 			if setelah {
 				continue
 			}
+		}
+		if !KomisiRepeatCashbackAktif {
+			// Komisi pelunasan ke penerima saat lunas, bonus pembinaan ke upline-nya (1 tier). Satu per jamaah per
+			// keberangkatan (ADR 0004).
+			if p.penerimaLangsungAktif && positive(pelunasan) {
+				if err := catatSekaliKeberangkatan(ctx, tx, brandID, jadwalID, bookingID, p.penerimaLangsungID.Int64, p, JenisPelunasan, pelunasan.Float64); err != nil {
+					return err
+				}
+			}
+			if p.uplineID.Valid && p.uplineAktif && positive(pembinaan) {
+				if err := catatSekaliKeberangkatan(ctx, tx, brandID, jadwalID, bookingID, p.uplineID.Int64, p, JenisPembinaan, pembinaan.Float64); err != nil {
+					return err
+				}
+			}
+			continue
 		}
 		repeat := false
 		if KomisiRepeatCashbackAktif {
@@ -257,3 +340,17 @@ func insertKomisi(ctx context.Context, tx *sql.Tx, brandID, penerimaID int64, p 
 	}
 	return nil
 }
+
+// catatSekaliKeberangkatan mencatat satu komisi kecuali jamaah sudah punya komisi aktif jenis itu di booking lain pada
+// jadwal yang sama.
+func catatSekaliKeberangkatan(ctx context.Context, tx *sql.Tx, brandID, jadwalID, bookingID, penerimaID int64, p paxKomisi, jenis string, nominal float64) error {
+	ada, err := sudahDibayarKeberangkatan(ctx, tx, p.jamaahID, jadwalID, bookingID, jenis)
+	if err != nil || ada {
+		return err
+	}
+	return insertKomisi(ctx, tx, brandID, penerimaID, p, bookingID, jenis, nominal)
+}
+
+// sqlPertamaDP: waktu booking (alias b) pertama kali mencapai DP. DP tidak pernah lebih lambat dari lunas pertama,
+// jadi booking lama tanpa pertama_dp_at memakai pertama_lunas_at.
+const sqlPertamaDP = `LEAST(COALESCE(b.pertama_dp_at, b.pertama_lunas_at), COALESCE(b.pertama_lunas_at, b.pertama_dp_at))`

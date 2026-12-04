@@ -27,10 +27,10 @@ type KomisiItem struct {
 	PenerimaNama     string    `json:"penerima_nama"`
 	SumberNama       string    `json:"sumber_nama"`
 	BerangkatTanggal time.Time `json:"berangkat_tanggal"`
-	// Ketersediaan: "batal" bila komisinya dibatalkan, "kredit" untuk cashback, "tersedia" bila sudah lewat
-	// komisi.HariTahanSetelahBerangkat hari dari tanggal berangkat, selain itu "tertahan".
+	// Ketersediaan: "batal" bila komisinya dibatalkan, "kredit" untuk cashback, "tersedia" sejak komisi.SQLTersediaMulai
+	// (komisi langsung sejak tercatat, lainnya komisi.HariTahanSetelahBerangkat hari dari tanggal berangkat), selain itu "tertahan".
 	Ketersediaan string `json:"ketersediaan"`
-	// TersediaMulai: tanggal komisi ini menjadi tersedia (tanggal berangkat + hari tahan).
+	// TersediaMulai: tanggal komisi ini menjadi tersedia (komisi.SQLTersediaMulai).
 	TersediaMulai time.Time  `json:"tersedia_mulai"`
 	DibatalkanAt  *time.Time `json:"dibatalkan_at"`
 	SebabBatal    *string    `json:"sebab_batal"`
@@ -67,7 +67,7 @@ type HalamanKomisi struct {
 	Ringkasan RingkasanKomisi `json:"ringkasan"`
 }
 
-var jenisKomisi = map[string]bool{"langsung": true, "pembinaan": true, "repeat_order": true, "cashback": true}
+var jenisKomisi = map[string]bool{"langsung": true, "pelunasan": true, "pembinaan": true, "repeat_order": true, "cashback": true}
 
 // syaratKomisi menyusun WHERE dan argumennya dari filter; dipakai daftar dan ringkasan supaya selalu sama.
 func syaratKomisi(f KomisiFilter) (string, []any) {
@@ -190,6 +190,7 @@ func ringkasanKomisi(ctx context.Context, q querier, f KomisiFilter) (RingkasanK
 // TotalPerJenis: total komisi aktif sepanjang waktu per jenis.
 type TotalPerJenis struct {
 	Langsung    float64 `json:"langsung"`
+	Pelunasan   float64 `json:"pelunasan"`
 	Pembinaan   float64 `json:"pembinaan"`
 	RepeatOrder float64 `json:"repeat_order"`
 	Cashback    float64 `json:"cashback"`
@@ -199,11 +200,12 @@ func totalPerJenis(ctx context.Context, q querier, akunID int64) (TotalPerJenis,
 	var t TotalPerJenis
 	err := q.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(CASE WHEN jenis='langsung' THEN nominal END),0),
+		       COALESCE(SUM(CASE WHEN jenis='pelunasan' THEN nominal END),0),
 		       COALESCE(SUM(CASE WHEN jenis='pembinaan' THEN nominal END),0),
 		       COALESCE(SUM(CASE WHEN jenis='repeat_order' THEN nominal END),0),
 		       COALESCE(SUM(CASE WHEN jenis='cashback' THEN nominal END),0)
 		FROM transaksi_komisi WHERE akun_penerima_id = ? AND dibatalkan_at IS NULL`, akunID).
-		Scan(&t.Langsung, &t.Pembinaan, &t.RepeatOrder, &t.Cashback)
+		Scan(&t.Langsung, &t.Pelunasan, &t.Pembinaan, &t.RepeatOrder, &t.Cashback)
 	if err != nil {
 		return t, fmt.Errorf("agen: total komisi: %w", err)
 	}
@@ -584,6 +586,7 @@ type PeringkatItem struct {
 	PaxClosing     int     `json:"pax_closing"`
 	BookingClosing int     `json:"booking_closing"`
 	Langsung       float64 `json:"komisi_langsung"`
+	Pelunasan      float64 `json:"komisi_pelunasan"`
 	Pembinaan      float64 `json:"bonus_pembinaan"`
 	RepeatOrder    float64 `json:"repeat_order"`
 	TotalKomisi    float64 `json:"total_komisi"`
@@ -602,6 +605,7 @@ func peringkatAgen(ctx context.Context, q querier, brandID *int64, dari, sampai 
 		       COUNT(DISTINCT CASE WHEN tk.jenis IN ('langsung','repeat_order') THEN tk.booking_pax_id END),
 		       COUNT(DISTINCT CASE WHEN tk.jenis IN ('langsung','repeat_order') THEN tk.booking_id END),
 		       COALESCE(SUM(CASE WHEN tk.jenis='langsung' THEN tk.nominal END),0),
+		       COALESCE(SUM(CASE WHEN tk.jenis='pelunasan' THEN tk.nominal END),0),
 		       COALESCE(SUM(CASE WHEN tk.jenis='pembinaan' THEN tk.nominal END),0),
 		       COALESCE(SUM(CASE WHEN tk.jenis='repeat_order' THEN tk.nominal END),0),
 		       SUM(tk.nominal)
@@ -627,7 +631,7 @@ func peringkatAgen(ctx context.Context, q querier, brandID *int64, dari, sampai 
 	for rows.Next() {
 		var p PeringkatItem
 		if err := rows.Scan(&p.AkunID, &p.BrandID, &p.BrandName, &p.NamaLengkap, &p.KodeReferral, &p.StatusAgen,
-			&p.PaxClosing, &p.BookingClosing, &p.Langsung, &p.Pembinaan, &p.RepeatOrder, &p.TotalKomisi); err != nil {
+			&p.PaxClosing, &p.BookingClosing, &p.Langsung, &p.Pelunasan, &p.Pembinaan, &p.RepeatOrder, &p.TotalKomisi); err != nil {
 			return nil, fmt.Errorf("agen: scan peringkat: %w", err)
 		}
 		p.Peringkat = len(items) + 1

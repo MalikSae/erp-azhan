@@ -190,7 +190,7 @@ export default function RiwayatKomisiPage({ showBrandColumn = false, judul = 'Ri
           kolom Status di tabel dan kartu saldo di halaman agen. */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile icon={Banknote} variant="violet" value={money(r.total)} label="Total Komisi" hint={`${r.jumlah ?? 0} transaksi`} />
-        <StatTile icon={CheckCircle2} variant="success" value={money(r.matang)} label="Dapat Dicairkan" hint={`Lewat H+${HARI_TAHAN_KOMISI} keberangkatan`} />
+        <StatTile icon={CheckCircle2} variant="success" value={money(r.matang)} label="Dapat Dicairkan" />
         <StatTile icon={Clock3} variant="warning" value={money(r.belum_matang)} label="Tertahan" hint={`Hingga H+${HARI_TAHAN_KOMISI} keberangkatan`} />
       </div>
 

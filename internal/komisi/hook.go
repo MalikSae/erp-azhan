@@ -9,20 +9,25 @@ import (
 )
 
 // OnBookingLunas adalah satu-satunya titik yang dipanggil setiap kali status
-// booking berubah menjadi 'lunas', di dalam transaksi yang sama dengan
+// booking berubah menjadi 'lunas' (komisi pelunasan, bonus pembinaan, dan komisi langsung bila belum ada), di dalam transaksi yang sama dengan
 // perubahan status. Pemanggil saat ini:
 //   - payment.SyncBookingStatusTx (pembayaran dikonfirmasi, ditolak, atau dibatalkan lewat void)
 //   - booking.recalculateTotalTx (add-on/diskon berubah)
 //
 // Booking bisa mundur dari 'lunas' ke 'dp' lalu naik lagi, jadi fungsi ini bisa
 // terpanggil lebih dari sekali untuk booking yang sama. Saat mundur, OnBookingTurunDariLunas
-// (batal.go) menandai batal komisi booking itu, sehingga lunas berikutnya mencatat baris baru
+// (batal.go) menandai batal komisi pelunasan dan bonus pembinaan booking itu, sehingga lunas berikutnya mencatat baris baru
 // dengan penerima saat itu (K25). Pemanggilan ulang tanpa mundur lebih dulu tidak menambah
 // baris: UNIQUE(booking_pax_id, jenis, aktif) hanya mengizinkan satu baris aktif per pax dan jenis.
 //
 // Berupa variabel agar test bisa memverifikasi pemanggilannya. Jangan diganti
 // di kode produksi.
 var OnBookingLunas = ProcessBookingLunas
+
+// OnBookingDP dipanggil saat status booking naik dari 'baru' ke minimal DP (dp, booking_seat, lunas), di transaksi
+// yang sama dengan perubahan status, sebelum OnBookingLunas bila booking langsung lunas. Berupa variabel agar test
+// bisa memverifikasi pemanggilannya. Jangan diganti di kode produksi.
+var OnBookingDP = ProcessBookingDP
 
 // Nominal efektif komisi satu paket: nilai kategori paket bila diisi (termasuk 0 = sengaja tanpa komisi),
 // selain itu komisi bawaan brand. Paket tanpa kategori ikut brand. Bawaan brand kosong (tersimpan 0) berarti
