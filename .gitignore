@@ -36,3 +36,6 @@ backup-*.sql
 
 # Claude Code
 .claude/worktrees/
+
+# Bahan brainstorming founder (lokal)
+/founder/
