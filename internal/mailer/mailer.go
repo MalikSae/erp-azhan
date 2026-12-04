@@ -102,17 +102,16 @@ func alamatPengirim(from string) (amplop, header string, err error) {
 }
 
 func (s *SMTPSender) Send(ctx context.Context, m Message) error {
-	to := clean(m.To)
-	if to == "" || clean(s.From) == "" {
+	to, pengirim := clean(m.To), clean(s.From)
+	if to == "" || pengirim == "" {
 		return fmt.Errorf("mailer: alamat pengirim atau tujuan kosong")
 	}
-	from, headerFrom, err := alamatPengirim(clean(s.From))
+	from, headerFrom, err := alamatPengirim(pengirim)
 	if err != nil {
 		return err
 	}
 	body := strings.Join([]string{
 		"From: " + headerFrom,
-
 		"To: " + to,
 		"Subject: " + mime.QEncoding.Encode("utf-8", clean(m.Subject)),
 		"MIME-Version: 1.0",
