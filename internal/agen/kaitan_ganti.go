@@ -65,7 +65,7 @@ const qJamaahKaitan = `
 	       j.kaitan_status, j.kaitan_sumber, j.upline_akun_id, ag.nama_lengkap,
 	       EXISTS (SELECT 1 FROM transaksi_komisi tk WHERE tk.jamaah_sumber_id = j.id AND tk.dibatalkan_at IS NULL),
 	       (SELECT COUNT(DISTINCT bp.booking_id) FROM booking_pax bp JOIN bookings bk ON bk.id = bp.booking_id
-	         WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bk.status IN ('draft','baru','dp'))
+	         WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bk.status IN ('draft','baru','dp','booking_seat'))
 	FROM jamaah j
 	JOIN brands b ON b.id = j.brand_id
 	LEFT JOIN customer_accounts ag ON ag.id = j.upline_akun_id`

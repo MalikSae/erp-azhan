@@ -55,7 +55,7 @@ func listJamaahSaya(ctx context.Context, q interface {
 		  AND (j.dibuat_oleh_akun_id = ? OR EXISTS (
 		        SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
 		        WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
-		          AND (b.status IN ('dp', 'lunas') OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'lunas')))))
+		          AND (b.status IN ('dp', 'booking_seat', 'lunas') OR (b.dibuat_oleh_agen_akun_id = ? AND b.status IN ('baru', 'dp', 'booking_seat', 'lunas')))))
 		ORDER BY j.nama_lengkap LIMIT ?`, agenAkunID, like, like, agenAkunID, agenAkunID, maksJamaahSaya)
 	if err != nil {
 		return nil, fmt.Errorf("jamaah saya: %w", err)

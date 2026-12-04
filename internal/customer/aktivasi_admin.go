@@ -168,7 +168,7 @@ func listAgenDariTautan(ctx context.Context, q adminQuerier, brandID *int64, pag
 	rows, err := q.QueryContext(ctx, `
 		SELECT a.id, a.nama_lengkap, a.brand_id, a.status_agen, a.disetujui_agen_at, a.created_at, j.id, j.nama_lengkap, j.kaitan_status,
 		       j.upline_akun_id, ku.nama_lengkap, a.upline_akun_id, up.nama_lengkap,
-		       EXISTS (SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id AND b.status IN ('dp','lunas')
+		       EXISTS (SELECT 1 FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id AND b.status IN ('dp','booking_seat','lunas')
 		               WHERE bp.jamaah_id = j.id AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant')
 		FROM customer_accounts a
 		JOIN jamaah j ON j.id = a.jamaah_id

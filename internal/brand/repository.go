@@ -254,6 +254,35 @@ func (r *Repository) Delete(ctx context.Context, id uint64) error {
 	return nil
 }
 
+// TahapBayarKategoriBentrok: nilai brand baru tidak boleh membuat kategori brand ini (yang mengisi sebagian nilai
+// sendiri) melanggar Booking Seat > DP atau batas Booking Seat > batas pelunasan (ADR 0008, aturan sama dengan
+// category.tahapBayarBentrokTx). Mengembalikan pesan untuk pengguna, atau string kosong bila aman.
+func (r *Repository) TahapBayarKategoriBentrok(ctx context.Context, id uint64, req UpdateBrandRequest) (string, error) {
+	return tahapBayarKategoriBentrok(ctx, r.db, id, req)
+}
+
+func tahapBayarKategoriBentrok(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, id uint64, req UpdateBrandRequest) (string, error) {
+	var seatRendah, batasTerbalik bool
+	err := q.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(COALESCE(pc.minimal_booking_seat, ?) <= COALESCE(pc.minimal_dp, ?)), FALSE),
+		       COALESCE(MAX(COALESCE(pc.batas_booking_seat_hari, ?) <= COALESCE(pc.batas_pelunasan_hari, ?)), FALSE)
+		FROM category_brands cb JOIN package_categories pc ON pc.id = cb.category_id
+		WHERE cb.brand_id = ?`,
+		req.MinimalBookingSeat, req.MinimalDP, req.BatasBookingSeatHari, req.BatasPelunasanHari, id).Scan(&seatRendah, &batasTerbalik)
+	if err != nil {
+		return "", err
+	}
+	if seatRendah {
+		return "Booking Seat kategori harus lebih besar dari DP.", nil
+	}
+	if batasTerbalik {
+		return "Batas Booking Seat kategori harus lebih awal dari batas pelunasan.", nil
+	}
+	return "", nil
+}
+
 func (r *Repository) ValidateMinimalDP(ctx context.Context, id uint64, dp float64) (bool, error) {
 	var invalid int
 	// Hanya paket yang DP-nya ikut brand: tanpa kategori, atau kategorinya tidak mengisi DP (migrasi 170).

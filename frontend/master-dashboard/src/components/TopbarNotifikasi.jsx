@@ -11,6 +11,7 @@ const ANTREAN = {
   perubahan_jamaah: { ke: '/jamaah', teks: 'perubahan data jamaah menunggu persetujuan' },
   pengajuan_agen: { ke: '/agen/pengajuan', teks: 'pengajuan agen menunggu keputusan' },
   pencairan_komisi: { ke: '/komisi', teks: 'pencairan komisi menunggu keputusan' },
+  lewat_tenggat: { ke: '/bookings?tenggat=lewat', teks: 'booking lewat tenggat bayar' },
 };
 
 // Lonceng topbar: pekerjaan yang menunggu keputusan, dihitung server sesuai izin dan brand.

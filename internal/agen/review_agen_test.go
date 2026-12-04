@@ -209,7 +209,9 @@ func TestPindahKomisiDanSaldoNegatif(t *testing.T) {
 		brand, _, lama, jamaah, booking := fixturePindahKomisi(t, tx)
 		// Saldo agen lama sudah negatif karena pencairan lama yang lebih besar dari komisinya.
 		cairkan(t, tx, brand, lama, 700_000)
-		// Komisi jamaah ini belum tersedia (jadwalnya diundur ke masa depan), jadi tidak ikut saldo tersedia.
+		// Komisi pelunasan jamaah ini belum tersedia (jadwalnya diundur ke masa depan), jadi tidak ikut saldo tersedia.
+		// Komisi langsung selalu tersedia sejak tercatat (ADR 0008), jadi barisnya dijadikan komisi pelunasan.
+		testdb.Exec(t, tx, `UPDATE transaksi_komisi SET jenis='pelunasan' WHERE booking_id=? AND jenis='langsung'`, booking)
 		testdb.Exec(t, tx, `UPDATE schedules s JOIN bookings b ON b.schedule_id=s.id SET s.berangkat_tanggal='2099-01-01' WHERE b.id=?`, booking)
 		sebelum, err := komisi.HitungSaldo(ctx, tx, lama)
 		must(t, "saldo", err)
@@ -220,7 +222,7 @@ func TestPindahKomisiDanSaldoNegatif(t *testing.T) {
 		dipindah, _, err := pindahkanKomisiTx(ctx, tx, jamaah, baru)
 		must(t, "pindah komisi tertahan", err)
 		if dipindah != 1 {
-			t.Fatalf("dipindah = %d, mau 1 (komisi langsung)", dipindah)
+			t.Fatalf("dipindah = %d, mau 1 (komisi pelunasan)", dipindah)
 		}
 	})
 }

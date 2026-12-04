@@ -450,6 +450,14 @@ func (h *Handler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "DP brand melebihi harga paket yang mengikuti DP brand.")
 		return
 	}
+	if pesan, err := h.repo.TahapBayarKategoriBentrok(r.Context(), id, req); err != nil {
+		log.Printf("[ERROR] brand: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal memeriksa ketentuan kategori.")
+		return
+	} else if pesan != "" {
+		shared.WriteError(w, http.StatusBadRequest, pesan)
+		return
+	}
 	b, err := h.repo.Update(r.Context(), id, req, identity.GetAdminUserID(r.Context()))
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {

@@ -3,6 +3,7 @@ export function getStatusBadgeConfig(status) {
     draft: ['draft', 'Draft'],
     baru: ['neutral', 'Baru'],
     dp: ['warning', 'DP'],
+    booking_seat: ['warning', 'Booking Seat'],
     lunas: ['success', 'Lunas'],
     batal: ['danger', 'Batal'],
   };

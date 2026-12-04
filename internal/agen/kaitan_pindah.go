@@ -9,8 +9,8 @@ import (
 	"erp-azhan/api/internal/komisi"
 )
 
-// pindahkanKomisiTx memindahkan komisi aktif seorang jamaah saat kaitannya diganti: komisi langsung ke agen
-// baru, bonus pembinaan ke upline agen baru. Aturannya sama dengan saat lunas (spek 5.1): bonus pembinaan
+// pindahkanKomisiTx memindahkan komisi aktif seorang jamaah saat kaitannya diganti: komisi langsung dan komisi
+// pelunasan ke agen baru, bonus pembinaan ke upline agen baru. Aturannya sama dengan saat lunas (spek 5.1): bonus pembinaan
 // hanya untuk upline berstatus aktif. Bonus pembinaan tanpa penerima (agen baru tanpa upline, atau upline-nya
 // nonaktif) ditandai batal dengan sebab ganti kaitan; barisnya tidak dihapus (K25). Jumlah yang dipindah dan
 // yang dibatalkan dicatat di log kaitan. Baris yang sudah batal tetap pada penerima lamanya sebagai riwayat.
@@ -29,7 +29,7 @@ func pindahkanKomisiTx(ctx context.Context, tx *sql.Tx, jamaahID, agenBaru int64
 	}
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, akun_penerima_id, jenis FROM transaksi_komisi
-		WHERE jamaah_sumber_id = ? AND jenis IN ('langsung','pembinaan') AND dibatalkan_at IS NULL FOR UPDATE`, jamaahID)
+		WHERE jamaah_sumber_id = ? AND jenis IN ('langsung','pelunasan','pembinaan') AND dibatalkan_at IS NULL FOR UPDATE`, jamaahID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("agen: baca komisi jamaah: %w", err)
 	}

@@ -103,6 +103,7 @@ const StatusDot = ({ label, text, dot }) => <Badge variant={toneFromClass(dot)}>
 const BOOKING_STATUS = {
   baru: { text: "text-info-700", dot: "bg-info-500" },
   dp: { text: "text-warning-700", dot: "bg-warning-500" },
+  booking_seat: { text: "text-warning-700", dot: "bg-warning-500" },
   lunas: { text: "text-success-700", dot: "bg-success-500" },
   batal: { text: "text-danger-700", dot: "bg-danger-500" },
 };

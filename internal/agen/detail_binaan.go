@@ -113,7 +113,7 @@ func detailAgenBinaan(ctx context.Context, q querier, akunID, binaanID int64, no
 
 	// Jamaah agen binaan per status (booking minimal DP); berangkat = tanggal berangkat sudah lewat.
 	if err := q.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(s.berangkat_tanggal > ? AND b.status = 'dp'), 0),
+		SELECT COALESCE(SUM(s.berangkat_tanggal > ? AND b.status IN ('dp','booking_seat')), 0),
 		       COALESCE(SUM(s.berangkat_tanggal > ? AND b.status = 'lunas'), 0),
 		       COALESCE(SUM(s.berangkat_tanggal <= ?), 0),
 		       COUNT(DISTINCT CASE WHEN s.berangkat_tanggal > ? THEN b.schedule_id END)

@@ -1,7 +1,7 @@
 # 0008. Tahap pembayaran DP, Booking Seat, Lunas dan waktu komisi
 
 Tanggal: 3 Desember 2026
-Status: diterima, belum dibangun. Spek: `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`.
+Status: diterima; ERP dibangun 4 Desember 2026 (PR 1–3), web dan app belum. Spek: `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`.
 
 ## Konteks
 

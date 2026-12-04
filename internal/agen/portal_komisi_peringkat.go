@@ -22,10 +22,12 @@ import (
 
 // Komisi per paket dan peringkat agen untuk portal agen (docs/spek/SPEK-KOMISI-PAKET-PERINGKAT-AGEN-2026-11-25.md).
 
-// KomisiPaket: komisi langsung efektif satu jadwal (nilai jadwal, selain itu bawaan brand), per jamaah.
+// KomisiPaket: komisi agen efektif satu jadwal (kategori, selain itu bawaan brand), per jamaah. Komisi langsung dibayar
+// saat DP, komisi pelunasan saat lunas (ADR 0008); keduanya penerima langsung, bonus pembinaan tidak ikut.
 type KomisiPaket struct {
-	ScheduleID     int64   `json:"schedule_id"`
-	KomisiLangsung float64 `json:"komisi_langsung"`
+	ScheduleID      int64   `json:"schedule_id"`
+	KomisiLangsung  float64 `json:"komisi_langsung"`
+	KomisiPelunasan float64 `json:"komisi_pelunasan"`
 }
 
 // brandAkunAgen: brand akun agen aktif. Agen tidak aktif -> ErrBukanAgenAktif (rute sudah dijaga RequireAgenAktif).
@@ -43,20 +45,20 @@ func brandAkunAgen(ctx context.Context, q querier, akunID int64) (int64, error) 
 	return brandID, nil
 }
 
-// komisiPaketAgen: jadwal tayang (published, belum berangkat) brand agen dengan komisi langsung efektif > 0.
-// Sama dengan nilai yang dibekukan ke booking saat dibuat (komisi.SQLKomisiLangsungEfektif).
+// komisiPaketAgen: jadwal tayang (published, belum berangkat) brand agen dengan komisi langsung atau pelunasan efektif > 0.
+// Sama dengan nilai yang dibekukan ke booking saat dibuat (komisi.SQLKomisiLangsungEfektif, SQLKomisiPelunasanEfektif).
 func komisiPaketAgen(ctx context.Context, q querier, akunID int64) ([]KomisiPaket, error) {
 	brandID, err := brandAkunAgen(ctx, q, akunID)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT id, langsung FROM (
-			SELECT s.id, `+komisi.SQLKomisiLangsungEfektif+` AS langsung
+		SELECT id, COALESCE(langsung, 0), COALESCE(pelunasan, 0) FROM (
+			SELECT s.id, `+komisi.SQLKomisiLangsungEfektif+` AS langsung, `+komisi.SQLKomisiPelunasanEfektif+` AS pelunasan
 			FROM schedules s JOIN brands br ON br.id = s.brand_id`+komisi.SQLJoinKategori+`
 			WHERE s.brand_id = ? AND s.status = 'published' AND s.berangkat_tanggal >= CURRENT_DATE
 		) efektif
-		WHERE langsung > 0
+		WHERE COALESCE(langsung, 0) + COALESCE(pelunasan, 0) > 0
 		ORDER BY id`, brandID)
 	if err != nil {
 		return nil, fmt.Errorf("agen: komisi paket: %w", err)
@@ -65,7 +67,7 @@ func komisiPaketAgen(ctx context.Context, q querier, akunID int64) ([]KomisiPake
 	out := []KomisiPaket{}
 	for rows.Next() {
 		var k KomisiPaket
-		if err := rows.Scan(&k.ScheduleID, &k.KomisiLangsung); err != nil {
+		if err := rows.Scan(&k.ScheduleID, &k.KomisiLangsung, &k.KomisiPelunasan); err != nil {
 			return nil, fmt.Errorf("agen: scan komisi paket: %w", err)
 		}
 		out = append(out, k)

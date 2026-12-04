@@ -31,7 +31,7 @@ func alasanTolakHapus(ctx context.Context, q pembacaBaris, akunID int64) (string
 	err := q.QueryRowContext(ctx, `
 		SELECT
 			EXISTS (SELECT 1 FROM bookings b JOIN schedules s ON s.id = b.schedule_id
-				WHERE b.customer_account_id = ? AND b.status IN ('dp', 'lunas') AND s.berangkat_tanggal >= CURDATE()),
+				WHERE b.customer_account_id = ? AND b.status IN ('dp', 'booking_seat', 'lunas') AND s.berangkat_tanggal >= CURDATE()),
 			EXISTS (SELECT 1 FROM customer_accounts WHERE id = ? AND status_agen = 'aktif'),
 			EXISTS (SELECT 1 FROM pengajuan_pencairan WHERE akun_agen_id = ? AND status = 'pending')`,
 		akunID, akunID, akunID).Scan(&bookingAktif, &agenAktif, &pencairan)

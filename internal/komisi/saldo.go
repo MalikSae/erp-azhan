@@ -13,8 +13,8 @@ type RowQuerier interface {
 
 // Saldo seorang akun agen (agen-azhan.md 7.7 dan 7.13, keputusan D4 & D6).
 type Saldo struct {
-	// Tersedia: komisi aktif (tanpa cashback) yang jadwal sumbernya sudah lewat HariTahanSetelahBerangkat
-	// hari dari tanggal berangkat, dikurangi pencairan yang disetujui maupun masih pending. Bisa negatif:
+	// Tersedia: komisi aktif (tanpa cashback) yang sudah tersedia (SQLTersediaMulai: komisi langsung sejak tercatat,
+	// lainnya HariTahanSetelahBerangkat hari dari tanggal berangkat), dikurangi pencairan yang disetujui maupun masih pending. Bisa negatif:
 	// komisi yang sudah dicairkan lalu batal, atau jadwal yang diundur, menjadi utang yang tertutup komisi
 	// berikutnya (K27). Selama negatif, pencairan baru tertolak dengan sendirinya.
 	Tersedia float64 `json:"saldo_tersedia"`
@@ -25,8 +25,10 @@ type Saldo struct {
 	KreditCashback float64 `json:"kredit_cashback"`
 }
 
-// SQLTersediaMulai: tanggal sebuah komisi menjadi tersedia, untuk jadwal beralias s.
-var SQLTersediaMulai = fmt.Sprintf("DATE_ADD(s.berangkat_tanggal, INTERVAL %d DAY)", HariTahanSetelahBerangkat)
+// SQLTersediaMulai: tanggal sebuah komisi (alias tk) menjadi tersedia, untuk jadwal beralias s (ADR 0008): komisi
+// langsung sejak tercatat (saat DP), jenis lain HariTahanSetelahBerangkat hari setelah tanggal berangkat.
+var SQLTersediaMulai = fmt.Sprintf("IF(tk.jenis = '%s', DATE(tk.created_at), DATE_ADD(s.berangkat_tanggal, INTERVAL %d DAY))",
+	JenisLangsung, HariTahanSetelahBerangkat)
 
 // qSaldo: lima angka untuk Saldo. Hanya cashback yang dipisahkan dari komisi yang bisa dicairkan; selama
 // KomisiRepeatCashbackAktif mati, yang tercatat hanya komisi langsung dan bonus pembinaan (spek 5.3). Bila

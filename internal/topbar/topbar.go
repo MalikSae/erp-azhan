@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"erp-azhan/api/internal/booking"
 )
 
 const (
@@ -32,6 +34,7 @@ const (
 	IzinPencairan       = "agen.payout.approve"
 	IzinPengajuanAgen   = "agen.approve"
 	IzinPembayaran      = "payment.verify"
+	IzinLewatTenggat    = "booking.edit"
 )
 
 // Akses adalah hak pemanggil: brand yang mengikatnya (nil = lintas brand) dan izin perannya.
@@ -215,6 +218,7 @@ const (
 	JenisPencairan       = "pencairan_komisi"
 	JenisPengajuanAgen   = "pengajuan_agen"
 	JenisPembayaran      = "pembayaran"
+	JenisLewatTenggat    = "lewat_tenggat"
 )
 
 // Antrean adalah satu jenis pekerjaan yang menunggu keputusan beserta jumlahnya.
@@ -255,6 +259,10 @@ var kueriAntrean = []struct {
 		JOIN jamaah j ON j.id = b.pic_jamaah_id
 		JOIN schedules s ON s.id = b.schedule_id
 		WHERE b.status != 'draft' AND p.status = 'pending'`, "s.brand_id"},
+	// Booking admin lewat tenggat Booking Seat atau pelunasan: tidak batal otomatis, admin yang memutuskan (ADR 0008).
+	{JenisLewatTenggat, IzinLewatTenggat, `
+		SELECT COUNT(*) FROM bookings b JOIN schedules s ON s.id = b.schedule_id
+		WHERE ` + booking.SQLLewatTenggatAdmin, "s.brand_id"},
 }
 
 // HitungNotifikasi menghitung antrean yang boleh diproses pemanggil. Antrean tanpa izin tidak

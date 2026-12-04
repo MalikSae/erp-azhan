@@ -51,7 +51,7 @@ type DetailJamaahAgen struct {
 	Jenis        string             `json:"jenis"`
 	KodeBooking  string             `json:"kode_booking"`
 	Berangkat    string             `json:"berangkat"` // YYYY-MM-DD
-	Status       string             `json:"status"`    // belum_dp | dp | lunas | berangkat
+	Status       string             `json:"status"`    // belum_dp | dp | booking_seat | lunas | berangkat
 	Pembayaran   *PembayaranJamaah  `json:"pembayaran"`
 	Kelengkapan  *KelengkapanJamaah `json:"kelengkapan"`
 	Tahapan      []tahapan.Tahap    `json:"tahapan"` // lima tahap umroh, sama dengan yang dilihat jamaah
@@ -174,16 +174,21 @@ func detailJamaahAgen(ctx context.Context, q querier, akunID, bookingID, jamaahI
 }
 
 // komisiJamaah menjumlah komisi (tanpa cashback) satu jamaah di satu booking menurut syarat penerima. nil bila tidak
-// ada baris. Status: batal bila semua barisnya dibatalkan, tersedia bila tanggal berangkat + hari tahan sudah lewat.
+// ada baris. Status: batal bila semua barisnya dibatalkan; tertahan selama masih ada komisi aktif yang belum tersedia
+// (komisi pelunasan dan bonus pembinaan, sampai tanggal berangkat + hari tahan); selain itu tersedia (komisi langsung
+// tersedia sejak tercatat, ADR 0008).
 func komisiJamaah(ctx context.Context, q querier, syaratPenerima string, akunID, bookingID, jamaahID int64, berangkat, hariIni string) (*KomisiJamaah, error) {
-	var aktif float64
+	var aktif, tertahan float64
 	var batal, baris int
 	if err := q.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(CASE WHEN tk.dibatalkan_at IS NULL THEN tk.nominal END), 0),
+		       COALESCE(SUM(CASE WHEN tk.dibatalkan_at IS NULL AND `+komisi.SQLTersediaMulai+` > CURRENT_DATE THEN tk.nominal END), 0),
 		       COALESCE(SUM(tk.dibatalkan_at IS NOT NULL), 0), COUNT(*)
 		FROM transaksi_komisi tk
+		JOIN bookings b ON b.id = tk.booking_id
+		JOIN schedules s ON s.id = b.schedule_id
 		WHERE tk.jenis <> 'cashback' AND `+syaratPenerima+` AND tk.booking_id = ? AND tk.jamaah_sumber_id = ?`, akunID, bookingID, jamaahID).
-		Scan(&aktif, &batal, &baris); err != nil {
+		Scan(&aktif, &tertahan, &batal, &baris); err != nil {
 		return nil, fmt.Errorf("agen: detail jamaah komisi: %w", err)
 	}
 	if baris == 0 {
@@ -191,6 +196,9 @@ func komisiJamaah(ctx context.Context, q querier, syaratPenerima string, akunID,
 	}
 	k := &KomisiJamaah{Nominal: aktif, Status: "tertahan"}
 	k.TersediaMulai, k.Status = tersediaMulai(berangkat, hariIni)
+	if aktif > 0 && tertahan == 0 {
+		k.Status = "tersedia"
+	}
 	if aktif == 0 && batal > 0 {
 		k.Status = "batal"
 	}

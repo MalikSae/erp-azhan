@@ -47,7 +47,7 @@ func TestLayananMenaikkanTotalTanpaMengubahDP(t *testing.T) {
 	b := testdb.NewBooking(t, tx, testdb.BookingOpts{Status: "dp", TotalHarga: 1000, MinimalDP: 300, Blocked: true})
 	testdb.AddPayment(t, tx, b.ID, 400, "confirmed")
 
-	dpSebelum, err := shared.RequiredBookingDP(ctx, tx, b.ID, 1000)
+	wajibSebelum, err := shared.TahapBayarBooking(ctx, tx, b.ID, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,12 +57,12 @@ func TestLayananMenaikkanTotalTanpaMengubahDP(t *testing.T) {
 	if got := totalBooking(t, tx, b.ID); got != 1500 {
 		t.Fatalf("total = %.0f, mau 1500", got)
 	}
-	dpSesudah, err := shared.RequiredBookingDP(ctx, tx, b.ID, 1500)
+	wajibSesudah, err := shared.TahapBayarBooking(ctx, tx, b.ID, 1500)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dpSesudah != dpSebelum {
-		t.Fatalf("DP wajib berubah: %.0f -> %.0f", dpSebelum, dpSesudah)
+	if wajibSesudah.DP != wajibSebelum.DP {
+		t.Fatalf("DP wajib berubah: %.0f -> %.0f", wajibSebelum.DP, wajibSesudah.DP)
 	}
 	if got := testdb.Status(t, tx, b.ID); got != "dp" {
 		t.Fatalf("status = %s, mau dp", got)

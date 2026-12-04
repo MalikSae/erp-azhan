@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"erp-azhan/api/internal/shared"
@@ -49,7 +50,7 @@ func Pembayaran(ctx context.Context, q Querier, bookingID int64, diterima bool, 
 	KirimAman(ctx, q, akun, n)
 }
 
-// BookingBatalJatuhTempo: booking dibatalkan otomatis karena lewat batas pelunasan.
+// BookingBatalJatuhTempo: booking dibatalkan otomatis karena lewat tenggat Booking Seat atau pelunasan.
 func BookingBatalJatuhTempo(ctx context.Context, q Querier, bookingID int64) {
 	akun, paket, _, err := infoBooking(ctx, q, bookingID)
 	if err != nil {
@@ -57,10 +58,12 @@ func BookingBatalJatuhTempo(ctx context.Context, q Querier, bookingID int64) {
 		return
 	}
 	KirimAman(ctx, q, akun, Notif{Jenis: JenisBookingBatal, Judul: "Booking dibatalkan", RefTipe: RefBooking, RefID: bookingID,
-		Isi: Gabung(paket, "Lewat batas pelunasan"), Kunci: "batal:" + strconv.FormatInt(bookingID, 10)})
+		Isi: Gabung(paket, "Lewat batas pembayaran"), Kunci: "batal:" + strconv.FormatInt(bookingID, 10)})
 }
 
-func memegangKursi(status string) bool { return status == "dp" || status == "lunas" }
+func memegangKursi(status string) bool {
+	return status == "dp" || status == "booking_seat" || status == "lunas"
+}
 
 // StatusBooking: dipanggil saat status booking berubah dari dari ke ke. Lunas memberi tahu pemilik
 // booking; naik ke dp/lunas pertama kali memberi tahu agen perekrut tiap jamaah ("Jamaah baru").
@@ -173,14 +176,15 @@ func Pencairan(ctx context.Context, q Querier, pencairanID int64, diproses bool)
 
 // KomisiBatal: dipanggil sebelum komisi aktif sebuah booking dibatalkan. Satu notifikasi per penerima
 // per jamaah. Cashback tidak diberitahukan.
-func KomisiBatal(ctx context.Context, q Querier, bookingID int64) {
+// jenis kosong = semua jenis (selain cashback).
+func KomisiBatal(ctx context.Context, q Querier, bookingID int64, jenis ...string) {
 	_, err := q.ExecContext(ctx, `INSERT INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe)
 		SELECT t.akun_penerima_id, ?, 'Komisi batal', LEFT(CONCAT(?, FORMAT(SUM(t.nominal), 0, 'id_ID'), ' · ', MAX(j.nama_lengkap)), 300), ?
 		FROM transaksi_komisi t
 		JOIN booking_pax bp ON bp.id = t.booking_pax_id
 		JOIN jamaah j ON j.id = bp.jamaah_id
-		WHERE t.booking_id = ? AND t.dibatalkan_at IS NULL AND t.jenis <> 'cashback'
-		GROUP BY t.akun_penerima_id, t.booking_pax_id`, JenisKomisiBatal, "Rp", RefDompet, bookingID)
+		WHERE t.booking_id = ? AND t.dibatalkan_at IS NULL AND t.jenis <> 'cashback' AND (? = '' OR FIND_IN_SET(t.jenis, ?))
+		GROUP BY t.akun_penerima_id, t.booking_pax_id`, JenisKomisiBatal, "Rp", RefDompet, bookingID, strings.Join(jenis, ","), strings.Join(jenis, ","))
 	catat("komisi batal", err)
 }
 
@@ -252,4 +256,17 @@ func ProspekBaru(ctx context.Context, q Execer, bookingID int64) {
 		  AND (b.dibuat_oleh_agen_akun_id IS NULL OR b.dibuat_oleh_agen_akun_id <> a.upline_akun_id)`,
 		JenisProspekBaru, RefAgen, bookingID)
 	catat("prospek baru", err)
+}
+
+// KomisiLangsungTersedia: komisi langsung booking ini baru tercatat saat DP dan langsung bisa dicairkan (ADR 0008).
+// Kunci sama dengan pengingat harian komisi tersedia, jadi tiap baris komisi hanya diberitahukan sekali.
+func KomisiLangsungTersedia(ctx context.Context, q Querier, bookingID int64) {
+	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, kunci)
+		SELECT t.akun_penerima_id, ?, 'Komisi tersedia', LEFT(CONCAT('Rp', FORMAT(t.nominal, 0, 'id_ID'), ' · ', j.nama_lengkap), 300), ?,
+		       CONCAT('komisi:', t.id)
+		FROM transaksi_komisi t
+		JOIN jamaah j ON j.id = t.jamaah_sumber_id
+		WHERE t.booking_id = ? AND t.jenis = 'langsung' AND t.dibatalkan_at IS NULL`,
+		JenisKomisiTersedia, RefDompet, bookingID)
+	catat("komisi langsung tersedia", err)
 }

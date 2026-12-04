@@ -773,21 +773,21 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// runPelunasanExpiry membatalkan booking dp yang melewati tenggat lunas dan memberi tahu pemiliknya. Hari tenggat masih
+// runPelunasanExpiry membatalkan self-booking yang melewati tenggat Booking Seat atau pelunasan dan memberi tahu pemiliknya. Hari tenggat masih
 // termasuk; pembayaran yang sudah masuk tidak disentuh (urusan keuangan ditangani manual). Dimatikan dengan
 // PELUNASAN_AUTO_BATAL=false.
 func runPelunasanExpiry(repo *booking.Repository, db *sql.DB) {
 	jalan := func() {
-		ids, err := repo.BatalkanLewatBatasPelunasan(context.Background(), time.Now())
+		ids, err := repo.BatalkanLewatTenggat(context.Background(), time.Now())
 		if err != nil {
-			log.Printf("[WARN] Gagal membatalkan booking lewat batas pelunasan: %v", err)
+			log.Printf("[WARN] Gagal membatalkan booking lewat tenggat: %v", err)
 			return
 		}
 		for _, id := range ids {
 			notifikasi.BookingBatalJatuhTempo(context.Background(), db, id)
 		}
 		if len(ids) > 0 {
-			log.Printf("[INFO] Booking dibatalkan karena lewat batas pelunasan: %v", ids)
+			log.Printf("[INFO] Booking dibatalkan karena lewat tenggat: %v", ids)
 		}
 	}
 	jalan()

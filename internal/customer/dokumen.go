@@ -168,7 +168,7 @@ type kirimDokumenRequest struct {
 // dokumen_lengkap dan siap_berangkat adalah status lama sesudah lunas.
 func bolehUnggahDokumen(statusBooking string) bool {
 	switch statusBooking {
-	case "dp", "lunas", "dokumen_lengkap", "siap_berangkat":
+	case "dp", "booking_seat", "lunas", "dokumen_lengkap", "siap_berangkat":
 		return true
 	}
 	return false

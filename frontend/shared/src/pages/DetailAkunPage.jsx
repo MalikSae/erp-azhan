@@ -35,6 +35,7 @@ const STATUS_BOOKING = {
   draft: { label: 'Draft', variant: 'warning' },
   baru: { label: 'Baru', variant: 'info' },
   dp: { label: 'DP', variant: 'warning' },
+  booking_seat: { label: 'Booking Seat', variant: 'warning' },
   lunas: { label: 'Lunas', variant: 'success' },
   batal: { label: 'Batal', variant: 'danger' },
 };

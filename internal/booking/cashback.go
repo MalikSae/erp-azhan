@@ -70,7 +70,7 @@ func bookingTagihan(ctx context.Context, q cashbackQuerier, bookingID int64, bra
 }
 
 func cashbackBisaDipakai(status string) bool {
-	return status == "baru" || status == "dp"
+	return status == "baru" || status == "dp" || status == "booking_seat"
 }
 
 // akunPemesan mengembalikan akun pemesan booking. ok false bila booking tidak punya akun pemesan.

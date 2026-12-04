@@ -1,6 +1,6 @@
 # Spek: tahap pembayaran DP, Booking Seat, Lunas dan waktu komisi
 
-Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. Belum dibangun.
+Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-komisi.md`. PR 1 (pengaturan, snapshot), PR 2 (status, tenggat), dan PR 3 (komisi) dibangun; PR 4–5 belum.
 
 ## 1. Tahap pembayaran
 
@@ -25,7 +25,7 @@ Tanggal: 3 Desember 2026. Keputusan: `docs/adr/0008-tahap-pembayaran-dan-waktu-k
 
 ### Tenggat terlewat
 - Self-booking `dp` lewat tenggat Booking Seat, atau `dp`/`booking_seat` lewat tenggat pelunasan: batal otomatis,
-  seat dilepas (perluasan `booking.BatalkanLewatBatasPelunasan`). Pembayaran menunggu verifikasi yang bila diterima
+  seat dilepas (`booking.BatalkanLewatTenggat`). Pembayaran menunggu verifikasi yang bila diterima
   memenuhi tahap: dilewati, seperti sekarang.
 - Booking admin: tidak batal otomatis; masuk pengingat admin.
 - Pengingat ke pemesan H-7 dan H-1 sebelum tiap tenggat, seperti pengingat pelunasan sekarang.

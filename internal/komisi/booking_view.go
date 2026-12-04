@@ -76,17 +76,18 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 
 	var status string
 	var jadwalID int64
-	var pertamaLunas sql.NullTime
-	var langsung, pembinaan sql.NullFloat64
+	var pertamaLunas, pertamaDP sql.NullTime
+	var langsung, pelunasan, pembinaan sql.NullFloat64
 	var dibuatID, klaimID sql.NullInt64
 	var dibuatNama, dibuatKode, klaimNama, klaimKode sql.NullString
 	err := q.QueryRowContext(ctx, `
-		SELECT b.status, b.schedule_id, b.pertama_lunas_at, b.snapshot_komisi_langsung, b.snapshot_bonus_pembinaan,
+		SELECT b.status, b.schedule_id, b.pertama_lunas_at, `+sqlPertamaDP+`, b.snapshot_komisi_langsung,
+		       b.snapshot_komisi_pelunasan, b.snapshot_bonus_pembinaan,
 		       da.id, da.nama_lengkap, da.kode_referral, ka.id, ka.nama_lengkap, ka.kode_referral
 		FROM bookings b
 		LEFT JOIN customer_accounts da ON da.id = b.dibuat_oleh_agen_akun_id
 		LEFT JOIN customer_accounts ka ON ka.id = b.agen_klaim_akun_id
-		WHERE b.id = ?`, bookingID).Scan(&status, &jadwalID, &pertamaLunas, &langsung, &pembinaan,
+		WHERE b.id = ?`, bookingID).Scan(&status, &jadwalID, &pertamaLunas, &pertamaDP, &langsung, &pelunasan, &pembinaan,
 		&dibuatID, &dibuatNama, &dibuatKode, &klaimID, &klaimNama, &klaimKode)
 	if err != nil {
 		return nil, err
@@ -107,7 +108,7 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 		JOIN customer_accounts a ON a.id = tk.akun_penerima_id
 		JOIN jamaah j ON j.id = tk.jamaah_sumber_id
 		WHERE tk.booking_id = ?
-		ORDER BY tk.booking_pax_id, FIELD(tk.jenis, 'langsung', 'pembinaan', 'repeat_order', 'cashback'), tk.id`, bookingID)
+		ORDER BY tk.booking_pax_id, FIELD(tk.jenis, 'langsung', 'pelunasan', 'pembinaan', 'repeat_order', 'cashback'), tk.id`, bookingID)
 	if err != nil {
 		return nil, fmt.Errorf("komisi: ringkasan tercatat: %w", err)
 	}
@@ -217,10 +218,11 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 		out.Komisi = append(out.Komisi, t.rincian)
 	}
 
-	// Estimasi untuk booking yang masih berjalan, per pax dan jenis, mengikuti aturan ProcessBookingLunas: pax yang
-	// komisinya sudah aktif tercatat dilewati, pengaitan admin setelah lunas pertama tidak berkomisi, dan satu komisi
-	// per jamaah per keberangkatan.
-	if status == "baru" || status == "dp" {
+	// Estimasi untuk booking yang masih berjalan, per pax dan jenis, mengikuti aturan ProcessBookingDP dan
+	// ProcessBookingLunas: pax yang komisinya sudah aktif tercatat dilewati, pengaitan admin setelah DP pertama (komisi
+	// langsung) atau lunas pertama (komisi pelunasan, bonus pembinaan) tidak berkomisi, dan satu komisi per jamaah per
+	// keberangkatan.
+	if status == "baru" || status == "dp" || status == "booking_seat" {
 		type paxJenis struct {
 			paxID int64
 			jenis string
@@ -248,17 +250,24 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 			if !p.aktif || p.infant || p.Agen == nil {
 				continue
 			}
-			if pertamaLunas.Valid {
-				setelah, err := dikaitkanSetelah(ctx, q, p.JamaahID, pertamaLunas.Time)
-				if err != nil {
+			setelahDP, err := dikaitkanSesudah(ctx, q, p.JamaahID, pertamaDP)
+			if err != nil {
+				return nil, err
+			}
+			setelahLunas, err := dikaitkanSesudah(ctx, q, p.JamaahID, pertamaLunas)
+			if err != nil {
+				return nil, err
+			}
+			if p.agenAktif && positive(langsung) && !setelahDP {
+				if err := tambah(p, p.Agen, JenisLangsung, langsung.Float64); err != nil {
 					return nil, err
 				}
-				if setelah {
-					continue
-				}
 			}
-			if p.agenAktif && positive(langsung) {
-				if err := tambah(p, p.Agen, JenisLangsung, langsung.Float64); err != nil {
+			if setelahLunas {
+				continue
+			}
+			if p.agenAktif && positive(pelunasan) {
+				if err := tambah(p, p.Agen, JenisPelunasan, pelunasan.Float64); err != nil {
 					return nil, err
 				}
 			}
@@ -283,4 +292,12 @@ func RingkasanBooking(ctx context.Context, q querier, bookingID int64, lihatNomi
 		out.Total = &total
 	}
 	return out, nil
+}
+
+// dikaitkanSesudah: dikaitkanSetelah untuk waktu yang boleh kosong (belum pernah DP/lunas = belum ada batas).
+func dikaitkanSesudah(ctx context.Context, q querier, jamaahID int64, t sql.NullTime) (bool, error) {
+	if !t.Valid {
+		return false, nil
+	}
+	return dikaitkanSetelah(ctx, q, jamaahID, t.Time)
 }

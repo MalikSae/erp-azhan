@@ -37,23 +37,45 @@ func SnapshotKetentuanBayar(ctx context.Context, tx execer, bookingID int64) err
 	return nil
 }
 
-// RequiredBookingDP uses checkout snapshots, and current terms only for legacy
-// administrative bookings which do not yet have a checkout record.
-func RequiredBookingDP(ctx context.Context, q rowQuerier, bookingID int64, total float64) (float64, error) {
-	var dp float64
-	var full bool
+// TahapBayar: nominal wajib per tahap untuk satu booking (total, bukan per pax), ADR 0008.
+// DP = pembayaran pertama minimal; BookingSeat = batas masuk status booking_seat. Keduanya dibatasi total.
+type TahapBayar struct {
+	DP          float64
+	BookingSeat float64
+}
+
+// TahapBayarBooking menghitung nominal wajib DP dan Booking Seat booking dari snapshot (checkout self-booking, lalu
+// snapshot booking), dan nilai kategori/brand saat ini hanya untuk booking lama tanpa snapshot. Booking yang dibuat
+// pada atau setelah tenggat Booking Seat wajib Booking Seat di pembayaran pertama; pada atau setelah tenggat
+// pelunasan (atau checkout wajib lunas) wajib lunas.
+func TahapBayarBooking(ctx context.Context, q rowQuerier, bookingID int64, total float64) (TahapBayar, error) {
+	var dp, seat float64
+	var full, lewatSeat, lewatLunas bool
 	var count int
-	// Urutan: snapshot checkout self-booking, snapshot DP booking (MP-02), lalu nilai
-	// kategori paket/brand saat ini hanya untuk booking lama tanpa snapshot.
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(c.dp_per_pax,b.dp_per_pax,pc.minimal_dp,br.minimal_dp,0),COALESCE(c.full_payment,FALSE),
+	err := q.QueryRowContext(ctx, `SELECT COALESCE(c.dp_per_pax,b.dp_per_pax,pc.minimal_dp,br.minimal_dp,0),
+ COALESCE(b.booking_seat_per_pax,pc.minimal_booking_seat,br.minimal_booking_seat,0),
+ COALESCE(c.full_payment,FALSE),
+ COALESCE(b.tenggat_booking_seat <= DATE(b.created_at),FALSE),
+ COALESCE(COALESCE(b.tenggat_pelunasan,DATE(c.due_at)) <= DATE(b.created_at),FALSE),
  (SELECT COUNT(*) FROM booking_pax p WHERE p.booking_id=b.id AND p.counts_for_seat=TRUE AND p.pax_status='aktif')
  FROM bookings b JOIN schedules s ON s.id=b.schedule_id JOIN brands br ON br.id=s.brand_id
- LEFT JOIN package_categories pc ON pc.id=s.category_id LEFT JOIN booking_checkout c ON c.booking_id=b.id WHERE b.id=?`, bookingID).Scan(&dp, &full, &count)
+ LEFT JOIN package_categories pc ON pc.id=s.category_id LEFT JOIN booking_checkout c ON c.booking_id=b.id WHERE b.id=?`, bookingID).
+		Scan(&dp, &seat, &full, &lewatSeat, &lewatLunas, &count)
 	if err != nil {
-		return 0, err
+		return TahapBayar{}, err
 	}
-	if full {
-		return total, nil
+	if full || lewatLunas {
+		return TahapBayar{DP: total, BookingSeat: total}, nil
 	}
-	return math.Max(0, math.Min(total, dp*float64(count))), nil
+	batas := func(v float64) float64 { return math.Max(0, math.Min(total, v*float64(count))) }
+	t := TahapBayar{DP: batas(dp), BookingSeat: batas(seat)}
+	// Booking Seat tidak pernah di bawah DP: status booking_seat selalu berarti DP sudah tercapai.
+	if t.BookingSeat < t.DP {
+		t.BookingSeat = t.DP
+	}
+	// Tahap Booking Seat yang sama dengan total dilewati, jadi aturan terlambat tidak berlaku.
+	if lewatSeat && t.BookingSeat < total {
+		t.DP = t.BookingSeat
+	}
+	return t, nil
 }

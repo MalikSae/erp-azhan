@@ -187,6 +187,7 @@ export default function DetailAgenPage({ showBrandColumn = false, atas = null, c
           <MetaBox title="Komisi & Saldo" subtitle="Total komisi per jenis" icon={<Wallet size={16} strokeWidth={1.75} className="text-neutral-700" />}>
             <div className="space-y-2">
               <Row label="Total komisi langsung">{money(agen.total_per_jenis.langsung)}</Row>
+              <Row label="Total komisi pelunasan">{money(agen.total_per_jenis.pelunasan)}</Row>
               <Row label="Total bonus pembinaan">{money(agen.total_per_jenis.pembinaan)}</Row>
             </div>
             <Link to={`/agen/komisi?agen_id=${agen.akun_id}`} className="inline-block text-sm font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900">

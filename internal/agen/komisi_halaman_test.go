@@ -14,7 +14,8 @@ func TestDaftarKomisiPaginasiRingkasanDanBatal(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	ctx := context.Background()
 	sched, brand := testdb.Schedule(t, tx, testdb.ScheduleOpts{
-		KomisiLangsung: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
+		// Komisi pelunasan: tertahan sampai H+3 berangkat (komisi langsung langsung tersedia, ADR 0008).
+		KomisiLangsung: rp(0), KomisiPelunasan: rp(1_000_000), BonusPembinaan: rp(300_000), BerangkatTanggal: "2099-01-01",
 	})
 	adam := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Adam", StatusAgen: "aktif"})
 	nuh := testdb.NewAkun(t, tx, brand, testdb.AkunOpts{Nama: "Nuh", StatusAgen: "aktif", Upline: adam})
@@ -35,7 +36,7 @@ func TestDaftarKomisiPaginasiRingkasanDanBatal(t *testing.T) {
 	f := KomisiFilter{BrandID: &brand, PenerimaID: nuh}
 	r, err := ringkasanKomisi(ctx, tx, f)
 	must(t, "ringkasan", err)
-	if r.Jumlah != 2 || r.Total != 2_000_000 || r.Matang != 0 || r.BelumMatang != 2_000_000 {
+	if r.Jumlah != 2 || r.Total != 2_000_000 || r.Matang != 0 || r.BelumMatang != 2_000_000 { // komisi langsung tersedia sejak tercatat
 		t.Fatalf("ringkasan awal = %+v", r)
 	}
 	// Halaman berisi satu baris, ringkasan tetap menghitung semuanya.
@@ -85,8 +86,11 @@ func TestDaftarKomisiPaginasiRingkasanDanBatal(t *testing.T) {
 
 	tot, err := totalPerJenis(ctx, tx, nuh)
 	must(t, "total per jenis", err)
-	if tot.Langsung != 1_000_000 {
-		t.Fatalf("total langsung Nuh = %.0f, want 1000000", tot.Langsung)
+	if tot.Pelunasan != 1_000_000 {
+		t.Fatalf("total pelunasan Nuh = %.0f, want 1000000", tot.Pelunasan)
+	}
+	if per, err := listKomisi(ctx, tx, KomisiFilter{PenerimaID: nuh, Jenis: komisi.JenisPelunasan}); err != nil || len(per) != 1 || per[0].Jenis != komisi.JenisPelunasan {
+		t.Fatalf("filter jenis pelunasan = %+v err=%v", per, err)
 	}
 	// Portal agen tidak menerima baris batal walau memintanya.
 	portal, err := listKomisi(ctx, tx, KomisiFilter{PenerimaID: nuh})

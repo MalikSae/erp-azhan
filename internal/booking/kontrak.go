@@ -9,7 +9,7 @@ import (
 // tidak ditulis ulang di luar modul booking.
 
 // SQLStatusAktif: syarat booking aktif (baru, dp, lunas) untuk tabel bookings beralias b.
-const SQLStatusAktif = `b.status IN ('baru','dp','lunas')`
+const SQLStatusAktif = `b.status IN ('baru','dp','booking_seat','lunas')`
 
 type rowQuerier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row

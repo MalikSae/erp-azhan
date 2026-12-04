@@ -200,7 +200,7 @@ func paxChannel(ctx context.Context, q querier, brandID *int64) (PaxChannel, err
 		JOIN brands br ON br.id = s.brand_id
 		LEFT JOIN jamaah j ON j.id = bp.jamaah_id
 		WHERE bp.pax_status = 'aktif'
-		  AND b.status IN ('dp', 'lunas')
+		  AND b.status IN ('dp', 'booking_seat', 'lunas')
 		  AND DATE(bp.created_at) BETWEEN CURDATE() - INTERVAL ? DAY AND CURDATE()`
 	args := []any{periodeHari - 1, 2*periodeHari - 1}
 	if brandID != nil {
@@ -274,7 +274,7 @@ func seatTerisi(ctx context.Context, q querier, brandID *int64) ([]SeatJadwal, e
 		       DATE_FORMAT(s.berangkat_tanggal, '%Y-%m-%d'), DATEDIFF(s.berangkat_tanggal, CURDATE()),
 		       s.seat_total, s.seat_sisa,
 		       (SELECT COUNT(*) FROM booking_pax bp JOIN bookings b ON b.id = bp.booking_id
-		         WHERE b.schedule_id = s.id AND b.status IN ('dp', 'lunas')
+		         WHERE b.schedule_id = s.id AND b.status IN ('dp', 'booking_seat', 'lunas')
 		           AND bp.pax_status = 'aktif' AND bp.pax_type = 'reguler')
 		FROM schedules s
 		JOIN brands br ON br.id = s.brand_id

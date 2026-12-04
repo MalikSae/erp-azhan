@@ -110,36 +110,52 @@ func holdSeat(ctx context.Context, db Execer, now time.Time) error {
 	return err
 }
 
-// pelunasan: booking dp dengan sisa tagihan yang batas pelunasannya 7 hari atau 1 hari lagi. Booking yang tidak lunas
-// sampai batas itu dibatalkan otomatis, jadi pengingat terakhir datang sehari sebelumnya. Batas diambil dari checkout
-// booking; booking tanpa checkout memakai tanggal berangkat dikurangi batas pelunasan brand.
+// pelunasan: pengingat ke pemesan 7 hari dan 1 hari sebelum tiap tenggat bayar (ADR 0008). Booking self-booking yang
+// tidak memenuhi tahap sampai tenggat dibatalkan otomatis, jadi pengingat terakhir datang sehari sebelumnya.
+//   - Booking Seat: booking dp yang tenggat Booking Seat-nya dekat dan Booking Seat di bawah total.
+//   - Pelunasan: booking dp/booking_seat dengan sisa tagihan. Batas dari snapshot booking, lalu checkout, lalu tanggal
+//     berangkat dikurangi batas pelunasan brand (booking lama).
 func pelunasan(ctx context.Context, db Execer, hari string) error {
+	terbayar := `COALESCE((SELECT SUM(p.jumlah) FROM payments p WHERE p.booking_id = b.id AND p.status = 'confirmed'), 0)`
+	seatPax := `(SELECT COUNT(*) FROM booking_pax bp WHERE bp.booking_id = b.id AND bp.counts_for_seat = TRUE AND bp.pax_status = 'aktif')`
 	for _, h := range []struct {
-		hari  int
-		judul string
-		kunci string // H-7 memakai kunci lama, supaya pengingat yang sudah terkirim tidak terkirim dua kali
-	}{{7, "Pelunasan H-7", "pelunasan:"}, {1, "Pelunasan besok", "pelunasan-besok:"}} {
+		hari   int
+		judul  string
+		kunci  string // H-7 pelunasan memakai kunci lama, supaya pengingat yang sudah terkirim tidak terkirim dua kali
+		status string
+		batas  string
+		target string // nominal yang harus tercapai sampai batas
+		awal   string
+	}{
+		{7, "Booking Seat H-7", "booking-seat:", "b.status = 'dp'", "b.tenggat_booking_seat",
+			"IF(b.booking_seat_per_pax * " + seatPax + " < b.total_harga, b.booking_seat_per_pax * " + seatPax + ", 0)", "Kurang Rp"},
+		{1, "Booking Seat besok", "booking-seat-besok:", "b.status = 'dp'", "b.tenggat_booking_seat",
+			"IF(b.booking_seat_per_pax * " + seatPax + " < b.total_harga, b.booking_seat_per_pax * " + seatPax + ", 0)", "Kurang Rp"},
+		{7, "Pelunasan H-7", "pelunasan:", "b.status IN ('dp','booking_seat')", sqlBatasPelunasan, "b.total_harga", "Sisa Rp"},
+		{1, "Pelunasan besok", "pelunasan-besok:", "b.status IN ('dp','booking_seat')", sqlBatasPelunasan, "b.total_harga", "Sisa Rp"},
+	} {
 		_, err := db.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, ref_id, kunci)
-			SELECT x.akun, ?, ?, LEFT(CONCAT('Sisa Rp', FORMAT(x.sisa, 0, 'id_ID'), ' · ', x.paket), 300), ?, x.id,
+			SELECT x.akun, ?, ?, LEFT(CONCAT(?, FORMAT(x.sisa, 0, 'id_ID'), ' · ', x.paket), 300), ?, x.id,
 			       CONCAT(?, x.id, ':', x.batas)
 			FROM (
-				SELECT b.id, b.customer_account_id AS akun, s.jadwal_nama AS paket,
-				       COALESCE(DATE(c.due_at), DATE_SUB(s.berangkat_tanggal, INTERVAL br.batas_pelunasan_hari DAY)) AS batas,
-				       COALESCE(b.total_harga, 0) - COALESCE((SELECT SUM(p.jumlah) FROM payments p WHERE p.booking_id = b.id AND p.status = 'confirmed'), 0) AS sisa
+				SELECT b.id, b.customer_account_id AS akun, s.jadwal_nama AS paket, `+h.batas+` AS batas,
+				       COALESCE(`+h.target+`, 0) - `+terbayar+` AS sisa
 				FROM bookings b
 				JOIN schedules s ON s.id = b.schedule_id
 				JOIN brands br ON br.id = s.brand_id
 				LEFT JOIN booking_checkout c ON c.booking_id = b.id
-				WHERE b.status = 'dp' AND b.customer_account_id IS NOT NULL
+				WHERE `+h.status+` AND b.customer_account_id IS NOT NULL
 			) x
 			WHERE x.sisa > 0 AND x.batas = DATE_ADD(?, INTERVAL ? DAY)`,
-			JenisPelunasan, h.judul, RefBooking, h.kunci, hari, h.hari)
+			JenisPelunasan, h.judul, h.awal, RefBooking, h.kunci, hari, h.hari)
 		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
+const sqlBatasPelunasan = `COALESCE(b.tenggat_pelunasan, DATE(c.due_at), DATE_SUB(s.berangkat_tanggal, INTERVAL br.batas_pelunasan_hari DAY))`
 
 // berangkat: booking dp/lunas yang berangkat 7 hari lagi atau besok.
 func berangkat(ctx context.Context, db Execer, hari string) error {
@@ -151,7 +167,7 @@ func berangkat(ctx context.Context, db Execer, hari string) error {
 			SELECT b.customer_account_id, ?, ?, LEFT(CONCAT(s.jadwal_nama, ' · ', CONCAT(DAY(s.berangkat_tanggal), ' ', ELT(MONTH(s.berangkat_tanggal), 'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'), ' ', YEAR(s.berangkat_tanggal))), 300), ?, b.id,
 			       CONCAT('berangkat', ?, ':', b.id)
 			FROM bookings b JOIN schedules s ON s.id = b.schedule_id
-			WHERE b.status IN ('dp','lunas') AND b.customer_account_id IS NOT NULL
+			WHERE b.status IN ('dp','booking_seat','lunas') AND b.customer_account_id IS NOT NULL
 			  AND s.berangkat_tanggal = DATE_ADD(?, INTERVAL ? DAY)`,
 			JenisBerangkat, h.judul, RefPerjalanan, h.hari, hari, h.hari)
 		if err != nil {
@@ -161,8 +177,8 @@ func berangkat(ctx context.Context, db Execer, hari string) error {
 	return nil
 }
 
-// komisiTersedia: komisi aktif (bukan cashback) yang mulai bisa dicairkan, yaitu H+3 setelah tanggal
-// berangkat (komisi.SQLTersediaMulai). Jendela 3 hari menutup jeda bila server sempat mati, tanpa
+// komisiTersedia: komisi aktif (bukan cashback, bukan komisi langsung yang dikabarkan saat DP) yang mulai bisa
+// dicairkan, yaitu H+3 setelah tanggal berangkat (komisi.SQLTersediaMulai). Jendela 3 hari menutup jeda bila server sempat mati, tanpa
 // membanjiri agen dengan komisi lama. Status booking tidak disaring, sama dengan saldo (komisi.HitungSaldo):
 // booking yang dibatalkan setelah lunas tetap memberi komisi (K20), sedangkan turun dari lunas membatalkan
 // komisinya lewat dibatalkan_at. Jendela ditulis sebagai tanggal berangkat H-6..H-3 agar idx_schedules_berangkat terpakai.
@@ -175,7 +191,7 @@ func komisiTersedia(ctx context.Context, db Execer, hari string) error {
 		JOIN schedules s ON s.id = b.schedule_id
 		JOIN booking_pax bp ON bp.id = t.booking_pax_id
 		JOIN jamaah j ON j.id = bp.jamaah_id
-		WHERE t.dibatalkan_at IS NULL AND t.jenis <> 'cashback'
+		WHERE t.dibatalkan_at IS NULL AND t.jenis NOT IN ('cashback','langsung')
 		  AND s.berangkat_tanggal BETWEEN DATE_SUB(?, INTERVAL 6 DAY) AND DATE_SUB(?, INTERVAL 3 DAY)`,
 		JenisKomisiTersedia, RefDompet, hari, hari)
 	return err

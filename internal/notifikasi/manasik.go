@@ -19,7 +19,7 @@ const sqlPenerimaManasik = `
 	FROM manasik_jadwal mj
 	JOIN bookings b ON b.schedule_id = mj.schedule_id
 	JOIN booking_pax bp ON bp.booking_id = b.id
-	WHERE b.status IN ('dp','lunas') AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
+	WHERE b.status IN ('dp','booking_seat','lunas') AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant'
 	  AND b.customer_account_id IS NOT NULL %SARING%
 	UNION
 	SELECT mj.manasik_id, a.id, b.id
@@ -27,7 +27,7 @@ const sqlPenerimaManasik = `
 	JOIN bookings b ON b.schedule_id = mj.schedule_id
 	JOIN booking_pax bp ON bp.booking_id = b.id
 	JOIN customer_accounts a ON a.jamaah_id = bp.jamaah_id
-	WHERE b.status IN ('dp','lunas') AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant' %SARING%`
+	WHERE b.status IN ('dp','booking_seat','lunas') AND bp.pax_status = 'aktif' AND bp.pax_type <> 'infant' %SARING%`
 
 func kirimManasik(ctx context.Context, q Execer, jenis, judul, isi, awalanKunci, saring string, args ...any) error {
 	penerima := strings.ReplaceAll(sqlPenerimaManasik, "%SARING%", saring)

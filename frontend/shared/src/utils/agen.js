@@ -33,7 +33,7 @@ export const SEBAB_BATAL_KOMISI = {
   diskon_dihapus: 'Diskon dihapus',
   ganti_kamar: 'Tipe kamar diganti',
   layanan_ditambah: 'Layanan ditambah',
-  status_turun: 'Booking turun dari lunas',
+  status_turun: 'Status booking turun',
   penyesuaian_aturan: 'Penyesuaian aturan',
 };
 

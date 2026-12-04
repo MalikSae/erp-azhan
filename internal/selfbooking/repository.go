@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -389,17 +390,34 @@ func processBookingTx(ctx context.Context, tx *sql.Tx, brandID int64, req Bookin
 	totalMinDP := dpPerReguler * float64(regulerPaxCount)
 	// Proses bayar: DP, lalu pembayaran bertahap dengan nominal bebas, lalu lunas paling lambat H-pelunasanHari (hari
 	// itu masih termasuk). Tenggat tidak pernah lebih awal dari hari ini. Lewat tenggat tanpa lunas, booking dibatalkan
-	// otomatis (booking.BatalkanLewatBatasPelunasan).
+	// otomatis (booking.BatalkanLewatTenggat).
 	// Tenggat jatuh hari ini (mis. booking tepat di H-30) = wajib lunas: DP dibayar dalam 24 jam, jadi DP yang
 	// diverifikasi besok sudah lewat tenggat dan booking-nya langsung dibatalkan. App dan web memakai aturan yang sama.
 	hariIni := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	dueAt := depDate.AddDate(0, 0, -pelunasanHari)
+	// Tenggat dari snapshot booking (ADR 0008, nilai kategori menang atas brand): dibuat tepat sebelum langkah ini.
+	var tenggatSeat, tenggatLunas sql.NullTime
+	var seatPerPax sql.NullFloat64
+	if err := tx.QueryRowContext(ctx, `SELECT tenggat_booking_seat, tenggat_pelunasan, booking_seat_per_pax FROM bookings WHERE id=?`, bookingID).
+		Scan(&tenggatSeat, &tenggatLunas, &seatPerPax); err != nil {
+		return nil, fmt.Errorf("baca tenggat booking: %w", err)
+	}
+	if tenggatLunas.Valid {
+		dueAt = time.Date(tenggatLunas.Time.Year(), tenggatLunas.Time.Month(), tenggatLunas.Time.Day(), 0, 0, 0, 0, now.Location())
+	}
 	if dueAt.Before(hariIni) {
 		dueAt = hariIni
 	}
 	fullPayment := !dueAt.After(hariIni)
 	if fullPayment {
 		totalMinDP = totalHarga
+	} else if tenggatSeat.Valid && seatPerPax.Valid &&
+		!time.Date(tenggatSeat.Time.Year(), tenggatSeat.Time.Month(), tenggatSeat.Time.Day(), 0, 0, 0, 0, now.Location()).After(hariIni) {
+		// Dibuat pada/sesudah tenggat Booking Seat: pembayaran pertama minimal Booking Seat. Booking Seat yang
+		// mencapai total berarti tahapnya dilewati: DP tetap berlaku.
+		if seat := math.Max(dpPerReguler, seatPerPax.Float64) * float64(regulerPaxCount); seat < totalHarga {
+			totalMinDP = seat
+		}
 	}
 	if req.ExpectedTotal != nil && (*req.ExpectedTotal != totalHarga || req.ExpectedDP == nil || *req.ExpectedDP != totalMinDP) {
 		return nil, ErrQuoteChanged

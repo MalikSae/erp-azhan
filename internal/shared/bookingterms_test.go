@@ -16,6 +16,8 @@ func TestSnapshotKetentuanBayar(t *testing.T) {
 	b := testdb.NewBooking(t, tx, testdb.BookingOpts{Status: "baru", TotalHarga: 30_000_000})
 	testdb.Exec(t, tx, `UPDATE brands br JOIN schedules s ON s.brand_id = br.id
 		SET br.minimal_booking_seat = 5000000, br.batas_booking_seat_hari = 60, br.batas_pelunasan_hari = 30 WHERE s.id = ?`, b.ScheduleID)
+	testdb.Exec(t, tx, `UPDATE package_categories pc JOIN schedules s ON s.category_id = pc.id
+		SET pc.minimal_booking_seat = NULL, pc.batas_booking_seat_hari = NULL, pc.batas_pelunasan_hari = NULL WHERE s.id = ?`, b.ScheduleID)
 
 	cek := func(label, berangkat string, mauSeat float64, mauTenggatSeat, mauTenggatLunas string) {
 		t.Helper()

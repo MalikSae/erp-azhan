@@ -61,7 +61,7 @@ func TestDetailJamaahAgen(t *testing.T) {
 			t.Errorf("tahap %d = %s, mau %s", i, got, w)
 		}
 	}
-	if d.Komisi == nil || d.Komisi.Nominal != 500000 || d.Komisi.Status != "tertahan" {
+	if d.Komisi == nil || d.Komisi.Nominal != 500000 || d.Komisi.Status != "tersedia" { // komisi langsung tersedia sejak tercatat (ADR 0008)
 		t.Errorf("komisi: %+v", d.Komisi)
 	}
 	if !d.BisaLengkapi || d.WhatsAppURL != "https://wa.me/6281200001111" {
