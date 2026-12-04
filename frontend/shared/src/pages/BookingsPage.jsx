@@ -13,6 +13,8 @@ import CustomDropdown from "../components/ui/CustomDropdown";
 import Modal from "../components/ui/Modal";
 import Badge from "../components/ui/Badge";
 import ActionMenu from "../components/ui/ActionMenu";
+import { getBookingStatusMeta } from "../utils/bookingStatus";
+
 
 const formatRupiah = (angka) => {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka || 0);
@@ -44,23 +46,29 @@ const formatPaxDetail = (row) => {
   return `${reg} reguler`;
 };
 
-// Status booking memakai Badge bersama (satu gaya status, lihat Badge.jsx).
-const STATUS_BADGE = {
-  draft: { label: 'Draft', variant: 'warning' },
-  baru: { label: 'Baru', variant: 'info' },
-  dp: { label: 'DP', variant: 'warning' },
-  booking_seat: { label: 'Booking Seat', variant: 'warning' },
-  lunas: { label: 'Lunas', variant: 'success' },
-  batal: { label: 'Batal', variant: 'danger' },
-};
 
 const StatusPill = ({ status }) => {
-  const s = STATUS_BADGE[status] || { label: status || '-', variant: 'neutral' };
+  const s = getBookingStatusMeta(status);
   return <Badge variant={s.variant}>{s.label}</Badge>;
 };
 
 // Brand: titik warna + nama (gaya sama dengan daftar Paket).
+// Keterangan filter dari tautan, dengan tautan untuk menghapusnya.
+const BannerFilter = ({ children, onHapus }) => (
+  <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-body">
+    {children}
+    <button
+      type="button"
+      onClick={onHapus}
+      className="shrink-0 cursor-pointer text-xs font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900"
+    >
+      Tampilkan semua
+    </button>
+  </div>
+);
+
 const BrandChip = ({ brand, brandId }) => (
+
   <BrandLabel name={brand?.name || `Brand #${brandId}`} color={brand?.primary_color} />
 );
 
@@ -89,7 +97,8 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
   const filterScheduleId = searchParams.get('schedule') || '';
   // Tautan dari lonceng: /bookings?tenggat=lewat hanya menampilkan booking admin yang lewat tenggat bayar.
   const filterLewatTenggat = searchParams.get('tenggat') === 'lewat';
-  const clearScheduleFilter = () => setSearchParams({}, { replace: true });
+  // Filter dari tautan (paket, lewat tenggat) ada di query string; hapus semuanya.
+  const hapusFilterTautan = () => setSearchParams({}, { replace: true });
 
   useEffect(() => {
     fetchData();
@@ -307,35 +316,22 @@ export const BookingsPage = ({ showBrandColumn = false }) => {
       {error && <Alert variant="error" onClose={() => setError(null)}>{error}</Alert>}
 
       {filterScheduleId && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-body">
+        <BannerFilter onHapus={hapusFilterTautan}>
           <span className="text-neutral-700">
             Menampilkan booking untuk paket{' '}
             <span className="font-semibold text-neutral-900">
               {data.find(b => String(b.schedule_id) === filterScheduleId)?.jadwal_nama || `#${filterScheduleId}`}
             </span>
           </span>
-          <button
-            type="button"
-            onClick={clearScheduleFilter}
-            className="shrink-0 cursor-pointer text-xs font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900"
-          >
-            Tampilkan semua
-          </button>
-        </div>
+        </BannerFilter>
       )}
 
       {filterLewatTenggat && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-body">
+        <BannerFilter onHapus={hapusFilterTautan}>
           <span className="font-semibold text-neutral-900">Lewat tenggat bayar</span>
-          <button
-            type="button"
-            onClick={clearScheduleFilter}
-            className="shrink-0 cursor-pointer text-xs font-medium text-neutral-900 underline underline-offset-2 decoration-neutral-300 hover:decoration-neutral-900"
-          >
-            Tampilkan semua
-          </button>
-        </div>
+        </BannerFilter>
       )}
+
 
       {loading ? (
         <LoadingSpinner variant="card" />

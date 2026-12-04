@@ -1866,7 +1866,7 @@ func cancelSeatBlockTx(ctx context.Context, tx *sql.Tx, bookingID int64) error {
 	}
 	// Seat terkonfirmasi: jamaah yang sudah membayar tidak boleh kehilangan seat tanpa pembatalan
 	// (keputusan 11 November 2026). Pelepasan manual hanya untuk booking yang belum dibayar.
-	if seatTerkonfirmasi(status) {
+	if shared.SudahDP(status) {
 		return ErrSeatTerkonfirmasi
 	}
 	var activeRegularPax int
@@ -2103,10 +2103,6 @@ func melebihiBatasDiskon(hargaPax, totalDiskon float64) bool {
 	return totalDiskon*100 > hargaPax*BatasDiskonPersen
 }
 
-// seatTerkonfirmasi: booking yang sudah dibayar (dp, booking_seat, atau lunas) memegang seat secara tetap.
-func seatTerkonfirmasi(status string) bool {
-	return status == "dp" || status == "booking_seat" || status == "lunas"
-}
 
 // jumlahHargaPaxTx menjumlahkan harga_pax semua pax sebuah booking.
 func jumlahHargaPaxTx(ctx context.Context, tx *sql.Tx, bookingID int64) (float64, error) {

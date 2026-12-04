@@ -129,13 +129,13 @@ func (r *Repository) BatalkanLewatTenggat(ctx context.Context, now time.Time) ([
 
 // SQLLewatTenggatAdmin: kondisi booking admin (tanpa checkout) yang tenggatnya lewat hari ini dan belum memenuhi
 // tahapnya. Booking admin tidak dibatalkan otomatis; admin mendapat antrean di lonceng (ADR 0008). Tahap Booking Seat
-// memakai nominal snapshot per pax yang memakai seat, dibatasi total.
+// yang sama dengan total dilewati (shared.SQLBookingSeatBooking).
 const SQLLewatTenggatAdmin = `b.pertama_lunas_at IS NULL
 	AND NOT EXISTS (SELECT 1 FROM booking_checkout c WHERE c.booking_id = b.id)
 	AND ((b.status IN ('dp','booking_seat') AND b.tenggat_pelunasan < CURDATE())
 	  OR (b.status = 'dp' AND b.tenggat_booking_seat < CURDATE()
-	      AND b.booking_seat_per_pax * (SELECT COUNT(*) FROM booking_pax p WHERE p.booking_id = b.id
-	            AND p.counts_for_seat = TRUE AND p.pax_status = 'aktif') < COALESCE(b.total_harga, 0)))`
+	      AND ` + shared.SQLBookingSeatBooking + ` < COALESCE(b.total_harga, 0)))`
+
 
 func (r *Repository) batalkanSatu(ctx context.Context, bookingID int64, hari string) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)

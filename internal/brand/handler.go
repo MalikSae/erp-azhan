@@ -1,7 +1,9 @@
 package brand
 
 import (
+	"context"
 	"encoding/json"
+
 	"errors"
 	"io"
 	"log"
@@ -25,6 +27,13 @@ type Handler struct {
 	// aktivasiJamaah: rute Aktivasi Akun Jamaah menyala (AKTIVASI_JAMAAH_AKTIF). Dikirim ke klien publik supaya
 	// tautan Aktivasi Akun hanya tampil bila bisa dipakai.
 	aktivasiJamaah bool
+	// cekKategori: pemeriksaan urutan tahap bayar kategori milik brand (modul kategori), diisi main.
+	cekKategori func(ctx context.Context, brandID uint64, nilai shared.NilaiTahapBayar) (string, error)
+}
+
+// SetCekKategori memasang pemeriksaan tahap bayar kategori (category.Repository.TahapBayarBentrokBrand).
+func (h *Handler) SetCekKategori(cek func(ctx context.Context, brandID uint64, nilai shared.NilaiTahapBayar) (string, error)) {
+	h.cekKategori = cek
 }
 
 func NewHandler(repo *Repository) *Handler {
@@ -450,13 +459,17 @@ func (h *Handler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "DP brand melebihi harga paket yang mengikuti DP brand.")
 		return
 	}
-	if pesan, err := h.repo.TahapBayarKategoriBentrok(r.Context(), id, req); err != nil {
-		log.Printf("[ERROR] brand: %v", err)
-		shared.WriteError(w, http.StatusInternalServerError, "Gagal memeriksa ketentuan kategori.")
-		return
-	} else if pesan != "" {
-		shared.WriteError(w, http.StatusBadRequest, pesan)
-		return
+	if h.cekKategori != nil {
+		nilai := shared.NilaiTahapBayar{DP: req.MinimalDP, BookingSeat: req.MinimalBookingSeat,
+			BatasBookingSeatHari: req.BatasBookingSeatHari, BatasPelunasanHari: req.BatasPelunasanHari}
+		if pesan, err := h.cekKategori(r.Context(), id, nilai); err != nil {
+			log.Printf("[ERROR] brand: %v", err)
+			shared.WriteError(w, http.StatusInternalServerError, "Gagal memeriksa ketentuan kategori.")
+			return
+		} else if pesan != "" {
+			shared.WriteError(w, http.StatusBadRequest, pesan)
+			return
+		}
 	}
 	b, err := h.repo.Update(r.Context(), id, req, identity.GetAdminUserID(r.Context()))
 	if err != nil {
@@ -658,11 +671,12 @@ func pertahankanNominalKosong(badan []byte, req *UpdateBrandRequest, lama *Brand
 // batas pelunasan.
 func validasiTahapBayar(w http.ResponseWriter, dp float64, bookingSeat *float64, batasPelunasan int, batasBookingSeat *int) bool {
 	if *bookingSeat == 0 {
-		*bookingSeat = 5_000_000
+		*bookingSeat = shared.BookingSeatAwal
 	}
 	if *batasBookingSeat == 0 {
-		*batasBookingSeat = 60
+		*batasBookingSeat = shared.BatasBookingSeatAwal
 	}
+
 	switch {
 	case *bookingSeat <= dp:
 		shared.WriteError(w, http.StatusBadRequest, "Booking Seat harus lebih besar dari DP.")

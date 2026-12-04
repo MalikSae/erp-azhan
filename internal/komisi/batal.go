@@ -43,6 +43,10 @@ func DenganSebabBatal(ctx context.Context, sebab string) context.Context {
 	return context.WithValue(ctx, kunciSebabBatal{}, sebab)
 }
 
+// KarenaVoid: perubahan status booking ini terjadi karena pembayaran di-void. Hanya void yang membatalkan komisi
+// langsung saat booking turun di bawah DP (keputusan 2026-12-04, ADR 0008).
+func KarenaVoid(ctx context.Context) bool { return sebabBatal(ctx) == SebabVoid }
+
 func sebabBatal(ctx context.Context) string {
 	if s, ok := ctx.Value(kunciSebabBatal{}).(string); ok && s != "" {
 		return s
@@ -92,8 +96,9 @@ var OnBookingTurunDariLunas = func(ctx context.Context, tx *sql.Tx, bookingID in
 	return batalkanKomisiJenisTx(ctx, tx, bookingID, JenisPelunasan, JenisPembinaan, JenisRepeatOrder, JenisCashback)
 }
 
-// OnBookingTurunDariDP dipanggil saat booking turun ke 'baru' (pembayaran di-void atau ditolak sehingga terbayar di
-// bawah DP): semua komisi booking batal, termasuk komisi langsung. Saldo agen boleh negatif (ADR 0008).
+// OnBookingTurunDariDP dipanggil saat booking turun ke 'baru' karena pembayaran di-void sehingga terbayar di bawah DP:
+// semua komisi booking batal, termasuk komisi langsung. Saldo agen boleh negatif (ADR 0008).
+
 var OnBookingTurunDariDP = BatalkanKomisiBookingTx
 
 // kunciPenerimaKomisiBookingTx mengunci baris komisi aktif sebuah booking, lalu baris akun tiap penerimanya

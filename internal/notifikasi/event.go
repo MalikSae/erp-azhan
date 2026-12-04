@@ -61,9 +61,6 @@ func BookingBatalJatuhTempo(ctx context.Context, q Querier, bookingID int64) {
 		Isi: Gabung(paket, "Lewat batas pembayaran"), Kunci: "batal:" + strconv.FormatInt(bookingID, 10)})
 }
 
-func memegangKursi(status string) bool {
-	return status == "dp" || status == "booking_seat" || status == "lunas"
-}
 
 // StatusBooking: dipanggil saat status booking berubah dari dari ke ke. Lunas memberi tahu pemilik
 // booking; naik ke dp/lunas pertama kali memberi tahu agen perekrut tiap jamaah ("Jamaah baru").
@@ -80,7 +77,7 @@ func StatusBooking(ctx context.Context, q Querier, bookingID int64, dari, ke str
 		KirimAman(ctx, q, akun, Notif{Jenis: JenisBookingLunas, Judul: "Booking lunas", RefTipe: RefBooking, RefID: bookingID,
 			Isi: Gabung(paket, Tanggal(berangkat))})
 	}
-	if memegangKursi(ke) && !memegangKursi(dari) {
+	if shared.SudahDP(ke) && !shared.SudahDP(dari) {
 		_, err := q.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, kunci)
 			SELECT j.upline_akun_id, ?, 'Jamaah baru', LEFT(CONCAT(j.nama_lengkap, ' · ', ?), 300), ?, CONCAT('referral:', bp.id)
 			FROM booking_pax bp

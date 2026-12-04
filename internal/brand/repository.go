@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"erp-azhan/api/internal/shared"
+
 )
 
 var ErrNotFound = errors.New("brand tidak ditemukan")
@@ -254,34 +256,35 @@ func (r *Repository) Delete(ctx context.Context, id uint64) error {
 	return nil
 }
 
-// TahapBayarKategoriBentrok: nilai brand baru tidak boleh membuat kategori brand ini (yang mengisi sebagian nilai
-// sendiri) melanggar Booking Seat > DP atau batas Booking Seat > batas pelunasan (ADR 0008, aturan sama dengan
-// category.tahapBayarBentrokTx). Mengembalikan pesan untuk pengguna, atau string kosong bila aman.
-func (r *Repository) TahapBayarKategoriBentrok(ctx context.Context, id uint64, req UpdateBrandRequest) (string, error) {
-	return tahapBayarKategoriBentrok(ctx, r.db, id, req)
+// NilaiTahapBayarBrand membaca nilai tahap bayar brand yang disebut (urutan tidak dijamin), untuk modul kategori yang
+// memeriksa nilai efektifnya (ADR 0008). q boleh transaksi pemanggil.
+func NilaiTahapBayarBrand(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, ids []int64) ([]shared.NilaiTahapBayar, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := q.QueryContext(ctx, `SELECT minimal_dp, minimal_booking_seat, batas_booking_seat_hari, batas_pelunasan_hari
+		FROM brands WHERE id IN (?`+strings.Repeat(",?", len(ids)-1)+`)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("brand: baca tahap bayar: %w", err)
+	}
+	defer rows.Close()
+	var out []shared.NilaiTahapBayar
+	for rows.Next() {
+		var n shared.NilaiTahapBayar
+		if err := rows.Scan(&n.DP, &n.BookingSeat, &n.BatasBookingSeatHari, &n.BatasPelunasanHari); err != nil {
+			return nil, fmt.Errorf("brand: baca tahap bayar: %w", err)
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
 }
 
-func tahapBayarKategoriBentrok(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, id uint64, req UpdateBrandRequest) (string, error) {
-	var seatRendah, batasTerbalik bool
-	err := q.QueryRowContext(ctx, `
-		SELECT COALESCE(MAX(COALESCE(pc.minimal_booking_seat, ?) <= COALESCE(pc.minimal_dp, ?)), FALSE),
-		       COALESCE(MAX(COALESCE(pc.batas_booking_seat_hari, ?) <= COALESCE(pc.batas_pelunasan_hari, ?)), FALSE)
-		FROM category_brands cb JOIN package_categories pc ON pc.id = cb.category_id
-		WHERE cb.brand_id = ?`,
-		req.MinimalBookingSeat, req.MinimalDP, req.BatasBookingSeatHari, req.BatasPelunasanHari, id).Scan(&seatRendah, &batasTerbalik)
-	if err != nil {
-		return "", err
-	}
-	if seatRendah {
-		return "Booking Seat kategori harus lebih besar dari DP.", nil
-	}
-	if batasTerbalik {
-		return "Batas Booking Seat kategori harus lebih awal dari batas pelunasan.", nil
-	}
-	return "", nil
-}
 
 func (r *Repository) ValidateMinimalDP(ctx context.Context, id uint64, dp float64) (bool, error) {
 	var invalid int

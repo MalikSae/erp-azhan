@@ -64,11 +64,18 @@ func TahapBayarBooking(ctx context.Context, q rowQuerier, bookingID int64, total
 	if err != nil {
 		return TahapBayar{}, err
 	}
-	if full || lewatLunas {
-		return TahapBayar{DP: total, BookingSeat: total}, nil
+	return HitungTahapBayar(dp, seat, count, total, lewatSeat, full || lewatLunas), nil
+}
+
+// HitungTahapBayar: aturan nominal tahap dari nilai per pax (ADR 0008), satu-satunya tempat rumus ini di Go.
+// pax = jamaah pemakai seat; lewatSeat = booking dibuat pada atau setelah tenggat Booking Seat; wajibLunas = checkout
+// wajib lunas atau booking dibuat pada atau setelah tenggat pelunasan.
+func HitungTahapBayar(dpPerPax, seatPerPax float64, pax int, total float64, lewatSeat, wajibLunas bool) TahapBayar {
+	if wajibLunas {
+		return TahapBayar{DP: total, BookingSeat: total}
 	}
-	batas := func(v float64) float64 { return math.Max(0, math.Min(total, v*float64(count))) }
-	t := TahapBayar{DP: batas(dp), BookingSeat: batas(seat)}
+	batas := func(v float64) float64 { return math.Max(0, math.Min(total, v*float64(pax))) }
+	t := TahapBayar{DP: batas(dpPerPax), BookingSeat: batas(seatPerPax)}
 	// Booking Seat tidak pernah di bawah DP: status booking_seat selalu berarti DP sudah tercapai.
 	if t.BookingSeat < t.DP {
 		t.BookingSeat = t.DP
@@ -77,5 +84,13 @@ func TahapBayarBooking(ctx context.Context, q rowQuerier, bookingID int64, total
 	if lewatSeat && t.BookingSeat < total {
 		t.DP = t.BookingSeat
 	}
-	return t, nil
+	return t
 }
+
+// SQLPaxSeatBooking: jumlah jamaah pemakai seat yang aktif pada booking beralias b.
+const SQLPaxSeatBooking = `(SELECT COUNT(*) FROM booking_pax p WHERE p.booking_id = b.id AND p.counts_for_seat = TRUE AND p.pax_status = 'aktif')`
+
+// SQLBookingSeatBooking: nominal Booking Seat booking beralias b dari snapshot, versi SQL HitungTahapBayar:
+// maks(Booking Seat, DP) per pax dikali jamaah pemakai seat, dibatasi total.
+const SQLBookingSeatBooking = `LEAST(COALESCE(b.total_harga, 0), GREATEST(COALESCE(b.booking_seat_per_pax, 0), COALESCE(b.dp_per_pax, 0)) * ` + SQLPaxSeatBooking + `)`
+

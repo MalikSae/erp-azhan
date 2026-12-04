@@ -170,16 +170,10 @@ func scanOrder(row interface{ Scan(...any) error }) (*orderSummary, int, error) 
 	// Reservasi aktif = kursi masih ditahan dan belum lewat batas.
 	holdActive := blocked && (hold.Valid == false || hold.Time.After(now))
 	o.Expired = o.Status == "baru" && !holdActive
-	o.MinimalDP = o.TotalHarga
 	o.DPPerPax = dpPerPax
-	o.MinimalBookingSeat = o.TotalHarga
-	if !o.FullPayment && !lewatLunas {
-		o.MinimalDP = minFloat(o.TotalHarga, dpPerPax*float64(o.SeatCount))
-		o.MinimalBookingSeat = minFloat(o.TotalHarga, maxFloat(seatPerPax, dpPerPax)*float64(o.SeatCount))
-		if lewatSeat && o.MinimalBookingSeat < o.TotalHarga {
-			o.MinimalDP = o.MinimalBookingSeat
-		}
-	}
+	tahap := shared.HitungTahapBayar(dpPerPax, seatPerPax, o.SeatCount, o.TotalHarga, lewatSeat, o.FullPayment || lewatLunas)
+	o.MinimalDP, o.MinimalBookingSeat = tahap.DP, tahap.BookingSeat
+
 	o.Sisa = maxFloat(0, o.TotalHarga-o.Terbayar)
 
 	switch {

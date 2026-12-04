@@ -1,7 +1,7 @@
 # 0008. Tahap pembayaran DP, Booking Seat, Lunas dan waktu komisi
 
 Tanggal: 3 Desember 2026
-Status: diterima; ERP dibangun 4 Desember 2026 (PR 1–3), web dan app belum. Spek: `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`.
+Status: diterima; ERP, web, dan app dibangun 4 Desember 2026 (erp #140 dan #141, web #111, app #59). Spek: `docs/spek/SPEK-SKEMA-DP-KOMISI-2026-12-03.md`.
 
 ## Konteks
 
@@ -32,7 +32,9 @@ Pemilik proyek menetapkan skema baru:
 7. Komisi langsung tercatat saat pembayaran pertama yang membuat booking minimal DP terkonfirmasi, dengan penerima
    saat itu, dan langsung bisa dicairkan.
 8. Komisi langsung tidak ditarik saat booking batal (DP tidak dikembalikan). Komisi langsung batal hanya bila booking
-   turun di bawah DP karena pembayaran di-void atau ditolak; saldo agen boleh negatif.
+   turun di bawah DP karena pembayaran di-void (penolakan pembayaran tidak menurunkan status); turun karena total naik,
+   misalnya ganti kamar, tidak membatalkannya (keputusan 4 Desember 2026). Saldo agen boleh negatif.
+
 9. Komisi pelunasan dan bonus pembinaan tercatat saat lunas dengan penerima saat itu, bisa dicairkan H+3 berangkat,
    dan batal bila booking turun dari lunas (aturan lunas terakhir tetap untuk dua jenis ini).
 10. Upline diganti di antara DP dan lunas: komisi langsung tetap milik penerima saat DP; komisi pelunasan ke upline

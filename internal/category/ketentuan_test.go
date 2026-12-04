@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"erp-azhan/api/internal/shared"
 	"erp-azhan/api/internal/testdb"
 )
+
 
 func nominal(v float64) *float64 { return &v }
 func hari(v int) *int            { return &v }
@@ -136,5 +138,33 @@ func TestTahapBayarBentrok(t *testing.T) {
 	}
 	if got, _ := tahapBayarBentrokTx(ctx, tx, KetentuanPaket{MinimalDP: nominal(5_000_000), MinimalBookingSeat: nominal(5_000_000)}, nil); got != "Booking Seat harus lebih besar dari DP." {
 		t.Fatalf("tanpa brand: dapat %q", got)
+	}
+}
+
+// Nilai brand baru tidak boleh membuat kategori brand itu melanggar urutan tahap bayar (ADR 0008). Dipanggil modul
+// brand.
+func TestTahapBayarBentrokBrand(t *testing.T) {
+	_, tx := testdb.Tx(t)
+	ctx := context.Background()
+	_, brandID := testdb.Schedule(t, tx, testdb.ScheduleOpts{BerangkatTanggal: "2099-01-01"})
+	testdb.Exec(t, tx, `INSERT INTO package_categories (name, slug, minimal_booking_seat, batas_pelunasan_hari) VALUES ('Uji Tahap', 'uji-tahap-bayar', 4000000, 40)`)
+	testdb.Exec(t, tx, `INSERT INTO category_brands (category_id, brand_id) SELECT id, ? FROM package_categories WHERE slug='uji-tahap-bayar'`, brandID)
+	for _, tc := range []struct {
+
+		label string
+		nilai shared.NilaiTahapBayar
+		mau   string
+	}{
+		{"aman", shared.NilaiTahapBayar{DP: 1_500_000, BookingSeat: 5_000_000, BatasBookingSeatHari: 60, BatasPelunasanHari: 30}, ""},
+		{"DP brand menyamai Booking Seat kategori", shared.NilaiTahapBayar{DP: 4_000_000, BookingSeat: 5_000_000, BatasBookingSeatHari: 60, BatasPelunasanHari: 30}, "Booking Seat kategori harus lebih besar dari DP."},
+		{"batas Booking Seat brand di bawah pelunasan kategori", shared.NilaiTahapBayar{DP: 1_500_000, BookingSeat: 5_000_000, BatasBookingSeatHari: 35, BatasPelunasanHari: 30}, "Batas Booking Seat kategori harus lebih awal dari batas pelunasan."},
+	} {
+		got, err := tahapBayarBentrokBrand(ctx, tx, uint64(brandID), tc.nilai)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.mau {
+			t.Fatalf("%s: dapat %q, mau %q", tc.label, got, tc.mau)
+		}
 	}
 }

@@ -31,10 +31,6 @@ func bookingTertutup(status string) bool {
 	return status == bookingBatal || status == bookingDraft
 }
 
-// memegangKursi: status booking yang wajib memegang kursi tanpa batas waktu.
-func memegangKursi(status string) bool {
-	return status == bookingDP || status == bookingSeat || status == bookingLunas
-}
 
 // statusBookingDari menentukan status booking dari total harga, pembayaran terkonfirmasi, dan nominal wajib tiap
 // tahap (ADR 0008). Satu-satunya tempat aturan baru/dp/booking_seat/lunas dituliskan. Booking Seat yang sama

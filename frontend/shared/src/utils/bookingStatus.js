@@ -1,14 +1,23 @@
-export function getStatusBadgeConfig(status) {
-  const config = {
-    draft: ['draft', 'Draft'],
-    baru: ['neutral', 'Baru'],
-    dp: ['warning', 'DP'],
-    booking_seat: ['warning', 'Booking Seat'],
-    lunas: ['success', 'Lunas'],
-    batal: ['danger', 'Batal'],
-  };
-  return config[status] || ['neutral', status];
+// Status booking: satu sumber label & nada Badge untuk daftar Booking, Detail Booking, dan Detail Akun.
+export const BOOKING_STATUS_META = {
+  draft: { label: 'Draft', variant: 'warning' },
+  baru: { label: 'Baru', variant: 'info' },
+  dp: { label: 'DP', variant: 'warning' },
+  booking_seat: { label: 'Booking Seat', variant: 'warning' },
+  lunas: { label: 'Lunas', variant: 'success' },
+  batal: { label: 'Batal', variant: 'danger' },
+};
+
+export function getBookingStatusMeta(status) {
+  return BOOKING_STATUS_META[status] || { label: status || '-', variant: 'neutral' };
 }
+
+// [nada, label] untuk pemanggil lama (pencarian topbar, dashboard brand).
+export function getStatusBadgeConfig(status) {
+  const { variant, label } = getBookingStatusMeta(status);
+  return [variant, label];
+}
+
 
 export function getSeatLockIcon(status, isSeatBlocked) {
   if (status === 'batal' || status === 'draft') return null; // Booking batal & draft tidak menampilkan status seat
