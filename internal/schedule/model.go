@@ -45,18 +45,22 @@ type TransitHotel struct {
 
 // Schedule merepresentasikan baris lengkap tabel schedules di database.
 type Schedule struct {
-	EffectiveMinimalDP float64      `json:"effective_minimal_dp"`
-	ID                 int64        `json:"id"`
-	BrandID            int64        `json:"brand_id"`
-	CategoryID         *int64       `json:"category_id"`
-	Category           *CategoryRef `json:"category"`
-	JourneyType        string       `json:"journey_type"`
-	JadwalNama         string       `json:"jadwal_nama"`
-	Status             string       `json:"status"` // draft, published, archived
-	Views              int          `json:"views"`
-	IsDirectFlight     bool         `json:"is_direct_flight"`
-	SeatTotal          int          `json:"seat_total"`
-	SeatSisa           int          `json:"seat_sisa"`
+	EffectiveMinimalDP float64 `json:"effective_minimal_dp"`
+	// Ketentuan tahap bayar efektif (kategori, lalu brand; ADR 0008), untuk pilihan bayar web dan app.
+	EffectiveMinimalBookingSeat   float64      `json:"effective_minimal_booking_seat"`
+	EffectiveBatasBookingSeatHari int          `json:"effective_batas_booking_seat_hari"`
+	EffectiveBatasPelunasanHari   int          `json:"effective_batas_pelunasan_hari"`
+	ID                            int64        `json:"id"`
+	BrandID                       int64        `json:"brand_id"`
+	CategoryID                    *int64       `json:"category_id"`
+	Category                      *CategoryRef `json:"category"`
+	JourneyType                   string       `json:"journey_type"`
+	JadwalNama                    string       `json:"jadwal_nama"`
+	Status                        string       `json:"status"` // draft, published, archived
+	Views                         int          `json:"views"`
+	IsDirectFlight                bool         `json:"is_direct_flight"`
+	SeatTotal                     int          `json:"seat_total"`
+	SeatSisa                      int          `json:"seat_sisa"`
 	// SeatTampil: angka scarcity yang diisi admin; nil = nonaktif. Hanya label publik.
 	SeatTampil *int `json:"seat_tampil"`
 	// SeatDipegang: seat yang dipegang booking; hanya diisi pada detail jadwal (form edit menghitung
@@ -117,12 +121,16 @@ type Schedule struct {
 
 // PublicSchedule adalah response publik — field status TIDAK ditampilkan.
 type PublicSchedule struct {
-	EffectiveMinimalDP float64      `json:"effective_minimal_dp"`
-	ID                 int64        `json:"id"`
-	BrandID            int64        `json:"brand_id"`
-	CategoryID         *int64       `json:"category_id"`
-	Category           *CategoryRef `json:"category"`
-	JadwalNama         string       `json:"jadwal_nama"`
+	EffectiveMinimalDP float64 `json:"effective_minimal_dp"`
+	// Ketentuan tahap bayar efektif (kategori, lalu brand; ADR 0008), untuk pilihan bayar web dan app.
+	EffectiveMinimalBookingSeat   float64      `json:"effective_minimal_booking_seat"`
+	EffectiveBatasBookingSeatHari int          `json:"effective_batas_booking_seat_hari"`
+	EffectiveBatasPelunasanHari   int          `json:"effective_batas_pelunasan_hari"`
+	ID                            int64        `json:"id"`
+	BrandID                       int64        `json:"brand_id"`
+	CategoryID                    *int64       `json:"category_id"`
+	Category                      *CategoryRef `json:"category"`
+	JadwalNama                    string       `json:"jadwal_nama"`
 	// Views: hitungan internal, tidak dikirim ke publik.
 	Views          int  `json:"-"`
 	IsDirectFlight bool `json:"is_direct_flight"`
@@ -167,46 +175,49 @@ type PublicSchedule struct {
 // ToPublic mengonversi Schedule admin ke PublicSchedule (tanpa field status).
 func (s *Schedule) ToPublic() *PublicSchedule {
 	return &PublicSchedule{
-		EffectiveMinimalDP:       s.EffectiveMinimalDP,
-		ID:                       s.ID,
-		BrandID:                  s.BrandID,
-		CategoryID:               s.CategoryID,
-		Category:                 s.Category,
-		JadwalNama:               s.JadwalNama,
-		Views:                    s.Views,
-		IsDirectFlight:           s.IsDirectFlight,
-		SeatTotal:                s.SeatTotal,
-		SeatSisa:                 s.SeatSisa,
-		SeatTampil:               SeatTampilPublik(s.SeatTampil, s.SeatSisa),
-		scarcityAktif:            s.SeatTampil != nil && *s.SeatTampil < s.SeatSisa,
-		Maskapai:                 s.Maskapai,
-		BerangkatTanggal:         s.BerangkatTanggal,
-		BerangkatJam:             s.BerangkatJam,
-		BerangkatKodePenerbangan: s.BerangkatKodePenerbangan,
-		BerangkatBandaraAsal:     s.BerangkatBandaraAsal,
-		BerangkatBandaraTujuan:   s.BerangkatBandaraTujuan,
-		PulangTanggal:            s.PulangTanggal,
-		PulangJam:                s.PulangJam,
-		PulangKodePenerbangan:    s.PulangKodePenerbangan,
-		PulangBandaraAsal:        s.PulangBandaraAsal,
-		PulangBandaraTujuan:      s.PulangBandaraTujuan,
-		TransitBandara:           s.TransitBandara,
-		HotelMekkah:              s.HotelMekkah,
-		HotelMadinah:             s.HotelMadinah,
-		TransitHotels:            s.TransitHotels,
-		Benefits:                 benefit.KePublik(s.Benefits),
-		HargaQuad:                s.HargaQuad,
-		HargaTriple:              s.HargaTriple,
-		HargaDouble:              s.HargaDouble,
-		HargaInfant:              s.HargaInfant,
-		MinimalDP:                s.MinimalDP,
-		ItineraryID:              s.ItineraryID,
-		IncludeItems:             s.IncludeItems,
-		ExcludeItems:             s.ExcludeItems,
-		BrosurURL:                s.BrosurURL,
-		BrosurThumbURL:           s.BrosurThumbURL,
-		CreatedAt:                s.CreatedAt,
-		UpdatedAt:                s.UpdatedAt,
+		EffectiveMinimalDP:            s.EffectiveMinimalDP,
+		EffectiveMinimalBookingSeat:   s.EffectiveMinimalBookingSeat,
+		EffectiveBatasBookingSeatHari: s.EffectiveBatasBookingSeatHari,
+		EffectiveBatasPelunasanHari:   s.EffectiveBatasPelunasanHari,
+		ID:                            s.ID,
+		BrandID:                       s.BrandID,
+		CategoryID:                    s.CategoryID,
+		Category:                      s.Category,
+		JadwalNama:                    s.JadwalNama,
+		Views:                         s.Views,
+		IsDirectFlight:                s.IsDirectFlight,
+		SeatTotal:                     s.SeatTotal,
+		SeatSisa:                      s.SeatSisa,
+		SeatTampil:                    SeatTampilPublik(s.SeatTampil, s.SeatSisa),
+		scarcityAktif:                 s.SeatTampil != nil && *s.SeatTampil < s.SeatSisa,
+		Maskapai:                      s.Maskapai,
+		BerangkatTanggal:              s.BerangkatTanggal,
+		BerangkatJam:                  s.BerangkatJam,
+		BerangkatKodePenerbangan:      s.BerangkatKodePenerbangan,
+		BerangkatBandaraAsal:          s.BerangkatBandaraAsal,
+		BerangkatBandaraTujuan:        s.BerangkatBandaraTujuan,
+		PulangTanggal:                 s.PulangTanggal,
+		PulangJam:                     s.PulangJam,
+		PulangKodePenerbangan:         s.PulangKodePenerbangan,
+		PulangBandaraAsal:             s.PulangBandaraAsal,
+		PulangBandaraTujuan:           s.PulangBandaraTujuan,
+		TransitBandara:                s.TransitBandara,
+		HotelMekkah:                   s.HotelMekkah,
+		HotelMadinah:                  s.HotelMadinah,
+		TransitHotels:                 s.TransitHotels,
+		Benefits:                      benefit.KePublik(s.Benefits),
+		HargaQuad:                     s.HargaQuad,
+		HargaTriple:                   s.HargaTriple,
+		HargaDouble:                   s.HargaDouble,
+		HargaInfant:                   s.HargaInfant,
+		MinimalDP:                     s.MinimalDP,
+		ItineraryID:                   s.ItineraryID,
+		IncludeItems:                  s.IncludeItems,
+		ExcludeItems:                  s.ExcludeItems,
+		BrosurURL:                     s.BrosurURL,
+		BrosurThumbURL:                s.BrosurThumbURL,
+		CreatedAt:                     s.CreatedAt,
+		UpdatedAt:                     s.UpdatedAt,
 	}
 }
 
