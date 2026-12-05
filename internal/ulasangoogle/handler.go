@@ -169,19 +169,21 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	tempatBerubah := tempat != k.TempatID
-	// Tempat diganti: salinan tempat lama dibuang supaya ulasan tempat lain tidak tampil.
-	_, err = h.q.ExecContext(r.Context(), `INSERT INTO ulasan_google_brand (brand_id, tempat_id, kunci_enc, kunci_akhir, aktif, diubah_oleh, diubah_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE tempat_id = VALUES(tempat_id), kunci_enc = VALUES(kunci_enc), kunci_akhir = VALUES(kunci_akhir),
-			aktif = VALUES(aktif), diubah_oleh = VALUES(diubah_oleh), diubah_at = VALUES(diubah_at)`,
-		id, tempat, enc, akhir, req.Aktif, admin, now)
-	if err == nil && tempatBerubah {
-		_, err = h.q.ExecContext(r.Context(), `UPDATE ulasan_google_brand SET rating = NULL, jumlah = 0, tautan = '',
-			diambil_at = NULL, galat_terakhir = NULL, galat_at = NULL WHERE brand_id = ?`, id)
-		if err == nil {
-			err = hapusUlasanBrand(r.Context(), h.q, id)
-		}
+	// Pengambilan yang berjalan membaca tempat lama; ganti tempat ditunda sampai selesai.
+	if tempatBerubah && sedangBerjalan(id) {
+		shared.WriteError(w, http.StatusConflict, "Ulasan sedang diambil.")
+		return
 	}
+	// Tempat diganti: ulasan dan daftar sembunyi tempat lama dibuang supaya ulasan tempat lain tidak tampil.
+	err = dalamTransaksi(r.Context(), h.q, func(q dbq) error {
+		if err := simpanKonfig(r.Context(), q, id, tempat, enc, akhir, req.Aktif, admin, now); err != nil || !tempatBerubah {
+			return err
+		}
+		if err := kosongkanRingkasan(r.Context(), q, id); err != nil {
+			return err
+		}
+		return hapusUlasanBrand(r.Context(), q, id)
+	})
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle put: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan Ulasan Google.")
@@ -351,11 +353,10 @@ func (h *Handler) Sembunyi(w http.ResponseWriter, r *http.Request) {
 		}
 		err = e
 		if err == nil {
-			_, err = h.q.ExecContext(r.Context(), `INSERT IGNORE INTO ulasan_google_sembunyi (brand_id, kunci, nama, dibuat_oleh)
-				VALUES (?, ?, ?, ?)`, id, req.Kunci, potong(nama, 120), admin)
+			err = sembunyikanUlasan(r.Context(), h.q, id, req.Kunci, nama, admin)
 		}
 	} else {
-		_, err = h.q.ExecContext(r.Context(), `DELETE FROM ulasan_google_sembunyi WHERE brand_id = ? AND kunci = ?`, id, req.Kunci)
+		err = tampilkanUlasan(r.Context(), h.q, id, req.Kunci)
 	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle sembunyi: %v", err)

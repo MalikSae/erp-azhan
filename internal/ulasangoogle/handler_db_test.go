@@ -273,6 +273,83 @@ func TestGagalDiTengahTidakMenyimpanDanJedaPerbarui(t *testing.T) {
 	}
 }
 
+func TestGantiTempatSaatPengambilan(t *testing.T) {
+	_, tx := testdb.Tx(t)
+	t.Setenv("JWT_SECRET", jwtUji)
+	brand := brandUji(t, tx)
+	h := &Handler{q: tx}
+	p := jalurUG(brand)
+	serverHalaman(t, map[string]halamanPalsu{"": {200, halamanJSON(true, "", ulasanJSON("a", "2026-11-05T00:00:00Z"))}})
+	if rec, out := panggil(t, h.Put, http.MethodPut, polaUG, p, map[string]any{"tempat": "0x1:0x2", "aktif": true, "kunci": kunciUji}); rec.Code != 200 || out["jumlah_tersimpan"] != float64(1) {
+		t.Fatalf("simpan: %d %v", rec.Code, out)
+	}
+
+	// Ganti tempat ditolak selama pengambilan berjalan; tempat dan ulasan lama tetap.
+	sedangDiambil.Store(brand, true)
+	rec, out := panggil(t, h.Put, http.MethodPut, polaUG, p, map[string]any{"tempat": "0x3:0x4", "aktif": true})
+	sedangDiambil.Delete(brand)
+	if rec.Code != 409 || out["error"] != "Ulasan sedang diambil." {
+		t.Fatalf("ganti saat diambil: %d %v", rec.Code, out)
+	}
+	if _, out := panggil(t, h.Get, http.MethodGet, polaUG, p, nil); out["tautan"] != tautanMaps("0x1:0x2") || out["jumlah_tersimpan"] != float64(1) {
+		t.Fatalf("setelah ditolak: %v", out)
+	}
+	// Sakelar tanpa ganti tempat tetap boleh saat pengambilan berjalan.
+	sedangDiambil.Store(brand, true)
+	rec, out = panggil(t, h.Put, http.MethodPut, polaUG, p, map[string]any{"tempat": "0x1:0x2", "aktif": false})
+	sedangDiambil.Delete(brand)
+	if rec.Code != 200 || out["aktif"] != false {
+		t.Fatalf("sakelar saat diambil: %d %v", rec.Code, out)
+	}
+
+	// Tempat diganti selagi SerpApi dibaca: hasil tempat lama dibuang, tidak ada yang tersimpan.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := tx.Exec(`UPDATE ulasan_google_brand SET tempat_id = '0x5:0x6' WHERE brand_id = ?`, brand); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte(halamanJSON(true, "", ulasanJSON("lama", "2026-12-01T00:00:00Z"))))
+	}))
+	lama := alamatSerpApi
+	alamatSerpApi = srv.URL
+	defer func() { alamatSerpApi = lama; srv.Close() }()
+	if _, err := tx.Exec(`UPDATE ulasan_google_brand SET aktif = TRUE WHERE brand_id = ?`, brand); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ambil(t.Context(), tx, brand, time.Now()); err != errTempatBerubah {
+		t.Fatalf("ambil: %v", err)
+	}
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM ulasan_google_item WHERE brand_id = ? AND nama = 'Penulis lama'`, brand).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("ulasan tempat lama tersimpan: %d %v", n, err)
+	}
+}
+
+func TestPerbaruiTanpaUlasanTersimpanSatuHalaman(t *testing.T) {
+	_, tx := testdb.Tx(t)
+	t.Setenv("JWT_SECRET", jwtUji)
+	brand := brandUji(t, tx)
+	h := &Handler{q: tx}
+	p := jalurUG(brand)
+
+	// Pertama berhasil tanpa ulasan 4+ (dua halaman kosong).
+	n := serverHalaman(t, map[string]halamanPalsu{
+		"":   {200, halamanJSON(true, "T2")},
+		"T2": {200, halamanJSON(false, "")},
+	})
+	if rec, out := panggil(t, h.Put, http.MethodPut, polaUG, p, map[string]any{"tempat": "0x1:0x2", "aktif": true, "kunci": kunciUji}); rec.Code != 200 || *n != 2 || out["diambil_at"] == nil || out["jumlah_tersimpan"] != float64(0) {
+		t.Fatalf("pertama: %d panggilan=%d %v", rec.Code, *n, out)
+	}
+	// Perbarui berikutnya: cukup halaman pertama, tidak membaca ulang semua.
+	mundurkanAmbil(t, tx, brand)
+	n = serverHalaman(t, map[string]halamanPalsu{
+		"":   {200, halamanJSON(true, "T2", ulasanJSON("a", "2026-12-01T00:00:00Z"))},
+		"T2": {500, `{"error": "tidak boleh dipanggil"}`},
+	})
+	if rec, out := panggil(t, h.Perbarui, http.MethodPost, polaUG+"/perbarui", p+"/perbarui", nil); rec.Code != 200 || *n != 1 || out["jumlah_tersimpan"] != float64(1) {
+		t.Fatalf("perbarui: %d panggilan=%d %v", rec.Code, *n, out)
+	}
+}
+
 func TestSembunyikanUlasan(t *testing.T) {
 	_, tx := testdb.Tx(t)
 	t.Setenv("JWT_SECRET", jwtUji)

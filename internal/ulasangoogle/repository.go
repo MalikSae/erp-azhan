@@ -35,6 +35,63 @@ func brandAda(ctx context.Context, q dbq, brandID int64) (bool, error) {
 	return n > 0, err
 }
 
+// dalamTransaksi menjalankan fn dalam satu transaksi. q sudah transaksi (tes): fn memakai q langsung.
+func dalamTransaksi(ctx context.Context, q dbq, fn func(dbq) error) error {
+	db, ok := q.(*sql.DB)
+	if !ok {
+		return fn(q)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// simpanKonfig menyimpan tempat, kunci, dan sakelar satu brand.
+func simpanKonfig(ctx context.Context, q dbq, brandID int64, tempat string, enc []byte, akhir string, aktif bool, admin any, now time.Time) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO ulasan_google_brand (brand_id, tempat_id, kunci_enc, kunci_akhir, aktif, diubah_oleh, diubah_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE tempat_id = VALUES(tempat_id), kunci_enc = VALUES(kunci_enc), kunci_akhir = VALUES(kunci_akhir),
+			aktif = VALUES(aktif), diubah_oleh = VALUES(diubah_oleh), diubah_at = VALUES(diubah_at)`,
+		brandID, tempat, enc, akhir, aktif, admin, now)
+	return err
+}
+
+// kosongkanRingkasan menghapus rating, jumlah, waktu ambil, dan galat (tempat diganti).
+func kosongkanRingkasan(ctx context.Context, q dbq, brandID int64) error {
+	_, err := q.ExecContext(ctx, `UPDATE ulasan_google_brand SET rating = NULL, jumlah = 0, tautan = '',
+		diambil_at = NULL, galat_terakhir = NULL, galat_at = NULL WHERE brand_id = ?`, brandID)
+	return err
+}
+
+// tempatTerkunci tempat brand saat ini, baris dikunci sampai transaksi selesai.
+func tempatTerkunci(ctx context.Context, q dbq, brandID int64) (string, error) {
+	var tempat string
+	err := q.QueryRowContext(ctx, `SELECT tempat_id FROM ulasan_google_brand WHERE brand_id = ? FOR UPDATE`, brandID).Scan(&tempat)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return tempat, err
+}
+
+// sembunyikanUlasan menambah ulasan ke daftar sembunyi.
+func sembunyikanUlasan(ctx context.Context, q dbq, brandID int64, kunci, nama string, admin any) error {
+	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO ulasan_google_sembunyi (brand_id, kunci, nama, dibuat_oleh)
+		VALUES (?, ?, ?, ?)`, brandID, kunci, potong(nama, 120), admin)
+	return err
+}
+
+// tampilkanUlasan mengeluarkan ulasan dari daftar sembunyi.
+func tampilkanUlasan(ctx context.Context, q dbq, brandID int64, kunci string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM ulasan_google_sembunyi WHERE brand_id = ? AND kunci = ?`, brandID, kunci)
+	return err
+}
+
 // kunciUlasan identitas stabil satu ulasan: dari tautannya (memuat ID ulasan Google), atau nama|tanggal.
 // Dipakai untuk menyimpan tanpa duplikat, berhenti di ulasan tersimpan, dan daftar sembunyi.
 func kunciUlasan(u Ulasan) string {
