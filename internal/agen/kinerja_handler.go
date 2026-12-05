@@ -73,6 +73,10 @@ func adminBrandScope(r *http.Request) *int64 {
 }
 
 func handleKinerjaError(w http.ResponseWriter, err error) {
+	if errors.Is(err, ErrStatusKomisi) || errors.Is(err, ErrHalamanMutasi) {
+		shared.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if errors.Is(err, ErrBukanAgenAktif) {
 		shared.WriteError(w, http.StatusForbidden, err.Error())
 		return
@@ -91,8 +95,16 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 // MutasiPortal GET /api/portal/agen/mutasi: komisi, koreksi, dan pencairan terbaru untuk app.
+// ?limit= (bawaan 50, maks 100) dan ?offset= (maks 2000) untuk halaman Mutasi; urut terbaru.
 func (h *Handler) MutasiPortal(w http.ResponseWriter, r *http.Request) {
-	items, err := h.repo.ListMutasiAgen(r.Context(), identity.GetCustomerAccountID(r.Context()))
+	q := r.URL.Query()
+	limit, errL := angkaQuery(q, "limit")
+	offset, errO := angkaQuery(q, "offset")
+	if errL != nil || errO != nil {
+		shared.WriteError(w, http.StatusBadRequest, ErrHalamanMutasi.Error())
+		return
+	}
+	items, err := h.repo.ListMutasiAgen(r.Context(), identity.GetCustomerAccountID(r.Context()), int(limit), int(offset))
 	if err != nil {
 		handleKinerjaError(w, err)
 		return
@@ -248,7 +260,7 @@ func (h *Handler) DetailAgen(w http.ResponseWriter, r *http.Request) {
 }
 
 // PeringkatAgen GET /api/admin/agen/peringkat?dari=&sampai=&brand_id=
-// Periode wajib; tanggal mengacu ke waktu komisi tercatat (booking lunas).
+// Periode wajib; tanggal mengacu ke waktu komisi tercatat.
 func (h *Handler) PeringkatAgen(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	items, err := h.repo.PeringkatAgen(r.Context(), adminBrandScope(r), q.Get("dari"), q.Get("sampai"))

@@ -21,8 +21,13 @@ import (
 // zonaWIB: tanggal klik dan "bulan berjalan" dibaca sebagai waktu Indonesia Barat.
 var zonaWIB = time.FixedZone("WIB", 7*3600)
 
-// maksMutasi: jumlah baris mutasi terbaru yang dikirim ke app.
-const maksMutasi = 50
+// Halaman mutasi: bawaan 50 baris (app lama tanpa ?limit), maks 100 per halaman, dan offset dibatasi supaya
+// setiap sumber tidak dibaca tanpa batas.
+const (
+	mutasiBawaan    = 50
+	mutasiMaks      = 100
+	mutasiMaksGeser = 2000
+)
 
 // ─── Mutasi dompet ───────────────────────────────────────────────────────────
 
@@ -33,19 +38,27 @@ type Mutasi struct {
 	Judul   string    `json:"judul"`
 	Tanggal time.Time `json:"tanggal"`
 	Nominal float64   `json:"nominal"`
+	// JenisKomisi: langsung | pelunasan | pembinaan | repeat_order | layanan, untuk baris komisi dan koreksi.
+	JenisKomisi string `json:"jenis_komisi,omitempty"`
+	// Sumber: nama jamaah (tersamar untuk pembinaan) atau "nama layanan · kode pesanan".
+	Sumber string `json:"sumber,omitempty"`
+	// Sebab: alasan koreksi dalam kata-kata agen (komisi.LabelSebabBatal).
+	Sebab string `json:"sebab,omitempty"`
 }
 
 // listMutasiAgen menggabungkan komisi masuk, koreksi (komisi batal pada tanggal batalnya), dan pencairan yang
 // diproses atau disetujui, urut terbaru. Cashback tidak masuk dompet (hanya potongan booking berikutnya).
-func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, error) {
+// limit dan offset memotong hasil gabungan; tiap sumber dibaca limit+offset baris terbaru supaya potongannya tepat.
+func listMutasiAgen(ctx context.Context, q querier, akunID int64, limit, offset int) ([]Mutasi, error) {
 	out := []Mutasi{}
+	baca := limit + offset
 	rows, err := q.QueryContext(ctx, `
-		SELECT tk.id, tk.nominal, tk.created_at, tk.dibatalkan_at, sb.nama_lengkap, tk.jenis
+		SELECT tk.id, tk.nominal, tk.created_at, tk.dibatalkan_at, tk.sebab_batal, sb.nama_lengkap, tk.jenis
 		FROM transaksi_komisi tk
 		JOIN jamaah sb ON sb.id = tk.jamaah_sumber_id
 		WHERE tk.akun_penerima_id = ? AND tk.jenis <> 'cashback'
 		ORDER BY GREATEST(tk.created_at, COALESCE(tk.dibatalkan_at, tk.created_at)) DESC, tk.id DESC
-		LIMIT ?`, akunID, maksMutasi)
+		LIMIT ?`, akunID, baca)
 	if err != nil {
 		return nil, fmt.Errorf("agen: mutasi komisi: %w", err)
 	}
@@ -54,17 +67,20 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 		var nominal float64
 		var dibuat time.Time
 		var batal sql.NullTime
+		var sebab sql.NullString
 		var sumber, jenis string
-		if err := rows.Scan(&id, &nominal, &dibuat, &batal, &sumber, &jenis); err != nil {
+		if err := rows.Scan(&id, &nominal, &dibuat, &batal, &sebab, &sumber, &jenis); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("agen: mutasi komisi: %w", err)
 		}
 		if jenis == komisi.JenisPembinaan {
 			sumber = namaTersamar(sumber) // jamaah milik downline (lihat samarkanSumberBinaan)
 		}
-		out = append(out, Mutasi{ID: fmt.Sprintf("k-%d", id), Jenis: "komisi", Judul: "Komisi · " + sumber, Tanggal: dibuat, Nominal: nominal})
+		out = append(out, Mutasi{ID: fmt.Sprintf("k-%d", id), Jenis: "komisi", Judul: "Komisi · " + sumber, Tanggal: dibuat, Nominal: nominal,
+			JenisKomisi: jenis, Sumber: sumber})
 		if batal.Valid {
-			out = append(out, Mutasi{ID: fmt.Sprintf("b-%d", id), Jenis: "koreksi", Judul: "Koreksi · " + sumber, Tanggal: batal.Time, Nominal: -nominal})
+			out = append(out, Mutasi{ID: fmt.Sprintf("b-%d", id), Jenis: "koreksi", Judul: "Koreksi · " + sumber, Tanggal: batal.Time, Nominal: -nominal,
+				JenisKomisi: jenis, Sumber: sumber, Sebab: komisi.LabelSebabBatal(sebab.String)})
 		}
 	}
 	if err := rows.Close(); err != nil {
@@ -76,8 +92,8 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 		SELECT id, kode, nama_layanan, komisi_nominal, diproses_at, batal_at
 		FROM pesanan_layanan
 		WHERE komisi_akun_id = ? AND komisi_nominal IS NOT NULL AND diproses_at IS NOT NULL
-		ORDER BY diproses_at DESC, id DESC
-		LIMIT ?`, akunID, maksMutasi)
+		ORDER BY GREATEST(diproses_at, COALESCE(batal_at, diproses_at)) DESC, id DESC
+		LIMIT ?`, akunID, baca)
 	if err != nil {
 		return nil, fmt.Errorf("agen: mutasi komisi layanan: %w", err)
 	}
@@ -92,9 +108,11 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 			return nil, fmt.Errorf("agen: mutasi komisi layanan: %w", err)
 		}
 		judul := nama + " · " + kode
-		out = append(out, Mutasi{ID: fmt.Sprintf("l-%d", id), Jenis: "komisi", Judul: "Komisi · " + judul, Tanggal: diproses, Nominal: nominal})
+		out = append(out, Mutasi{ID: fmt.Sprintf("l-%d", id), Jenis: "komisi", Judul: "Komisi · " + judul, Tanggal: diproses, Nominal: nominal,
+			JenisKomisi: "layanan", Sumber: judul})
 		if batal.Valid {
-			out = append(out, Mutasi{ID: fmt.Sprintf("lb-%d", id), Jenis: "koreksi", Judul: "Koreksi · " + judul, Tanggal: batal.Time, Nominal: -nominal})
+			out = append(out, Mutasi{ID: fmt.Sprintf("lb-%d", id), Jenis: "koreksi", Judul: "Koreksi · " + judul, Tanggal: batal.Time, Nominal: -nominal,
+				JenisKomisi: "layanan", Sumber: judul, Sebab: "Pesanan dibatalkan"})
 		}
 	}
 	if err := rows.Close(); err != nil {
@@ -106,7 +124,7 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 		FROM pengajuan_pencairan
 		WHERE akun_agen_id = ? AND status IN ('pending', 'disetujui')
 		ORDER BY diajukan_at DESC, id DESC
-		LIMIT ?`, akunID, maksMutasi)
+		LIMIT ?`, akunID, baca)
 	if err != nil {
 		return nil, fmt.Errorf("agen: mutasi pencairan: %w", err)
 	}
@@ -129,17 +147,31 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 		return nil, err
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Tanggal.After(out[j].Tanggal) })
-	if len(out) > maksMutasi {
-		out = out[:maksMutasi]
+	if offset >= len(out) {
+		return []Mutasi{}, nil
+	}
+	out = out[offset:]
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
 
-func (r *Repository) ListMutasiAgen(ctx context.Context, akunID int64) ([]Mutasi, error) {
+// ErrHalamanMutasi: ?limit= atau ?offset= mutasi di luar batas.
+var ErrHalamanMutasi = errors.New("Halaman mutasi tidak valid.")
+
+// ListMutasiAgen: limit 0 = bawaan 50; limit maks 100, offset maks 2000.
+func (r *Repository) ListMutasiAgen(ctx context.Context, akunID int64, limit, offset int) ([]Mutasi, error) {
+	if limit == 0 {
+		limit = mutasiBawaan
+	}
+	if limit < 0 || limit > mutasiMaks || offset < 0 || offset > mutasiMaksGeser {
+		return nil, ErrHalamanMutasi
+	}
 	if _, err := requireAgenAktif(ctx, r.db, akunID); err != nil {
 		return nil, err
 	}
-	return listMutasiAgen(ctx, r.db, akunID)
+	return listMutasiAgen(ctx, r.db, akunID, limit, offset)
 }
 
 // ─── Data jamaah ─────────────────────────────────────────────────────────────

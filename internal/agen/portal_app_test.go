@@ -104,7 +104,7 @@ func TestPortalAppAgen(t *testing.T) {
 		VALUES (?,?,500000,'pending','BCA','123','Agen','2030-05-06 10:00:00')`, brand, agen)
 	testdb.Exec(t, tx, `INSERT INTO pengajuan_pencairan (brand_id, akun_agen_id, nominal_diajukan, status, rekening_bank, rekening_nomor, rekening_atas_nama, diajukan_at)
 		VALUES (?,?,700000,'ditolak','BCA','123','Agen','2030-05-07 10:00:00')`, brand, agen)
-	mutasi, err := listMutasiAgen(ctx, tx, agen)
+	mutasi, err := listMutasiAgen(ctx, tx, agen, mutasiBawaan, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +122,20 @@ func TestPortalAppAgen(t *testing.T) {
 	}
 	if mutasi[0].Judul != "Pencairan ke BCA" {
 		t.Errorf("judul pencairan: %s", mutasi[0].Judul)
+	}
+	if m := mutasi[1]; m.JenisKomisi != "pembinaan" || m.Sebab != "Booking berubah" || m.Sumber == "" {
+		t.Errorf("koreksi: %+v", m)
+	}
+	if m := mutasi[3]; m.JenisKomisi != "langsung" || m.Sebab != "" {
+		t.Errorf("komisi langsung: %+v", m)
+	}
+	// Halaman: offset 1 limit 2 = baris kedua dan ketiga; offset melewati akhir = [] (bukan nil).
+	hal, err := listMutasiAgen(ctx, tx, agen, 2, 1)
+	if err != nil || len(hal) != 2 || hal[0].ID != mutasi[1].ID || hal[1].ID != mutasi[2].ID {
+		t.Errorf("halaman 2: %+v (err %v)", hal, err)
+	}
+	if hal, err := listMutasiAgen(ctx, tx, agen, 2, 10); err != nil || hal == nil || len(hal) != 0 {
+		t.Errorf("halaman kosong: %#v (err %v)", hal, err)
 	}
 
 	// Klik referral: satu per pengunjung per hari; kode tak dikenal diabaikan.
