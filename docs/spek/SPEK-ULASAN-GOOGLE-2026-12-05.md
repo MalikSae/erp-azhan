@@ -1,6 +1,6 @@
 # Spek Ulasan Google (SerpApi)
 
-Tanggal: 2026-12-05. Status: **PR 1 (ERP + dashboard) dibangun 2026-12-05**; PR 2 (web azhan-booking) dan PR 3 (app azhan-mobile) belum.
+Tanggal: 2026-12-05. Status: **PR 1 (ERP + dashboard) dibangun 2026-12-05**; PR 2 (web azhan-booking, branch `ulasan-google`, migrasi CMS 015) dibangun 2026-12-05; PR 3 (app azhan-mobile) belum.
 
 ## 1. Keputusan pemilik
 
