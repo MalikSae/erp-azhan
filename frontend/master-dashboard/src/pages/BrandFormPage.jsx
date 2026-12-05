@@ -5,6 +5,7 @@ import { FormTabs, FormSection } from 'shared/ui/FormLayout';
 import BrandBankAccounts from '../components/BrandBankAccounts';
 import BrandSurat from '../components/BrandSurat';
 import BrandMetaCapi from '../components/BrandMetaCapi';
+import BrandUlasanGoogle from '../components/BrandUlasanGoogle';
 import BrandVersiApp from '../components/BrandVersiApp';
 import FormField from 'shared/ui/FormField';
 import Input from 'shared/ui/Input';
@@ -34,6 +35,7 @@ const SECTION_LINKS = [
   { id: 'sec-rekening', label: 'Rekening Bank' },
   { id: 'sec-surat', label: 'Surat Jamaah' },
   { id: 'sec-meta', label: 'Meta Ads' },
+  { id: 'sec-ulasan-google', label: 'Ulasan Google' },
   { id: 'sec-versi-app', label: 'Versi App' },
 ];
 
@@ -881,6 +883,12 @@ const BrandFormPage = () => {
           <FormSection id="sec-meta" title="Meta Conversions API">
             {isEditMode
               ? <BrandMetaCapi brandId={id} />
+              : <p className="text-sm text-neutral-500">Simpan brand terlebih dahulu.</p>}
+          </FormSection>
+
+          <FormSection id="sec-ulasan-google" title="Ulasan Google">
+            {isEditMode
+              ? <BrandUlasanGoogle brandId={id} />
               : <p className="text-sm text-neutral-500">Simpan brand terlebih dahulu.</p>}
           </FormSection>
 

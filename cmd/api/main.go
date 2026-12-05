@@ -40,6 +40,7 @@ import (
 	"erp-azhan/api/internal/manasik"
 	"erp-azhan/api/internal/media"
 	"erp-azhan/api/internal/metacapi"
+	"erp-azhan/api/internal/ulasangoogle"
 	"erp-azhan/api/internal/versiapp"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/tabungan"
@@ -180,6 +181,7 @@ func main() {
 
 	brandHandler.SetAktivasiJamaah(aktivasiCfg.Aktif)
 	metaCapiHandler := metacapi.NewHandler(db)
+	ulasanGoogleHandler := ulasangoogle.NewHandler(db)
 	versiAppHandler := versiapp.NewHandler(db, func(ctx context.Context, domain string) (int64, error) {
 		b, err := brandRepo.GetByDomain(ctx, domain)
 		if err != nil || b == nil {
@@ -255,6 +257,8 @@ func main() {
 	publicV1.Get("/api/public/v1/agen/ujroh", agenHandler.UjrohPublik)
 	// Banner Promosi Beranda app (maks 5 banner tayang).
 	publicV1.Get("/api/public/v1/promosi", bannerHandler.Promosi)
+	// Ulasan Google per brand (salinan harian dari SerpApi): rating, jumlah, maks 10 ulasan bintang 4+ terbaru.
+	publicV1.Get("/api/public/v1/ulasan-google", ulasanGoogleHandler.Publik)
 	r.With(requireDB(db)).Post("/api/public/promosi/{id}/klik", bannerHandler.Klik)
 	// Jelajah Haramain (web dan app). Detail tanpa cache publik supaya ulasan baru langsung terlihat.
 	publicV1.Get("/api/public/v1/haramain", haramainHandler.DaftarPublik)
@@ -456,6 +460,9 @@ func main() {
 			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/meta-capi", metaCapiHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/meta-capi", metaCapiHandler.Put)
 			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/meta-capi/uji", metaCapiHandler.Uji)
+			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/ulasan-google", ulasanGoogleHandler.Get)
+			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/ulasan-google", ulasanGoogleHandler.Put)
+			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/ulasan-google/perbarui", ulasanGoogleHandler.Perbarui)
 			// Versi minimum app mobile (layar Perbarui App).
 			r.With(identity.RequirePermission("brand.view")).Get("/{id}/versi-app", versiAppHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/versi-app", versiAppHandler.Put)
@@ -917,6 +924,8 @@ func mulaiWorker(db *sql.DB, scheduleRepo *schedule.Repository, bookingRepo *boo
 	// Antrean Meta Conversions API: kirim tiap 30 detik, bersihkan data atribusi lama sekali sehari.
 	go metacapi.JalankanWorker(context.Background(), db, 30*time.Second)
 	go tabungan.JalankanPengingat(context.Background(), db, time.Minute)
+	// Ulasan Google: cek tiap jam, ambil hanya brand yang salinannya lebih tua dari 24 jam.
+	go ulasangoogle.JalankanWorker(context.Background(), db, time.Hour)
 	if notifikasi.PushAktif() {
 		go notifikasi.NewPengirim(db).Jalankan(context.Background(), 15*time.Second)
 	} else {
