@@ -106,15 +106,15 @@ const LayananPage = () => {
       );
     }
     if (key === 'harga') return <span className="whitespace-nowrap tabular-nums">{money(l.harga)}</span>;
-    if (key === 'stok') return <span className="tabular-nums text-neutral-700">{l.stok === null ? '∞' : l.stok}</span>;
+    if (key === 'stok') {
+      if (l.stok === 0) return <span className="font-medium text-danger-600">Habis</span>;
+      return <span className="tabular-nums text-neutral-700">{l.stok === null ? '∞' : l.stok}</span>;
+    }
+    // Satu lencana per baris, istilah sama dengan menu Paket: Draft, Unlisted (tayang tanpa katalog, dibuka lewat tautan),
+    // atau Published. Habis tampil di kolom Stok.
     if (key === 'status') {
-      return (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {l.status === 'tayang' ? <Badge variant="success">Tayang</Badge> : <Badge variant="warning">Draf</Badge>}
-          {l.status === 'tayang' && !l.tampil_katalog && <Badge variant="neutral">Tautan saja</Badge>}
-          {l.stok === 0 && <Badge variant="danger">Habis</Badge>}
-        </div>
-      );
+      if (l.status !== 'tayang') return <Badge variant="warning">Draft</Badge>;
+      return l.tampil_katalog ? <Badge variant="success">Published</Badge> : <Badge variant="neutral">Unlisted</Badge>;
     }
     if (key === 'jumlah_pesanan') return <span className="tabular-nums">{l.jumlah_pesanan}</span>;
     if (key === 'aksi') {

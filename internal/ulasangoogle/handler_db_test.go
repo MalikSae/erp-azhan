@@ -390,6 +390,9 @@ func TestSembunyikanUlasan(t *testing.T) {
 	if ul, _ := out["ulasan"].([]any); len(ul) != 2 || ul[0].(map[string]any)["tersembunyi"] != true {
 		t.Fatalf("daftar setelah sembunyi: %v", out)
 	}
+	if rec, out := panggil(t, h.Daftar, http.MethodGet, polaUG+"/ulasan", jalurUG(999999999)+"/ulasan", nil); rec.Code != 404 || out["error"] != "Brand tidak ditemukan." {
+		t.Fatalf("daftar brand tidak ada: %d %v", rec.Code, out)
+	}
 	for _, akhiran := range []string{"", "/semua"} {
 		rec, out = panggil(t, h.Publik, http.MethodGet, polaPB, jalurPB(brand, ""), nil)
 		if akhiran == "/semua" {

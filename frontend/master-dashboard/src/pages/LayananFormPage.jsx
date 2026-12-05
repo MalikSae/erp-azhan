@@ -7,7 +7,6 @@ import Textarea from 'shared/ui/Textarea';
 import CurrencyInput from 'shared/ui/CurrencyInput';
 import CustomDropdown from 'shared/ui/CustomDropdown';
 import FileInput from 'shared/ui/FileInput';
-import Toggle from 'shared/ui/Toggle';
 import Checkbox from 'shared/ui/Checkbox';
 import Button from 'shared/ui/Button';
 import Alert from 'shared/ui/Alert';
@@ -143,19 +142,7 @@ const LayananFormPage = () => {
         <FormSection title="Layanan">
           <div className="space-y-4">
             <Input label="Nama layanan" name="nama" required maxLength={150} value={form.nama} onChange={ubah('nama')} placeholder="Badal Umroh" className="!mb-0" />
-            <FileInput
-              label="Gambar"
-              required
-              accept="image/jpeg,image/png,image/webp"
-              value={form.gambar_url}
-              previewUrl={pratinjau}
-              onChange={pilihGambar}
-              onRemove={() => { setPratinjau(null); setForm((f) => ({ ...f, gambar_url: '' })); }}
-              isUploading={mengunggah}
-              uploadingText="Mengunggah gambar..."
-              helperText="1200 × 900 px (rasio 4:3), JPG/PNG/WebP"
-              placeholder="Pilih gambar..."
-            />
+            {isEdit && <Input label="Slug" name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} className="!mb-0" />}
             <Textarea label="Deskripsi" name="deskripsi" required rows={6} maxLength={5000} value={form.deskripsi} onChange={ubah('deskripsi')} />
           </div>
         </FormSection>
@@ -191,22 +178,38 @@ const LayananFormPage = () => {
             </SidebarSection>
           )}
           <SidebarSection title="Status">
-            <div className="space-y-4">
-              <label htmlFor="layanan_tayang" className="flex items-center justify-between gap-3 font-body text-sm text-neutral-800">
-                Tayang
-                <Toggle id="layanan_tayang" name="status" checked={form.status === 'tayang'} onChange={(e) => setForm((f) => ({ ...f, status: e.target.checked ? 'tayang' : 'draf' }))} />
-              </label>
-              <label htmlFor="layanan_katalog" className="flex items-center justify-between gap-3 font-body text-sm text-neutral-800">
-                Tampil di katalog
-                <Toggle id="layanan_katalog" name="tampil_katalog" checked={form.tampil_katalog} onChange={(e) => setForm((f) => ({ ...f, tampil_katalog: e.target.checked }))} />
-              </label>
-            </div>
+            {/* Satu pilihan untuk status + tampil di katalog. Unlisted = tayang, dibuka lewat tautan, tidak di katalog. */}
+            <CustomDropdown
+              value={form.status !== 'tayang' ? 'draft' : form.tampil_katalog ? 'published' : 'unlisted'}
+              onChange={(v) => {
+                const pilih = valueOf(v);
+                setForm((f) => (pilih === 'draft'
+                  ? { ...f, status: 'draf' }
+                  : { ...f, status: 'tayang', tampil_katalog: pilih === 'published' }));
+              }}
+              className="!mb-0"
+              options={[
+                { value: 'draft', label: 'Draft' },
+                { value: 'published', label: 'Published' },
+                { value: 'unlisted', label: 'Unlisted' },
+              ]}
+            />
           </SidebarSection>
-          {isEdit && (
-            <SidebarSection title="Slug">
-              <Input name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} className="!mb-0" aria-label="Slug" />
-            </SidebarSection>
-          )}
+          <SidebarSection title="Gambar">
+            <FileInput
+              required
+              accept="image/jpeg,image/png,image/webp"
+              value={form.gambar_url}
+              previewUrl={pratinjau}
+              onChange={pilihGambar}
+              onRemove={() => { setPratinjau(null); setForm((f) => ({ ...f, gambar_url: '' })); }}
+              isUploading={mengunggah}
+              uploadingText="Mengunggah gambar..."
+              helperText="1200 × 900 px (rasio 4:3), JPG/PNG/WebP"
+              placeholder="Pilih gambar..."
+              className="!mb-0"
+            />
+          </SidebarSection>
           <SidebarSection>
             <Button className="w-full" onClick={simpan} isLoading={isSaving} disabled={!bisaSimpan}>Simpan</Button>
           </SidebarSection>
