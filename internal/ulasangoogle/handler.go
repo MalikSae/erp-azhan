@@ -49,16 +49,24 @@ func brandIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// muatView: 404 bila brand tidak ada.
-func (h *Handler) muatView(w http.ResponseWriter, ctx context.Context, id int64) (*konfigView, bool) {
+// cekBrand: 404 bila brand tidak ada.
+func (h *Handler) cekBrand(w http.ResponseWriter, ctx context.Context, id int64) bool {
 	ada, err := brandAda(ctx, h.q, id)
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle brand: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat Ulasan Google.")
-		return nil, false
+		return false
 	}
 	if !ada {
 		shared.WriteError(w, http.StatusNotFound, "Brand tidak ditemukan.")
+		return false
+	}
+	return true
+}
+
+// muatView: 404 bila brand tidak ada.
+func (h *Handler) muatView(w http.ResponseWriter, ctx context.Context, id int64) (*konfigView, bool) {
+	if !h.cekBrand(w, ctx, id) {
 		return nil, false
 	}
 	k, err := bacaKonfig(ctx, h.q, id)
@@ -307,6 +315,9 @@ func (h *Handler) Daftar(w http.ResponseWriter, r *http.Request) {
 	hal, ok := halamanParam(r)
 	if !ok {
 		shared.WriteError(w, http.StatusBadRequest, "Halaman tidak valid.")
+		return
+	}
+	if !h.cekBrand(w, r.Context(), id) {
 		return
 	}
 	d := daftarAdmin{Halaman: hal, PerHalaman: perHalaman}
