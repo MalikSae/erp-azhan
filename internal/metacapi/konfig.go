@@ -88,8 +88,7 @@ func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) 
 	if err != nil {
 		return nil, err
 	}
-	_, errKunci := kunciToken()
-	v := konfigView{PixelID: k.PixelID, Aktif: k.Aktif, TokenTersimpan: len(k.tokenEnc) > 0, TokenAkhir: k.TokenAkhir, KunciTersedia: errKunci == nil}
+	v := konfigView{PixelID: k.PixelID, Aktif: k.Aktif, TokenTersimpan: len(k.tokenEnc) > 0, TokenAkhir: k.TokenAkhir, KunciTersedia: kunciTersedia()}
 	rows, err := h.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND dibuat_at >= ? GROUP BY status`,
 		brandID, time.Now().Add(-7*24*time.Hour))
 	if err != nil {
