@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import PageHeader from 'shared/ui/PageHeader';
 import FormLayout, { FormSection, FormAside, SidebarSection } from 'shared/ui/FormLayout';
 import Input from 'shared/ui/Input';
-import Textarea from 'shared/ui/Textarea';
+import EditorTeks from '../components/EditorTeks';
 import CurrencyInput from 'shared/ui/CurrencyInput';
 import CustomDropdown from 'shared/ui/CustomDropdown';
 import FileInput from 'shared/ui/FileInput';
@@ -143,7 +143,7 @@ const LayananFormPage = () => {
           <div className="space-y-4">
             <Input label="Nama layanan" name="nama" required maxLength={150} value={form.nama} onChange={ubah('nama')} placeholder="Badal Umroh" className="!mb-0" />
             {isEdit && <Input label="Slug" name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} className="!mb-0" />}
-            <Textarea label="Deskripsi" name="deskripsi" required rows={6} maxLength={5000} value={form.deskripsi} onChange={ubah('deskripsi')} />
+            <EditorTeks label="Deskripsi" value={form.deskripsi} onChange={(html) => setForm((f) => ({ ...f, deskripsi: html }))} />
           </div>
         </FormSection>
         <FormSection title="Harga dan Stok">

@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"erp-azhan/api/internal/shared"
+
 	"github.com/go-sql-driver/mysql"
 	_ "golang.org/x/image/webp"
 )
@@ -55,7 +57,7 @@ const (
 	MaksNama         = 150
 	MaksSlug         = 160
 	MaksInstruksi    = 255
-	MaksDeskripsi    = 5000
+	MaksDeskripsi    = 8000 // HTML tersimpan, tag ikut dihitung
 	MaksHarga        = 999_999_999_999
 	MaksStok         = 1_000_000
 )
@@ -132,7 +134,7 @@ func teksOpsional(p *string) *string {
 // validasi merapikan dan memeriksa isian, berurutan, berhenti di gate pertama yang gagal (tanpa berkas gambar).
 func (in *Input) validasi() error {
 	in.Nama = strings.TrimSpace(in.Nama)
-	in.Deskripsi = strings.TrimSpace(in.Deskripsi)
+	in.Deskripsi = shared.SanitasiHTML(in.Deskripsi) // HTML terbatas dari editor admin (tebal, miring, daftar)
 	in.GambarURL = strings.TrimSpace(in.GambarURL)
 	in.InstruksiCatatan = teksOpsional(in.InstruksiCatatan)
 	in.Slug = Slugify(in.Slug)
@@ -148,10 +150,10 @@ func (in *Input) validasi() error {
 		return galat("Slug wajib berisi huruf atau angka.")
 	case in.GambarURL == "":
 		return galat("Unggah gambar layanan.")
-	case in.Deskripsi == "":
+	case shared.HTMLKosong(in.Deskripsi):
 		return galat("Deskripsi wajib diisi.")
 	case utf8.RuneCountInString(in.Deskripsi) > MaksDeskripsi:
-		return galat("Deskripsi maksimal 5.000 karakter.")
+		return galat("Deskripsi terlalu panjang.")
 	case in.Harga <= 0:
 		return galat("Harga harus lebih dari 0.")
 	case !bulat(in.Harga):

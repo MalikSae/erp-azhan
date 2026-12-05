@@ -58,6 +58,7 @@ func TestValidasiInputBerurutan(t *testing.T) {
 		{func(i *Input) { i.Nama = "  " }, "Nama layanan wajib diisi."},
 		{func(i *Input) { i.Nama, i.Harga = "", 0 }, "Nama layanan wajib diisi."}, // gate pertama saja
 		{func(i *Input) { i.Deskripsi = "" }, "Deskripsi wajib diisi."},
+		{func(i *Input) { i.Deskripsi = "<p></p>" }, "Deskripsi wajib diisi."}, // editor kosong
 		{func(i *Input) { i.Harga = 0 }, "Harga harus lebih dari 0."},
 		{func(i *Input) { i.Harga = 1000.5 }, "Harga harus bilangan bulat rupiah."},
 		{func(i *Input) { s := int64(-1); i.Stok = &s }, "Stok tidak valid."},
@@ -94,6 +95,18 @@ func tulisPNG(t *testing.T, dir string, w, h int) string {
 		t.Fatal(err)
 	}
 	return "/uploads/layanan/" + nama
+}
+
+func TestDeskripsiDisanitasi(t *testing.T) {
+	in := Input{Nama: "Badal Umroh", GambarURL: "/uploads/layanan/x.jpg", Harga: 2500000, Status: StatusDraf,
+		Deskripsi: `<p onclick="x()"><strong>Tebal</strong> <em>miring</em> <u>garis</u></p><script>alert(1)</script>`}
+	if err := in.validasi(); err != nil {
+		t.Fatalf("validasi: %v", err)
+	}
+	mau := "<p><strong>Tebal</strong> <em>miring</em> <u>garis</u></p>"
+	if in.Deskripsi != mau {
+		t.Fatalf("deskripsi = %q, mau %q", in.Deskripsi, mau)
+	}
 }
 
 func TestCekGambar(t *testing.T) {
