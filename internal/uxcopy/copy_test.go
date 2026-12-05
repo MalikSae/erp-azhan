@@ -21,7 +21,10 @@ var pesanAkses = regexp.MustCompile(`(?m)(?:errors\.New\(|ErrConcurrentMsg = )"(
 var pesanManasik = regexp.MustCompile(`(?m)(?:errors\.New\(|validasiGalat\()"((?:[^"\\\n]|\\.)*)"([^\n]*)`)
 
 // Modul yang galat sentinel dan galat validasinya ikut dipindai.
-var pemindaiModul = map[string]*regexp.Regexp{"akses": pesanAkses, "manasik": pesanManasik}
+var pemindaiModul = map[string]*regexp.Regexp{"akses": pesanAkses, "manasik": pesanManasik, "layanan": pesanLayanan}
+
+// Galat sentinel, validasi, dan konflik internal/layanan tampil apa adanya di dashboard, web, dan app.
+var pesanLayanan = regexp.MustCompile(`(?m)(?:errors\.New\(|galat\(|konflik\()"((?:[^"\\\n]|\\.)*)"([^\n]*)`)
 
 var larangan = []struct {
 	pola  *regexp.Regexp
@@ -34,7 +37,7 @@ var larangan = []struct {
 	{regexp.MustCompile(`(?i)\b(request body|payload|token|rfc3339|jwt|turnstile|logout)\b`), "istilah teknis; pakai bahasa pengguna"},
 	{regexp.MustCompile(`(?i)\bmaaf\b`), "tanpa permintaan maaf"},
 	{regexp.MustCompile(`[A-Za-z]!`), "tanpa tanda seru"},
-	{regexp.MustCompile(`(?i)\b(peserta|penumpang|kursi|pesanan|pemesanan|reservasi|blokir|cicilan|uang muka)\b`), "ikuti istilah di GLOSSARY.md"},
+	{regexp.MustCompile(`(?i)\b(peserta|penumpang|kursi|pemesanan|reservasi|blokir|cicilan|uang muka)\b`), "ikuti istilah di GLOSSARY.md"},
 }
 
 func TestPesanGalatMengikutiPanduanUXCopy(t *testing.T) {

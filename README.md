@@ -234,6 +234,7 @@ Daftar lengkap ada di `cmd/api/main.go`. Rute `/api/admin/*` dibatasi per izin (
 | `GET` | `/api/itineraries/{id}` | Itinerary paket |
 | `GET` | `/api/public/brand` | Identitas brand berdasarkan domain |
 | `GET` | `/api/public/categories`, `/bank-accounts` | Kategori paket dan rekening resmi brand |
+| `GET` | `/api/public/v1/layanan?brand_id=`, `/layanan/{slug}?brand_id=` | Katalog layanan (tayang, tampil di katalog, stok ada) dan detail layanan via tautan langsung |
 | `GET` | `/uploads/{category}/{filename}` | Berkas publik |
 
 ### 2. Akun pelanggan (email dan password)
@@ -247,6 +248,9 @@ Daftar lengkap ada di `cmd/api/main.go`. Rute `/api/admin/*` dibatasi per izin (
 | `POST` | `/api/account/bookings/{id}/cancel` | Batalkan pesanan |
 | `GET` `POST` | `/api/account/bookings/{id}/payments` | Riwayat dan konfirmasi pembayaran |
 | `POST` | `/api/account/media/upload` | Unggah bukti pembayaran |
+| `GET` `POST` | `/api/account/pesanan-layanan` | Daftar pesanan layanan dan buat pesanan baru |
+| `GET` | `/api/account/pesanan-layanan/{id}`, `/{id}/hasil` | Detail pesanan (dengan rekening brand) dan unduh berkas hasil |
+| `POST` | `/api/account/pesanan-layanan/{id}/bukti`, `/{id}/batal` | Kirim bukti transfer, batalkan saat menunggu pembayaran |
 
 Rute portal agen `/api/portal/agen/*` belum dipasang; akan dibangun ulang di atas akun email.
 
@@ -262,6 +266,7 @@ Kelompok rute di bawah `/api/admin/`:
 |---|---|
 | Identitas | `users`, `brands`, `bank-accounts` |
 | Master data | `hotels`, `airlines`, `airports`, `categories`, `itineraries` |
+| Layanan | `layanan`, `pesanan-layanan` (`/akun`, `/{id}/verifikasi`, `/bayar`, `/selesai`, `/batal`, `/catatan`) |
 | Paket | `schedules` (termasuk `/status`, `/seat`, `/seat/samakan`, `/seat-tampil`, `/perlengkapan`) |
 | Jamaah dan dokumen | `jamaah`, `jamaah/{id}/dokumen`, `dokumen/{id}/status` |
 | Booking | `bookings` (draft, finalize, status, seat-block, diskon, cashback, refund, progress, pax) |

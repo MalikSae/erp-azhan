@@ -49,20 +49,27 @@ SELECT
             WHERE akun_agen_id = ? AND status IN ('disetujui','pending')), 0),
   COALESCE((SELECT SUM(nominal) FROM transaksi_komisi
             WHERE akun_penerima_id = ? AND jenis = '` + JenisCashback + `' AND dibatalkan_at IS NULL), 0),
-  COALESCE((SELECT SUM(nominal) FROM pemakaian_cashback WHERE akun_id = ?), 0)`
+  COALESCE((SELECT SUM(nominal) FROM pemakaian_cashback WHERE akun_id = ?), 0),` + qSaldoLayanan
+
+// qSaldoLayanan: komisi pesanan layanan (spek Layanan 2026-12-05) disimpan di baris pesanan, bukan di
+// transaksi_komisi (yang wajib punya pax booking). Tercatat saat diproses (tertahan), tersedia saat selesai,
+// gugur saat batal.
+const qSaldoLayanan = `
+  COALESCE((SELECT SUM(komisi_nominal) FROM pesanan_layanan WHERE komisi_akun_id = ? AND status = 'selesai'), 0),
+  COALESCE((SELECT SUM(komisi_nominal) FROM pesanan_layanan WHERE komisi_akun_id = ? AND status = 'diproses'), 0)`
 
 // HitungSaldo menghitung saldo seorang akun agen. Untuk validasi pencairan,
 // panggil dengan *sql.Tx setelah mengunci baris agen (7.6).
 func HitungSaldo(ctx context.Context, q RowQuerier, akunID int64) (Saldo, error) {
-	var tersediaKotor, tertahan, pencairan, cashback, cashbackDipakai float64
-	err := q.QueryRowContext(ctx, qSaldo, akunID, akunID, akunID, akunID, akunID).
-		Scan(&tersediaKotor, &tertahan, &pencairan, &cashback, &cashbackDipakai)
+	var tersediaKotor, tertahan, pencairan, cashback, cashbackDipakai, layananTersedia, layananTertahan float64
+	err := q.QueryRowContext(ctx, qSaldo, akunID, akunID, akunID, akunID, akunID, akunID, akunID).
+		Scan(&tersediaKotor, &tertahan, &pencairan, &cashback, &cashbackDipakai, &layananTersedia, &layananTertahan)
 	if err != nil {
 		return Saldo{}, fmt.Errorf("komisi: hitung saldo: %w", err)
 	}
 	return Saldo{
-		Tersedia:       tersediaKotor - pencairan,
-		Tertahan:       tertahan,
+		Tersedia:       tersediaKotor + layananTersedia - pencairan,
+		Tertahan:       tertahan + layananTertahan,
 		KreditCashback: cashback - cashbackDipakai,
 	}, nil
 }

@@ -2,26 +2,29 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from 'shared/ui/Modal';
 import Button from 'shared/ui/Button';
 import Alert from 'shared/ui/Alert';
-import { LEBAR, potongGambar } from '../utils/gambarBanner';
+import { UKURAN_BANNER, potongGambar } from '../utils/gambarBanner';
 
 const LEBAR_TAMPIL = 560;
 
-// Pemotong gambar banner: bingkai 2:1 yang bisa digeser dan diperbesar di atas gambar asli. Lebar bingkai minimal 1200 px
-// gambar asli supaya hasil 1200 × 600 tidak buram.
-const PotongGambarModal = ({ img, file, onBatal, onSelesai }) => {
+// Pemotong gambar: bingkai serasio `ukuran` (bawaan banner 1200 × 600) yang bisa digeser dan diperbesar di atas gambar
+// asli. Lebar bingkai minimal selebar `ukuran` gambar asli supaya hasilnya tidak buram.
+const PotongGambarModal = ({ img, file, onBatal, onSelesai, ukuran = UKURAN_BANNER }) => {
   const W = img.naturalWidth;
   const H = img.naturalHeight;
-  // Bingkai terbesar yang muat: penuh tinggi bila gambar lebih lebar dari 2:1, penuh lebar bila lebih tinggi.
-  const maksW = Math.min(W, H * 2);
+  const rasio = ukuran.lebar / ukuran.tinggi;
+  const lebarMin = ukuran.lebar;
+  // Bingkai terbesar yang muat: penuh tinggi bila gambar lebih lebar dari rasio, penuh lebar bila lebih tinggi.
+  const maksW = Math.min(W, H * rasio);
   const skala = Math.min(1, LEBAR_TAMPIL / W);
   const [cropW, setCropW] = useState(maksW);
-  const [pos, setPos] = useState({ x: (W - maksW) / 2, y: (H - maksW / 2) / 2 });
+  const [pos, setPos] = useState({ x: (W - maksW) / 2, y: (H - maksW / rasio) / 2 });
   const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState(null);
   const tarik = useRef(null);
   const src = useMemo(() => img.src, [img]);
+  const tinggiCrop = cropW / rasio;
 
-  const batasi = (x, y, w) => ({ x: Math.min(Math.max(0, x), W - w), y: Math.min(Math.max(0, y), H - w / 2) });
+  const batasi = (x, y, w) => ({ x: Math.min(Math.max(0, x), W - w), y: Math.min(Math.max(0, y), H - w / rasio) });
 
   useEffect(() => {
     setPos((p) => batasi(p.x, p.y, cropW));
@@ -40,20 +43,19 @@ const PotongGambarModal = ({ img, file, onBatal, onSelesai }) => {
   };
   const selesaiTarik = () => { tarik.current = null; };
 
-  // Perbesar: bingkai mengecil (dari terbesar sampai 1200 px), titik tengahnya tetap.
-  const ubahZoom = (e) => {
-    const w = Number(e.target.value);
+  // Perbesar: bingkai mengecil (dari terbesar sampai lebar minimal), titik tengahnya tetap.
+  const ubahZoom = (w) => {
     const cx = pos.x + cropW / 2;
-    const cy = pos.y + cropW / 4;
+    const cy = pos.y + tinggiCrop / 2;
     setCropW(w);
-    setPos(batasi(cx - w / 2, cy - w / 4, w));
+    setPos(batasi(cx - w / 2, cy - w / rasio / 2, w));
   };
 
   const pakai = async () => {
     setMemproses(true);
     setGalat(null);
     try {
-      onSelesai(await potongGambar(img, file.name, { x: pos.x, y: pos.y, w: cropW }));
+      onSelesai(await potongGambar(img, file.name, { x: pos.x, y: pos.y, w: cropW }, ukuran));
     } catch (err) {
       setGalat(err.message);
       setMemproses(false);
@@ -78,9 +80,9 @@ const PotongGambarModal = ({ img, file, onBatal, onSelesai }) => {
         <img src={src} alt="" draggable={false} className="pointer-events-none block h-full w-full" />
         {/* Area di luar bingkai digelapkan dengan empat panel; posisinya dihitung dari bingkai. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 bg-neutral-900/60" style={{ height: pos.y * skala }} />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-neutral-900/60" style={{ top: (pos.y + cropW / 2) * skala }} />
-        <div className="pointer-events-none absolute left-0 bg-neutral-900/60" style={{ top: pos.y * skala, width: pos.x * skala, height: (cropW / 2) * skala }} />
-        <div className="pointer-events-none absolute right-0 bg-neutral-900/60" style={{ top: pos.y * skala, left: (pos.x + cropW) * skala, height: (cropW / 2) * skala }} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-neutral-900/60" style={{ top: (pos.y + tinggiCrop) * skala }} />
+        <div className="pointer-events-none absolute left-0 bg-neutral-900/60" style={{ top: pos.y * skala, width: pos.x * skala, height: tinggiCrop * skala }} />
+        <div className="pointer-events-none absolute right-0 bg-neutral-900/60" style={{ top: pos.y * skala, left: (pos.x + cropW) * skala, height: tinggiCrop * skala }} />
         <div
           role="presentation"
           onPointerDown={mulaiTarik}
@@ -88,13 +90,13 @@ const PotongGambarModal = ({ img, file, onBatal, onSelesai }) => {
           onPointerUp={selesaiTarik}
           onPointerCancel={selesaiTarik}
           className="absolute cursor-move touch-none rounded-sm border-2 border-white"
-          style={{ left: pos.x * skala, top: pos.y * skala, width: cropW * skala, height: (cropW / 2) * skala }}
+          style={{ left: pos.x * skala, top: pos.y * skala, width: cropW * skala, height: tinggiCrop * skala }}
         />
       </div>
-      {maksW > LEBAR && (
+      {maksW > lebarMin && (
         <label className="mt-4 flex items-center gap-3 font-body text-sm text-neutral-700">
           Perbesar
-          <input type="range" min={LEBAR} max={maksW} step={1} value={maksW - cropW + LEBAR} onChange={(e) => ubahZoom({ target: { value: maksW - Number(e.target.value) + LEBAR } })} className="flex-1 accent-primary-500" />
+          <input type="range" min={lebarMin} max={maksW} step={1} value={maksW - cropW + lebarMin} onChange={(e) => ubahZoom(maksW - Number(e.target.value) + lebarMin)} className="flex-1 accent-primary-500" />
         </label>
       )}
     </Modal>

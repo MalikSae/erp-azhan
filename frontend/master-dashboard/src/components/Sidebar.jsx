@@ -23,6 +23,8 @@ import {
   BookOpen,
   GalleryHorizontal,
   Landmark,
+  ShoppingBag,
+  ReceiptText,
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import { listPerubahanJamaah, EVENT_PERUBAHAN_JAMAAH, listPencairanAdmin, EVENT_PENCAIRAN_KOMISI } from 'shared';
@@ -131,6 +133,14 @@ const Sidebar = ({ isOpen, closeDrawer }) => {
         { name: 'Maskapai & Bandara', path: '/airlines', icon: Plane, perm: 'masterdata.view' },
         { name: 'Itinerary', path: '/itineraries', icon: MapPin, perm: 'masterdata.view' },
         { name: 'Benefit Paket', path: '/benefits', icon: Sparkles, perm: 'masterdata.view' },
+      ],
+    },
+    {
+      // Produk selain paket umroh (visa, badal, city tour, dst).
+      name: 'Layanan',
+      items: [
+        { name: 'Layanan', path: '/layanan', icon: ShoppingBag, perm: 'layanan.manage' },
+        { name: 'Pesanan Layanan', path: '/pesanan-layanan', icon: ReceiptText, perm: 'layanan.manage' },
       ],
     },
     {

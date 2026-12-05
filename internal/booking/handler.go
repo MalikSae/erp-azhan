@@ -727,11 +727,11 @@ func (h *Handler) AddBookingLayanan(w http.ResponseWriter, r *http.Request) {
 
 	req.Nama = strings.TrimSpace(req.Nama)
 	if req.Nama == "" {
-		writeError(w, http.StatusBadRequest, "Nama layanan wajib diisi.")
+		writeError(w, http.StatusBadRequest, "Nama biaya wajib diisi.")
 		return
 	}
 	if len([]rune(req.Nama)) > maksNamaBaris {
-		writeError(w, http.StatusBadRequest, "Nama layanan maksimal 255 karakter.")
+		writeError(w, http.StatusBadRequest, "Nama biaya maksimal 255 karakter.")
 		return
 	}
 	if req.Nominal <= 0 {
@@ -775,7 +775,7 @@ func (h *Handler) RemoveBookingLayanan(w http.ResponseWriter, r *http.Request) {
 	}
 	layananID, err := strconv.ParseInt(chi.URLParam(r, "layananID"), 10, 64)
 	if err != nil || layananID <= 0 {
-		writeError(w, http.StatusBadRequest, "Layanan tidak valid.")
+		writeError(w, http.StatusBadRequest, "Biaya tidak valid.")
 		return
 	}
 

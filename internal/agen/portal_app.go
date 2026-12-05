@@ -71,6 +71,36 @@ func listMutasiAgen(ctx context.Context, q querier, akunID int64) ([]Mutasi, err
 		return nil, err
 	}
 
+	// Komisi pesanan layanan: masuk saat diproses, koreksi bila pesanan itu batal (lihat komisi.qSaldoLayanan).
+	rows, err = q.QueryContext(ctx, `
+		SELECT id, kode, nama_layanan, komisi_nominal, diproses_at, batal_at
+		FROM pesanan_layanan
+		WHERE komisi_akun_id = ? AND komisi_nominal IS NOT NULL AND diproses_at IS NOT NULL
+		ORDER BY diproses_at DESC, id DESC
+		LIMIT ?`, akunID, maksMutasi)
+	if err != nil {
+		return nil, fmt.Errorf("agen: mutasi komisi layanan: %w", err)
+	}
+	for rows.Next() {
+		var id int64
+		var kode, nama string
+		var nominal float64
+		var diproses time.Time
+		var batal sql.NullTime
+		if err := rows.Scan(&id, &kode, &nama, &nominal, &diproses, &batal); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("agen: mutasi komisi layanan: %w", err)
+		}
+		judul := nama + " · " + kode
+		out = append(out, Mutasi{ID: fmt.Sprintf("l-%d", id), Jenis: "komisi", Judul: "Komisi · " + judul, Tanggal: diproses, Nominal: nominal})
+		if batal.Valid {
+			out = append(out, Mutasi{ID: fmt.Sprintf("lb-%d", id), Jenis: "koreksi", Judul: "Koreksi · " + judul, Tanggal: batal.Time, Nominal: -nominal})
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
 	rows, err = q.QueryContext(ctx, `
 		SELECT id, nominal_diajukan, diajukan_at, rekening_bank
 		FROM pengajuan_pencairan
