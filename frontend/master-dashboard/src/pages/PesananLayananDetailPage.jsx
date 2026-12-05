@@ -191,11 +191,12 @@ const PesananLayananDetailPage = () => {
               {p.akun_no_hp && <Field label="WhatsApp">{p.akun_no_hp}</Field>}
             </div>
           </Section>
-          {p.komisi_per_unit > 0 && (
+          {/* Penerima komisi baru ditetapkan saat pesanan diproses. */}
+          {p.komisi_akun_nama && p.komisi_nominal > 0 && (
             <Section title="Komisi Agen">
               <div className="space-y-4">
-                <Field label="Agen">{p.komisi_akun_nama || (p.diproses_at ? 'Tanpa agen' : '-')}</Field>
-                <Field label="Nominal">{p.komisi_nominal ? money(p.komisi_nominal) : money(p.komisi_per_unit * p.jumlah)}</Field>
+                <Field label="Agen">{p.komisi_akun_nama}</Field>
+                <Field label="Nominal">{money(p.komisi_nominal)}</Field>
               </div>
             </Section>
           )}
