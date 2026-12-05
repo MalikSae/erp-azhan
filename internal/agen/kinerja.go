@@ -16,6 +16,12 @@ import (
 
 var ErrBukanAgenAktif = errors.New("fitur ini hanya untuk agen aktif")
 
+// ErrStatusKomisi: ?status= di Riwayat Komisi portal bukan kosong, tertahan, tersedia, atau batal.
+var ErrStatusKomisi = errors.New("Status komisi tidak valid.")
+
+// statusKomisiPortal: penyaring status yang boleh dipakai agen.
+var statusKomisiPortal = map[string]bool{"": true, "tertahan": true, "tersedia": true, "batal": true}
+
 // KomisiItem adalah satu baris ledger transaksi_komisi.
 type KomisiItem struct {
 	ID               int64     `json:"id"`
@@ -27,6 +33,7 @@ type KomisiItem struct {
 	PenerimaNama     string    `json:"penerima_nama"`
 	SumberNama       string    `json:"sumber_nama"`
 	BerangkatTanggal time.Time `json:"berangkat_tanggal"`
+	PaketNama        string    `json:"paket_nama"`
 	// Ketersediaan: "batal" bila komisinya dibatalkan, "kredit" untuk cashback, "tersedia" sejak komisi.SQLTersediaMulai
 	// (komisi langsung sejak tercatat, lainnya komisi.HariTahanSetelahBerangkat hari dari tanggal berangkat), selain itu "tertahan".
 	Ketersediaan string `json:"ketersediaan"`
@@ -126,7 +133,7 @@ func listKomisi(ctx context.Context, q querier, f KomisiFilter) ([]KomisiItem, e
 
 	rows, err := q.QueryContext(ctx, `
 		SELECT tk.id, tk.jenis, tk.nominal, tk.booking_id, b.id_booking,
-		       tk.akun_penerima_id, pn.nama_lengkap, sb.nama_lengkap, s.berangkat_tanggal,
+		       tk.akun_penerima_id, pn.nama_lengkap, sb.nama_lengkap, s.berangkat_tanggal, s.jadwal_nama,
 		       `+komisi.SQLTersediaMulai+` <= CURRENT_DATE, `+komisi.SQLTersediaMulai+`,
 		       tk.dibatalkan_at, tk.sebab_batal, tk.created_at
 		FROM transaksi_komisi tk
@@ -146,7 +153,7 @@ func listKomisi(ctx context.Context, q querier, f KomisiFilter) ([]KomisiItem, e
 		var k KomisiItem
 		var sudahMatang bool
 		if err := rows.Scan(&k.ID, &k.Jenis, &k.Nominal, &k.BookingID, &k.BookingCode,
-			&k.PenerimaID, &k.PenerimaNama, &k.SumberNama, &k.BerangkatTanggal, &sudahMatang, &k.TersediaMulai,
+			&k.PenerimaID, &k.PenerimaNama, &k.SumberNama, &k.BerangkatTanggal, &k.PaketNama, &sudahMatang, &k.TersediaMulai,
 			&k.DibatalkanAt, &k.SebabBatal, &k.CreatedAt); err != nil {
 			return nil, fmt.Errorf("agen: scan komisi: %w", err)
 		}
@@ -240,6 +247,8 @@ type DashboardAgen struct {
 	JumlahJamaah int `json:"jumlah_jamaah"`
 	// KlikReferralBulanIni: klik link referral bulan berjalan (WIB).
 	KlikReferralBulanIni int `json:"klik_referral_bulan_ini"`
+	// PerkiraanCair: komisi tertahan yang tersedia bulan ini dan bulan depan.
+	PerkiraanCair komisi.PerkiraanCair `json:"perkiraan_cair"`
 }
 
 func requireAgenAktif(ctx context.Context, q querier, akunID int64) (*string, error) {
@@ -268,6 +277,9 @@ func getDashboardAgen(ctx context.Context, q querier, akunID int64) (*DashboardA
 	}
 	d := DashboardAgen{KodeReferral: kode}
 	if d.Saldo, err = komisi.HitungSaldo(ctx, q, akunID); err != nil {
+		return nil, err
+	}
+	if d.PerkiraanCair, err = komisi.HitungPerkiraanCair(ctx, q, akunID); err != nil {
 		return nil, err
 	}
 	if d.JumlahDownline, d.JumlahClosing, err = jaringan(ctx, q, akunID); err != nil {
@@ -305,8 +317,10 @@ func (r *Repository) ListKomisiAgen(ctx context.Context, akunID int64, f KomisiF
 	}
 	f.BrandID = nil
 	f.PenerimaID = akunID
-	// Portal agen hanya menerima komisi aktif sampai tampilannya siap menampilkan baris batal.
-	f.Status = ""
+	// Portal: kosong = tertahan + tersedia (bawaan); tertahan, tersedia, atau batal untuk penyaring.
+	if !statusKomisiPortal[f.Status] {
+		return nil, ErrStatusKomisi
+	}
 	items, err := listKomisi(ctx, r.db, f)
 	if err != nil {
 		return nil, err
