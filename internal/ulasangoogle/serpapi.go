@@ -68,11 +68,23 @@ type jawabSerpApi struct {
 			Thumbnail string `json:"thumbnail"`
 		} `json:"user"`
 	} `json:"reviews"`
+	Pagination *struct {
+		NextPageToken string `json:"next_page_token"`
+	} `json:"serpapi_pagination"`
 }
 
-// ambilSerpApi mengambil halaman pertama ulasan terbaru (satu panggilan = satu pencarian SerpApi) dan
-// menyaring ulasan bintang 4+ yang berteks.
-func ambilSerpApi(ctx context.Context, kunci, tempatID string) (*Salinan, error) {
+// halamanSerpApi hasil satu halaman ulasan: ringkasan tempat (hanya di halaman pertama), ulasan bintang 4+ berteks,
+// dan token halaman berikutnya (kosong = habis).
+type halamanSerpApi struct {
+	Rating     *float64
+	Jumlah     int
+	Ulasan     []Ulasan
+	Berikutnya string
+}
+
+// ambilSerpApi mengambil satu halaman ulasan terbaru (satu panggilan = satu pencarian SerpApi). token kosong =
+// halaman pertama (±8 ulasan, wajib memuat place_info); halaman berikutnya memakai token dan 20 ulasan.
+func ambilSerpApi(ctx context.Context, kunci, tempatID, token string) (*halamanSerpApi, error) {
 	q := url.Values{}
 	q.Set("engine", "google_maps_reviews")
 	if polaDataID.MatchString(tempatID) {
@@ -82,6 +94,11 @@ func ambilSerpApi(ctx context.Context, kunci, tempatID string) (*Salinan, error)
 	}
 	q.Set("sort_by", "newestFirst")
 	q.Set("hl", "id")
+	if token != "" {
+		// num hanya boleh di halaman selain pertama.
+		q.Set("next_page_token", token)
+		q.Set("num", "20")
+	}
 	q.Set("api_key", kunci)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, alamatSerpApi+"?"+q.Encode(), nil)
 	if err != nil {
@@ -93,7 +110,7 @@ func ambilSerpApi(ctx context.Context, kunci, tempatID string) (*Salinan, error)
 		return nil, &galatSerpApi{Pesan: "SerpApi tidak bisa dihubungi"}
 	}
 	defer res.Body.Close()
-	isi, _ := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+	isi, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	var j jawabSerpApi
 	errJSON := json.Unmarshal(isi, &j)
 	if res.StatusCode < 200 || res.StatusCode >= 300 || j.Error != "" {
@@ -103,18 +120,21 @@ func ambilSerpApi(ctx context.Context, kunci, tempatID string) (*Salinan, error)
 		}
 		return nil, &galatSerpApi{Pesan: potong(strings.ReplaceAll(pesan, kunci, "***"), 400)}
 	}
-	if errJSON != nil || j.PlaceInfo == nil {
+	if errJSON != nil || (token == "" && j.PlaceInfo == nil) {
 		return nil, &galatSerpApi{Pesan: "jawaban SerpApi tidak dikenali"}
 	}
-	s := &Salinan{Jumlah: j.PlaceInfo.Reviews, Tautan: tautanMaps(tempatID), Ulasan: []Ulasan{}}
-	if j.PlaceInfo.Rating > 0 {
-		r := j.PlaceInfo.Rating
-		s.Rating = &r
+	h := &halamanSerpApi{Ulasan: []Ulasan{}}
+	if j.PlaceInfo != nil {
+		h.Jumlah = j.PlaceInfo.Reviews
+		if j.PlaceInfo.Rating > 0 {
+			r := j.PlaceInfo.Rating
+			h.Rating = &r
+		}
+	}
+	if j.Pagination != nil {
+		h.Berikutnya = strings.TrimSpace(j.Pagination.NextPageToken)
 	}
 	for _, rv := range j.Reviews {
-		if len(s.Ulasan) >= maksTampil {
-			break
-		}
 		teks := rv.Snippet
 		if rv.ExtractedSnippet != nil && strings.TrimSpace(rv.ExtractedSnippet.Original) != "" {
 			teks = rv.ExtractedSnippet.Original
@@ -124,16 +144,16 @@ func ambilSerpApi(ctx context.Context, kunci, tempatID string) (*Salinan, error)
 		if int(rv.Rating) < ratingMinimal || teks == "" || nama == "" {
 			continue
 		}
-		s.Ulasan = append(s.Ulasan, Ulasan{
+		h.Ulasan = append(h.Ulasan, Ulasan{
 			Nama:    potong(nama, 120),
 			Foto:    hanyaHTTPS(rv.User.Thumbnail),
 			Rating:  int(rv.Rating),
 			Teks:    potong(teks, 4000),
-			Tanggal: rv.ISODate,
+			Tanggal: potong(rv.ISODate, 40),
 			Tautan:  hanyaHTTPS(rv.Link),
 		})
 	}
-	return s, nil
+	return h, nil
 }
 
 // hanyaHTTPS menerima URL https saja (foto dan tautan dipasang apa adanya di web dan app).

@@ -15,3 +15,15 @@ export async function perbaruiUlasanGoogle(brandId) {
   const response = await client.post(`/api/admin/brands/${brandId}/ulasan-google/perbarui`);
   return response.data;
 }
+
+// Sembunyikan (sembunyi=true) atau tampilkan lagi satu ulasan di web dan app.
+export async function sembunyikanUlasanGoogle(brandId, kunci, sembunyi) {
+  const response = await client.put(`/api/admin/brands/${brandId}/ulasan-google/sembunyi`, { kunci, sembunyi });
+  return response.data;
+}
+
+// Semua ulasan tersimpan beserta status sembunyi, 20 per halaman, terbaru dulu.
+export async function daftarUlasanGoogle(brandId, halaman = 1) {
+  const response = await client.get(`/api/admin/brands/${brandId}/ulasan-google/ulasan`, { params: { halaman } });
+  return response.data;
+}

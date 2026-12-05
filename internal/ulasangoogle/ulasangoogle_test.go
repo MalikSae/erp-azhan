@@ -44,7 +44,7 @@ const jawabContoh = `{
 
 func TestAmbilSerpApiMenyaringBintang4DanBerteks(t *testing.T) {
 	query := serverPalsu(t, 200, jawabContoh)
-	s, err := ambilSerpApi(context.Background(), kunciUji, "0x2e69f23d5e21b489:0x12b4228a8a19f6df")
+	s, err := ambilSerpApi(context.Background(), kunciUji, "0x2e69f23d5e21b489:0x12b4228a8a19f6df", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +56,11 @@ func TestAmbilSerpApiMenyaringBintang4DanBerteks(t *testing.T) {
 	if s.Rating == nil || *s.Rating != 4.8 || s.Jumlah != 544 {
 		t.Fatalf("ringkasan: %+v", s)
 	}
-	if s.Tautan != "https://www.google.com/maps?cid=1347740166908409567" {
-		t.Fatalf("tautan: %s", s.Tautan)
+	if s.Berikutnya != "" || strings.Contains(*query, "num=") || strings.Contains(*query, "next_page_token") {
+		t.Fatalf("halaman pertama tanpa token dan num: %q %s", s.Berikutnya, *query)
+	}
+	if got := tautanMaps("0x2e69f23d5e21b489:0x12b4228a8a19f6df"); got != "https://www.google.com/maps?cid=1347740166908409567" {
+		t.Fatalf("tautan: %s", got)
 	}
 	if len(s.Ulasan) != 2 {
 		t.Fatalf("harus 2 ulasan (bintang 4+ berteks), dapat %d: %+v", len(s.Ulasan), s.Ulasan)
@@ -73,7 +76,7 @@ func TestAmbilSerpApiMenyaringBintang4DanBerteks(t *testing.T) {
 
 func TestAmbilSerpApiPlaceID(t *testing.T) {
 	query := serverPalsu(t, 200, jawabContoh)
-	if _, err := ambilSerpApi(context.Background(), kunciUji, "ChIJibQhXj3yaS4R3_YZioooIhI"); err != nil {
+	if _, err := ambilSerpApi(context.Background(), kunciUji, "ChIJibQhXj3yaS4R3_YZioooIhI", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(*query, "place_id=ChIJibQhXj3yaS4R3_YZioooIhI") || strings.Contains(*query, "data_id") {
@@ -83,7 +86,7 @@ func TestAmbilSerpApiPlaceID(t *testing.T) {
 
 func TestAmbilSerpApiGalatTanpaKunci(t *testing.T) {
 	serverPalsu(t, 401, `{"error": "Invalid API key `+kunciUji+`. Your API key should be here"}`)
-	_, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2")
+	_, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2", "")
 	if err == nil {
 		t.Fatal("harus galat")
 	}
@@ -92,12 +95,12 @@ func TestAmbilSerpApiGalatTanpaKunci(t *testing.T) {
 	}
 
 	serverPalsu(t, 200, `{"search_metadata": {"status": "Success"}}`)
-	if _, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2"); err == nil || err.Error() != "jawaban SerpApi tidak dikenali" {
+	if _, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2", ""); err == nil || err.Error() != "jawaban SerpApi tidak dikenali" {
 		t.Fatalf("tanpa place_info: %v", err)
 	}
 
 	alamatSerpApi = "http://127.0.0.1:1"
-	if _, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2"); err == nil || strings.Contains(err.Error(), kunciUji) {
+	if _, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2", ""); err == nil || strings.Contains(err.Error(), kunciUji) {
 		t.Fatalf("galat jaringan tidak boleh memuat kunci: %v", err)
 	}
 }
@@ -115,5 +118,21 @@ func TestTempatValid(t *testing.T) {
 	}
 	if got := tautanMaps("ChIJibQhXj3yaS4R3_YZioooIhI"); got != "https://www.google.com/maps/place/?q=place_id:ChIJibQhXj3yaS4R3_YZioooIhI" {
 		t.Fatalf("tautan place_id: %s", got)
+	}
+}
+
+func TestAmbilSerpApiHalamanBerikutnya(t *testing.T) {
+	query := serverPalsu(t, 200, `{"reviews": [{"link": "https://www.google.com/maps/reviews/9", "rating": 5, "snippet": "Mantap",
+		"user": {"name": "Penulis"}}], "serpapi_pagination": {"next_page_token": "TOKEN3"}}`)
+	h, err := ambilSerpApi(context.Background(), kunciUji, "0x1:0x2", "TOKEN2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(*query, "next_page_token=TOKEN2") || !strings.Contains(*query, "num=20") {
+		t.Fatalf("query halaman berikutnya: %s", *query)
+	}
+	// Halaman selain pertama tidak memuat place_info: tetap diterima.
+	if len(h.Ulasan) != 1 || h.Berikutnya != "TOKEN3" || h.Rating != nil {
+		t.Fatalf("halaman berikutnya: %+v", h)
 	}
 }
