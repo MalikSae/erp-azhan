@@ -54,6 +54,7 @@ type Brand struct {
 	BenefitAgen            *string   `json:"benefit_agen"`
 	MouAgen                *string   `json:"mou_agen"`
 	NoWAAdminTravel        *string   `json:"no_wa_admin_travel"`
+	PencairanHariProses    *int      `json:"pencairan_hari_proses"` // hari kerja proses pencairan; nil = tidak tampil ke agen
 	CreatedAt              time.Time `json:"created_at"`
 }
 
@@ -104,6 +105,7 @@ type CreateBrandRequest struct {
 	BenefitAgen            *string `json:"benefit_agen"`
 	MouAgen                *string `json:"mou_agen"`
 	NoWAAdminTravel        *string `json:"no_wa_admin_travel"`
+	PencairanHariProses    *int    `json:"pencairan_hari_proses"` // hari kerja proses pencairan; nil = tidak tampil ke agen
 }
 
 // UpdateBrandRequest adalah payload untuk PUT /api/admin/brands/{id}.
@@ -153,4 +155,5 @@ type UpdateBrandRequest struct {
 	BenefitAgen            *string `json:"benefit_agen"`
 	MouAgen                *string `json:"mou_agen"`
 	NoWAAdminTravel        *string `json:"no_wa_admin_travel"`
+	PencairanHariProses    *int    `json:"pencairan_hari_proses"` // hari kerja proses pencairan; nil = tidak tampil ke agen
 }

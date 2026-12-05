@@ -48,18 +48,18 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 - Format baris: "+Rp750.000 · Komisi langsung · Siti Aminah"; koreksi "−Rp500.000 · Batal · Pembayaran dibatalkan".
 
 ### K5 Komisi yang belum jadi
-- ERP: `GET /potensi` → jamaah terikat ke agen yang bookingnya `baru`, `dp`, atau `booking_seat` dan belum berangkat: `{nama, booking_code, paket_nama, status, tenggat_lunas, sisa_bayar, komisi_potensi}`. `komisi_potensi` = komisi langsung (bila belum DP) + komisi pelunasan, memakai nilai efektif saat ini (bisa berubah; label "Perkiraan").
-- ERP: pengingat baru untuk agen `pelunasan_jamaah` pada H-7 tenggat lunas jamaah terikat, 08.00 WIB, kunci unik (akun, jenis, booking).
+- ERP: `GET /potensi` → jamaah yang komisinya jatuh ke agen (upline jamaah = agen), bookingnya `baru`, `dp`, atau `booking_seat`, belum berangkat, dan boleh dilihat agen di menu Jamaah (minimal DP, atau booking buatan agen sendiri): `{booking_id, jamaah_id, nama, booking_code, paket_nama, status (belum_dp|dp|booking_seat), tenggat_lunas, sisa_bayar, komisi_potensi, whatsapp_url}`, urut tenggat terdekat. `komisi_potensi` = komisi langsung yang belum tercatat + komisi pelunasan yang belum tercatat, dari nominal yang disalin ke booking saat dibuat (bisa berubah; label "Perkiraan").
+- ERP: pengingat baru untuk agen `pelunasan_jamaah` pada H-7 tenggat lunas jamaah terikat (agen aktif), 08.00 WIB, satu per agen per booking per tenggat. "Pelunasan jamaah H-7" / "Nama jamaah · Sisa Rp…", `ref_tipe` `agen`, `ref_id` booking. Agen yang juga pemesan booking sudah mendapat pengingat pelunasan biasa, jadi dilewati.
 - Web + app: bagian **Belum Lunas** di halaman Jamaah agen (urut tenggat terdekat), baris "Bu Siti · Lunas 20 Des · Komisi Rp1.000.000". Ikon WhatsApp ke jamaah bila agen punya akses datanya (aturan akses jamaah 2026-11-11).
 
 ### K6 Notifikasi
-- ERP: jenis baru `komisi_masuk` saat komisi pelunasan atau pembinaan tercatat ("Komisi masuk" / "Rp1.000.000 · Cair 25 Des"). Komisi langsung tetap memakai `komisi_tersedia` (langsung tersedia).
+- ERP: jenis baru `komisi_masuk` saat komisi pelunasan atau pembinaan tercatat ("Komisi masuk" / "Rp1.000.000 · Cair 25 Des", tanpa nama jamaah, `ref_tipe` `dompet`). Komisi langsung tetap memakai `komisi_tersedia` (langsung tersedia).
 - ERP: `pelunasan_jamaah` (K5). Push mengikuti outbox yang ada, tunduk jam tenang.
 - App: core mengenali dua jenis baru; ketuk membuka Komisi / detail jamaah.
 
 ### K7 Pencairan
 - Status tetap `pending|disetujui|ditolak`. Label: disetujui dengan bukti = **Ditransfer**, tanpa bukti = Disetujui.
-- ERP: pengaturan brand `pencairan_hari_proses` (angka, boleh kosong; migrasi). Dikirim di `GET /pencairan`.
+- ERP: pengaturan brand `pencairan_hari_proses` (1–30 hari kerja, boleh kosong; migrasi 181; isian "Lama proses pencairan (hari kerja)" di Aturan Agen form brand). Dikirim di `GET /pencairan` sebagai `hari_proses`.
 - Web + app: di status pengajuan pending tampil "Diproses maks 3 hari kerja"; disembunyikan bila kosong.
 - Notifikasi `pencairan_diproses` berjudul "Komisi ditransfer" bila bukti ada.
 
@@ -68,7 +68,7 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 - Web + app detail paket (agen saja): pemilih jumlah jamaah 1–10 di bawah label komisi, hasil "5 jamaah = Rp7.500.000". Dihitung di klien dari `komisi-paket`; tanpa endpoint baru.
 
 ### K9 Binaan
-- ERP: `GET /binaan` menambah `aktivitas_terakhir` (tanggal DP/lunas terakhir jamaah binaan) dan `bonus_bulan_ini`.
+- ERP: `GET /binaan` menambah `aktivitas_terakhir` (tanggal DP/lunas terakhir jamaah binaan, YYYY-MM-DD) dan `bonus_bulan_ini` (bonus pembinaan aktif dari binaan itu yang tercatat bulan berjalan).
 - Web + app: daftar binaan menampilkan "Aktif 3 hari lalu" dan bonus bulan ini.
 
 ### K10 Peringkat dan reward

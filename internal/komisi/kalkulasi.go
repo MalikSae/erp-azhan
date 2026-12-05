@@ -219,6 +219,7 @@ func ProcessBookingLunas(ctx context.Context, tx *sql.Tx, bookingID int64) error
 			}
 		}
 	}
+	notifikasi.KomisiMasuk(ctx, tx, bookingID)
 	return nil
 }
 

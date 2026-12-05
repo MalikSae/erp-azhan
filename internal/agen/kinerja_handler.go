@@ -123,6 +123,16 @@ func (h *Handler) DataJamaahPortal(w http.ResponseWriter, r *http.Request) {
 }
 
 // AgenBinaanPortal GET /api/portal/agen/binaan: agen yang upline-nya agen ini.
+// PotensiPortal GET /api/portal/agen/potensi: jamaah belum lunas beserta perkiraan komisinya, tenggat terdekat dulu.
+func (h *Handler) PotensiPortal(w http.ResponseWriter, r *http.Request) {
+	items, err := h.repo.ListPotensiKomisi(r.Context(), identity.GetCustomerAccountID(r.Context()), time.Now())
+	if err != nil {
+		handleKinerjaError(w, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, items)
+}
+
 func (h *Handler) AgenBinaanPortal(w http.ResponseWriter, r *http.Request) {
 	items, err := h.repo.ListAgenBinaan(r.Context(), identity.GetCustomerAccountID(r.Context()), time.Now())
 	if err != nil {

@@ -159,12 +159,16 @@ func AgenDisetujui(ctx context.Context, q Querier, akunID int64) {
 func Pencairan(ctx context.Context, q Querier, pencairanID int64, diproses bool) {
 	var agenID int64
 	var nominal float64
-	if err := q.QueryRowContext(ctx, `SELECT akun_agen_id, nominal_diajukan FROM pengajuan_pencairan WHERE id = ?`, pencairanID).
-		Scan(&agenID, &nominal); err != nil {
+	var bukti bool
+	if err := q.QueryRowContext(ctx, `SELECT akun_agen_id, nominal_diajukan, bukti_transfer_keluar_url IS NOT NULL
+		FROM pengajuan_pencairan WHERE id = ?`, pencairanID).Scan(&agenID, &nominal, &bukti); err != nil {
 		catat("pencairan", err)
 		return
 	}
 	n := Notif{Jenis: JenisPencairanDiproses, Judul: "Pencairan diproses", Isi: Rupiah(nominal), RefTipe: RefDompet}
+	if bukti {
+		n.Judul = "Komisi ditransfer"
+	}
 	if !diproses {
 		n.Jenis, n.Judul = JenisPencairanDitolak, "Pencairan ditolak"
 	}
@@ -253,6 +257,27 @@ func ProspekBaru(ctx context.Context, q Execer, bookingID int64) {
 		  AND (b.dibuat_oleh_agen_akun_id IS NULL OR b.dibuat_oleh_agen_akun_id <> a.upline_akun_id)`,
 		JenisProspekBaru, RefAgen, bookingID)
 	catat("prospek baru", err)
+}
+
+// sqlTanggalPendek: tanggal SQL ber-alias x jadi "25 Des".
+func sqlTanggalPendek(x string) string {
+	return "CONCAT(DAY(" + x + "), ' ', ELT(MONTH(" + x + "), 'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'))"
+}
+
+// KomisiMasuk: komisi pelunasan atau bonus pembinaan booking ini baru tercatat saat lunas; cair H+3 setelah berangkat
+// (komisi.HariTahanSetelahBerangkat). Isi tanpa nama jamaah, karena jamaah binaan bukan milik penerima bonus. Kunci per
+// baris komisi, jadi lunas ulang hanya mengabarkan baris yang baru.
+func KomisiMasuk(ctx context.Context, q Querier, bookingID int64) {
+	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, kunci)
+		SELECT t.akun_penerima_id, ?, 'Komisi masuk',
+		       LEFT(CONCAT('Rp', FORMAT(t.nominal, 0, 'id_ID'), ' · Cair ', `+sqlTanggalPendek("DATE_ADD(s.berangkat_tanggal, INTERVAL 3 DAY)")+`), 300), ?,
+		       CONCAT('masuk:', t.id)
+		FROM transaksi_komisi t
+		JOIN bookings b ON b.id = t.booking_id
+		JOIN schedules s ON s.id = b.schedule_id
+		WHERE t.booking_id = ? AND t.jenis IN ('pelunasan','pembinaan') AND t.dibatalkan_at IS NULL`,
+		JenisKomisiMasuk, RefDompet, bookingID)
+	catat("komisi masuk", err)
 }
 
 // KomisiLangsungTersedia: komisi langsung booking ini baru tercatat saat DP dan langsung bisa dicairkan (ADR 0008).
