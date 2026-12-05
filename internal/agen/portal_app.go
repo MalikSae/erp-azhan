@@ -314,6 +314,10 @@ type AgenBinaan struct {
 	JumlahJamaah int     `json:"jumlah_jamaah"`
 	PaketAktif   int     `json:"paket_aktif"`
 	Status       string  `json:"status"` // aktif | rintisan | nonaktif
+	// AktivitasTerakhir: tanggal DP atau lunas terakhir booking jamaah binaan (YYYY-MM-DD); nil bila belum ada.
+	AktivitasTerakhir *string `json:"aktivitas_terakhir"`
+	// BonusBulanIni: bonus pembinaan aktif dari jamaah binaan ini yang tercatat bulan berjalan (WIB).
+	BonusBulanIni float64 `json:"bonus_bulan_ini"`
 }
 
 func listAgenBinaan(ctx context.Context, q querier, akunID int64, now time.Time) ([]AgenBinaan, error) {
@@ -328,10 +332,19 @@ func listAgenBinaan(ctx context.Context, q querier, akunID int64, now time.Time)
 				JOIN booking_pax bp ON bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
 				JOIN bookings b ON b.id = bp.booking_id
 				JOIN schedules s ON s.id = b.schedule_id
-				WHERE j.upline_akun_id = a.id AND `+bookingTercatat+` AND s.berangkat_tanggal > ?)
+				WHERE j.upline_akun_id = a.id AND `+bookingTercatat+` AND s.berangkat_tanggal > ?),
+			(SELECT DATE_FORMAT(MAX(GREATEST(b.pertama_dp_at, COALESCE(b.pertama_lunas_at, b.pertama_dp_at))), '%Y-%m-%d')
+				FROM jamaah j
+				JOIN booking_pax bp ON bp.jamaah_id = j.id AND bp.pax_status = 'aktif'
+				JOIN bookings b ON b.id = bp.booking_id
+				WHERE j.upline_akun_id = a.id AND b.pertama_dp_at IS NOT NULL),
+			(SELECT COALESCE(SUM(tk.nominal), 0) FROM transaksi_komisi tk
+				JOIN jamaah j ON j.id = tk.jamaah_sumber_id
+				WHERE tk.akun_penerima_id = ? AND tk.jenis = ? AND tk.dibatalkan_at IS NULL AND j.upline_akun_id = a.id
+				  AND tk.created_at >= ?)
 		FROM customer_accounts a
 		WHERE a.upline_akun_id = ? AND a.status_agen IN ('aktif', 'nonaktif')
-		ORDER BY a.nama_lengkap, a.id`, hariIni, akunID)
+		ORDER BY a.nama_lengkap, a.id`, hariIni, akunID, komisi.JenisPembinaan, awalBulanWIB(now), akunID)
 	if err != nil {
 		return nil, fmt.Errorf("agen: agen binaan: %w", err)
 	}
@@ -340,7 +353,8 @@ func listAgenBinaan(ctx context.Context, q querier, akunID int64, now time.Time)
 	for rows.Next() {
 		var it AgenBinaan
 		var statusAgen string
-		if err := rows.Scan(&it.AkunID, &it.Nama, &it.Kota, &it.Bergabung, &statusAgen, &it.JumlahJamaah, &it.PaketAktif); err != nil {
+		if err := rows.Scan(&it.AkunID, &it.Nama, &it.Kota, &it.Bergabung, &statusAgen, &it.JumlahJamaah, &it.PaketAktif,
+			&it.AktivitasTerakhir, &it.BonusBulanIni); err != nil {
 			return nil, fmt.Errorf("agen: agen binaan: %w", err)
 		}
 		it.Status = statusBinaan(statusAgen, it.JumlahJamaah)
@@ -370,6 +384,12 @@ func (r *Repository) ListAgenBinaan(ctx context.Context, akunID int64, now time.
 }
 
 // ─── Klik referral ───────────────────────────────────────────────────────────
+
+// awalBulanWIB: pukul 00.00 tanggal 1 bulan berjalan (WIB), sebagai teks DATETIME untuk dibandingkan dengan kolom waktu.
+func awalBulanWIB(now time.Time) string {
+	t := now.In(zonaWIB)
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, zonaWIB).Format("2006-01-02 15:04:05")
+}
 
 // klikBulanIni: jumlah klik referral agen pada bulan berjalan (WIB).
 func klikBulanIni(ctx context.Context, q querier, akunID int64, now time.Time) (int, error) {

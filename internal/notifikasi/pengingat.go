@@ -76,7 +76,7 @@ func PengingatSering(ctx context.Context, db Querier, now time.Time) error {
 // lalu hapus notifikasi lama.
 func PengingatHarian(ctx context.Context, db Querier, now time.Time) error {
 	if hari, ok := hariPengingat(now); ok {
-		for _, f := range []func(context.Context, Execer, string) error{pelunasan, berangkat, komisiTersedia, manasikBesok} {
+		for _, f := range []func(context.Context, Execer, string) error{pelunasan, pelunasanJamaah, berangkat, komisiTersedia, manasikBesok} {
 			if err := f(ctx, db, hari); err != nil {
 				return err
 			}
@@ -156,6 +156,32 @@ func pelunasan(ctx context.Context, db Execer, hari string) error {
 		}
 	}
 	return nil
+}
+
+// pelunasanJamaah: pengingat ke agen (upline jamaah, status agen aktif) 7 hari sebelum tenggat pelunasan booking
+// jamaahnya yang masih bersisa (spek komisi agen K5). Satu per agen per booking; agen yang juga pemesan booking sudah
+// mendapat pengingat pelunasan biasa, jadi dilewati.
+func pelunasanJamaah(ctx context.Context, db Execer, hari string) error {
+	terbayar := `COALESCE((SELECT SUM(p.jumlah) FROM payments p WHERE p.booking_id = b.id AND p.status = 'confirmed'), 0)`
+	_, err := db.ExecContext(ctx, `INSERT IGNORE INTO notifikasi (akun_id, jenis, judul, isi, ref_tipe, ref_id, kunci)
+		SELECT x.agen, ?, 'Pelunasan jamaah H-7', LEFT(CONCAT(x.nama, ' · Sisa Rp', FORMAT(x.sisa, 0, 'id_ID')), 300), ?, x.id,
+		       CONCAT('lunas-jamaah:', x.id, ':', x.batas)
+		FROM (
+			SELECT b.id, j.upline_akun_id AS agen, MIN(j.nama_lengkap) AS nama, `+sqlBatasPelunasan+` AS batas,
+			       b.total_harga - `+terbayar+` AS sisa
+			FROM bookings b
+			JOIN schedules s ON s.id = b.schedule_id
+			JOIN brands br ON br.id = s.brand_id
+			LEFT JOIN booking_checkout c ON c.booking_id = b.id
+			JOIN booking_pax bp ON bp.booking_id = b.id AND bp.pax_status = 'aktif'
+			JOIN jamaah j ON j.id = bp.jamaah_id
+			JOIN customer_accounts ag ON ag.id = j.upline_akun_id AND ag.status_agen = 'aktif' AND ag.dihapus_at IS NULL
+			WHERE b.status IN ('dp','booking_seat') AND (b.customer_account_id IS NULL OR b.customer_account_id <> j.upline_akun_id)
+			GROUP BY b.id, j.upline_akun_id
+		) x
+		WHERE x.sisa > 0 AND x.batas = DATE_ADD(?, INTERVAL 7 DAY)`,
+		JenisPelunasanJamaah, RefAgen, hari)
+	return err
 }
 
 // tahapPengingat: tahap bayar yang diingatkan, berupa potongan SQL atas booking beralias b.
