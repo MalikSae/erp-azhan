@@ -72,4 +72,13 @@ type konfigView struct {
 	DiambilAt      *time.Time `json:"diambil_at"`
 	GalatTerakhir  *string    `json:"galat_terakhir"`
 	GalatAt        *time.Time `json:"galat_at"`
+	// Ulasan di salinan beserta status sembunyi; jumlah_tampil sudah dikurangi yang disembunyikan.
+	Ulasan []ulasanAdmin `json:"ulasan"`
+}
+
+// ulasanAdmin ulasan di salinan beserta kuncinya, untuk daftar di dashboard.
+type ulasanAdmin struct {
+	Ulasan
+	Kunci       string `json:"kunci"`
+	Tersembunyi bool   `json:"tersembunyi"`
 }

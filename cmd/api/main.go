@@ -463,6 +463,7 @@ func main() {
 			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/ulasan-google", ulasanGoogleHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/ulasan-google", ulasanGoogleHandler.Put)
 			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/ulasan-google/perbarui", ulasanGoogleHandler.Perbarui)
+			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/ulasan-google/sembunyi", ulasanGoogleHandler.Sembunyi)
 			// Versi minimum app mobile (layar Perbarui App).
 			r.With(identity.RequirePermission("brand.view")).Get("/{id}/versi-app", versiAppHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/versi-app", versiAppHandler.Put)

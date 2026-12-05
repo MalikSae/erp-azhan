@@ -2,7 +2,9 @@ package ulasangoogle
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log"
@@ -46,10 +48,46 @@ func (k *konfig) ulasan() []Ulasan {
 	return out
 }
 
-func (k *konfig) view() *konfigView {
+// kunciUlasan identitas stabil satu ulasan: dari tautannya (memuat ID ulasan Google), atau nama|tanggal.
+// Dihitung ulang dari salinan, jadi tetap cocok setelah ulasan diambil ulang.
+func kunciUlasan(u Ulasan) string {
+	sumber := u.Tautan
+	if sumber == "" {
+		sumber = u.Nama + "|" + u.Tanggal
+	}
+	h := sha256.Sum256([]byte(sumber))
+	return hex.EncodeToString(h[:])[:16]
+}
+
+// bacaSembunyi kunci ulasan yang disembunyikan admin untuk satu brand.
+func bacaSembunyi(ctx context.Context, q dbq, brandID int64) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT kunci FROM ulasan_google_sembunyi WHERE brand_id = ?`, brandID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var kunci string
+		if err := rows.Scan(&kunci); err != nil {
+			return nil, err
+		}
+		out[kunci] = true
+	}
+	return out, rows.Err()
+}
+
+func (k *konfig) view(sembunyi map[string]bool) *konfigView {
 	v := &konfigView{
 		TempatID: k.TempatID, Aktif: k.Aktif, KunciTersimpan: len(k.kunciEnc) > 0, KunciAkhir: k.KunciAkhir,
-		KunciServer: shared.KunciServerTersedia(), Jumlah: k.Jumlah, JumlahTampil: len(k.ulasan()),
+		KunciServer: shared.KunciServerTersedia(), Jumlah: k.Jumlah, Ulasan: []ulasanAdmin{},
+	}
+	for _, u := range k.ulasan() {
+		kunci := kunciUlasan(u)
+		v.Ulasan = append(v.Ulasan, ulasanAdmin{Ulasan: u, Kunci: kunci, Tersembunyi: sembunyi[kunci]})
+		if !sembunyi[kunci] {
+			v.JumlahTampil++
+		}
 	}
 	// Tautan profil tempat tersimpan, ditampilkan di kolom "Tautan Google Maps" dashboard.
 	if k.TempatID != "" {
@@ -74,13 +112,19 @@ func (k *konfig) view() *konfigView {
 	return v
 }
 
-// publik: salinan untuk web dan app. Nonaktif atau belum ada salinan = ulasan kosong (bagian disembunyikan).
-func (k *konfig) publik() Salinan {
+// publik: salinan untuk web dan app, tanpa ulasan yang disembunyikan admin. Nonaktif atau belum ada salinan =
+// ulasan kosong (bagian disembunyikan).
+func (k *konfig) publik(sembunyi map[string]bool) Salinan {
 	kosong := Salinan{Ulasan: []Ulasan{}}
 	if !k.Aktif || !k.DiambilAt.Valid {
 		return kosong
 	}
-	s := Salinan{Jumlah: k.Jumlah, Tautan: k.Tautan, Ulasan: k.ulasan()}
+	s := Salinan{Jumlah: k.Jumlah, Tautan: k.Tautan, Ulasan: []Ulasan{}}
+	for _, u := range k.ulasan() {
+		if !sembunyi[kunciUlasan(u)] {
+			s.Ulasan = append(s.Ulasan, u)
+		}
+	}
 	if k.Rating.Valid {
 		r := k.Rating.Float64
 		s.Rating = &r

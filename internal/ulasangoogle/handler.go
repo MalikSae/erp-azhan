@@ -48,12 +48,16 @@ func (h *Handler) muatView(w http.ResponseWriter, ctx context.Context, id int64)
 		return nil, false
 	}
 	k, err := bacaKonfig(ctx, h.q, id)
+	var sembunyi map[string]bool
+	if err == nil {
+		sembunyi, err = bacaSembunyi(ctx, h.q, id)
+	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle baca: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat Ulasan Google.")
 		return nil, false
 	}
-	return k.view(), true
+	return k.view(sembunyi), true
 }
 
 // Get GET /api/admin/brands/{id}/ulasan-google
@@ -123,7 +127,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Kunci SerpApi tidak valid.")
 		return
 	}
-	adaKunci :=(len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
+	adaKunci := (len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
 	if req.Aktif && (tempat == "" || !adaKunci) {
 		shared.WriteError(w, http.StatusBadRequest, errBelumLengkap.Error())
 		return
@@ -160,6 +164,9 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	if err == nil && tempatBerubah {
 		_, err = h.q.ExecContext(r.Context(), `UPDATE ulasan_google_brand SET rating = NULL, jumlah = 0, tautan = '', ulasan = NULL,
 			diambil_at = NULL, galat_terakhir = NULL, galat_at = NULL WHERE brand_id = ?`, id)
+		if err == nil {
+			_, err = h.q.ExecContext(r.Context(), `DELETE FROM ulasan_google_sembunyi WHERE brand_id = ?`, id)
+		}
 	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle put: %v", err)
@@ -229,10 +236,70 @@ func (h *Handler) Publik(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k, err := bacaKonfig(r.Context(), h.q, id)
+	var sembunyi map[string]bool
+	if err == nil {
+		sembunyi, err = bacaSembunyi(r.Context(), h.q, id)
+	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle publik: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat ulasan.")
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, k.publik())
+	shared.WriteJSON(w, http.StatusOK, k.publik(sembunyi))
+}
+
+type sembunyiRequest struct {
+	Kunci    string `json:"kunci"`
+	Sembunyi bool   `json:"sembunyi"`
+}
+
+// Sembunyi PUT /api/admin/brands/{id}/ulasan-google/sembunyi: sembunyikan atau tampilkan lagi satu ulasan di web dan
+// app. Menyembunyikan hanya untuk ulasan yang ada di salinan; menampilkan lagi selalu boleh.
+func (h *Handler) Sembunyi(w http.ResponseWriter, r *http.Request) {
+	id, ok := brandIDParam(w, r)
+	if !ok {
+		return
+	}
+	var req sembunyiRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Kunci) == "" {
+		shared.WriteError(w, http.StatusBadRequest, "Data tidak valid.")
+		return
+	}
+	k, err := bacaKonfig(r.Context(), h.q, id)
+	if err != nil {
+		log.Printf("[ERROR] ulasangoogle sembunyi baca: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan.")
+		return
+	}
+	var admin any
+	if a := identity.GetAdminUserID(r.Context()); a > 0 {
+		admin = a
+	}
+	if req.Sembunyi {
+		var target *Ulasan
+		for _, u := range k.ulasan() {
+			if kunciUlasan(u) == req.Kunci {
+				u := u
+				target = &u
+				break
+			}
+		}
+		if target == nil {
+			shared.WriteError(w, http.StatusNotFound, "Ulasan tidak ditemukan.")
+			return
+		}
+		_, err = h.q.ExecContext(r.Context(), `INSERT IGNORE INTO ulasan_google_sembunyi (brand_id, kunci, nama, dibuat_oleh)
+			VALUES (?, ?, ?, ?)`, id, req.Kunci, potong(target.Nama, 120), admin)
+	} else {
+		_, err = h.q.ExecContext(r.Context(), `DELETE FROM ulasan_google_sembunyi WHERE brand_id = ? AND kunci = ?`, id, req.Kunci)
+	}
+	if err != nil {
+		log.Printf("[ERROR] ulasangoogle sembunyi: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan.")
+		return
+	}
+	log.Printf("[AUDIT] ulasan_google_sembunyi brand=%d admin=%v kunci=%s sembunyi=%v", id, admin, req.Kunci, req.Sembunyi)
+	if v, ok := h.muatView(w, r.Context(), id); ok {
+		shared.WriteJSON(w, http.StatusOK, v)
+	}
 }

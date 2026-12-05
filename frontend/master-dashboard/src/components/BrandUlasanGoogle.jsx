@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, RefreshCw, Star } from 'lucide-react';
 import Button from 'shared/ui/Button';
 import Input from 'shared/ui/Input';
 import Alert from 'shared/ui/Alert';
 import Badge from 'shared/ui/Badge';
 import Toggle from 'shared/ui/Toggle';
 import LoadingSpinner from 'shared/ui/LoadingSpinner';
-import { getUlasanGoogle, updateUlasanGoogle, perbaruiUlasanGoogle } from '../api/ulasanGoogle';
+import { getUlasanGoogle, updateUlasanGoogle, perbaruiUlasanGoogle, sembunyikanUlasanGoogle } from '../api/ulasanGoogle';
 
 // Ulasan Google satu brand: tautan Google Maps (ERP mengambil kode tempatnya), kunci SerpApi (tulis-saja), sakelar tampil, status salinan terakhir.
 const formatWaktu = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
@@ -22,6 +22,7 @@ const BrandUlasanGoogle = ({ brandId }) => {
   const [memuat, setMemuat] = useState(true);
   const [menyimpan, setMenyimpan] = useState(false);
   const [memperbarui, setMemperbarui] = useState(false);
+  const [mengubah, setMengubah] = useState('');
   const [galat, setGalat] = useState('');
   const [pesan, setPesan] = useState('');
 
@@ -73,6 +74,21 @@ const BrandUlasanGoogle = ({ brandId }) => {
       setGalat(err?.response?.data?.error || 'Ulasan gagal diperbarui. Coba lagi.');
     } finally {
       setMemperbarui(false);
+    }
+  };
+
+  // Hanya data yang diganti: isian tautan, kunci, dan sakelar yang sedang diubah tidak ikut direset.
+  const ubahSembunyi = async (u) => {
+    if (mengubah) return;
+    setMengubah(u.kunci);
+    setGalat('');
+    setPesan('');
+    try {
+      setData(await sembunyikanUlasanGoogle(brandId, u.kunci, !u.tersembunyi));
+    } catch (err) {
+      setGalat(err?.response?.data?.error || 'Gagal menyimpan. Coba lagi.');
+    } finally {
+      setMengubah('');
     }
   };
 
@@ -146,6 +162,44 @@ const BrandUlasanGoogle = ({ brandId }) => {
             </button>
           )}
         </div>
+      )}
+
+      {data.diambil_at && data.ulasan?.length > 0 && (
+        <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200">
+          {data.ulasan.map((u) => (
+            <li key={u.kunci} className="flex items-start gap-3 px-4 py-3">
+              <div className={`flex min-w-0 flex-1 items-start gap-3 ${u.tersembunyi ? 'opacity-50' : ''}`}>
+                {u.foto ? (
+                  <img src={u.foto} alt="" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-full bg-neutral-100 object-cover" />
+                ) : (
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-100 font-body text-xs font-semibold text-neutral-600">
+                    {u.nama.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <p className="truncate font-body text-sm font-semibold text-neutral-900">{u.nama}</p>
+                    <span className="flex items-center gap-0.5 font-body text-xs text-neutral-500 tabular-nums" aria-label={`Bintang ${u.rating}`}>
+                      <Star size={12} className="fill-warning-400 text-warning-400" aria-hidden="true" />{u.rating}
+                    </span>
+                    {u.tersembunyi && <Badge variant="neutral">Disembunyikan</Badge>}
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 font-body text-xs text-neutral-600">{u.teks}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => ubahSembunyi(u)}
+                disabled={Boolean(mengubah)}
+                aria-label={u.tersembunyi ? `Tampilkan ulasan ${u.nama}` : `Sembunyikan ulasan ${u.nama}`}
+                title={u.tersembunyi ? 'Tampilkan' : 'Sembunyikan'}
+                className="shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
+              >
+                {u.tersembunyi ? <Eye size={16} /> : <EyeOff size={16} />}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className="flex justify-end">
