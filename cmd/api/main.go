@@ -261,7 +261,7 @@ func main() {
 	publicV1.Get("/api/public/v1/promosi", bannerHandler.Promosi)
 	publicV1.Get("/api/public/v1/layanan", layananHandler.Katalog)
 	publicV1.Get("/api/public/v1/layanan/{slug}", layananHandler.DetailPublik)
-	// Ulasan Google per brand (salinan harian dari SerpApi): rating, jumlah, maks 10 ulasan bintang 4+ terbaru.
+	// Ulasan Google per brand (tersimpan dari SerpApi, diperbarui admin): ringkasan + 10 terbaru, dan semua per 20.
 	publicV1.Get("/api/public/v1/ulasan-google", ulasanGoogleHandler.Publik)
 	publicV1.Get("/api/public/v1/ulasan-google/semua", ulasanGoogleHandler.Semua)
 	r.With(requireDB(db)).Post("/api/public/promosi/{id}/klik", bannerHandler.Klik)
