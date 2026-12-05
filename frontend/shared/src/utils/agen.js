@@ -32,7 +32,7 @@ export const SEBAB_BATAL_KOMISI = {
   void_pembayaran: 'Pembayaran dibatalkan',
   diskon_dihapus: 'Diskon dihapus',
   ganti_kamar: 'Tipe kamar diganti',
-  layanan_ditambah: 'Layanan ditambah',
+  layanan_ditambah: 'Biaya tambahan ditambah',
   status_turun: 'Status booking turun',
   penyesuaian_aturan: 'Penyesuaian aturan',
 };

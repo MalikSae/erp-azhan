@@ -46,16 +46,18 @@ const (
 	JenisPengumuman          = "pengumuman"
 	JenisTahapan             = "tahapan"
 	JenisTabunganPengingat   = "tabungan_pengingat"
+	JenisPesananLayanan      = "pesanan_layanan"
 )
 
 // Tujuan layar app saat notifikasi ditap.
 const (
-	RefBooking    = "booking"    // ref_id = booking id (detail pesanan)
-	RefPerjalanan = "perjalanan" // ref_id = booking id (detail perjalanan)
-	RefDompet     = "dompet"     // dompet agen
-	RefAgen       = "agen"       // beranda agen
-	RefPengumuman = "pengumuman" // ref_id = pengumuman id
-	RefTabungan   = "tabungan"   // layar Tabungan Umroh
+	RefBooking        = "booking"         // ref_id = booking id (detail pesanan)
+	RefPerjalanan     = "perjalanan"      // ref_id = booking id (detail perjalanan)
+	RefDompet         = "dompet"          // dompet agen
+	RefAgen           = "agen"            // beranda agen
+	RefPengumuman     = "pengumuman"      // ref_id = pengumuman id
+	RefTabungan       = "tabungan"        // layar Tabungan Umroh
+	RefPesananLayanan = "pesanan_layanan" // ref_id = pesanan layanan id (detail Pesanan Layanan)
 )
 
 // MasaSimpan: notifikasi lebih tua dari ini dihapus.

@@ -15,6 +15,11 @@ import KelolaJamaahPage from './pages/KelolaJamaahPage';
 import PengumumanPage from './pages/PengumumanPage';
 import BannerPromosiPage from './pages/BannerPromosiPage';
 import BannerPromosiFormPage from './pages/BannerPromosiFormPage';
+import LayananPage from './pages/LayananPage';
+import LayananFormPage from './pages/LayananFormPage';
+import PesananLayananPage from './pages/PesananLayananPage';
+import PesananLayananFormPage from './pages/PesananLayananFormPage';
+import PesananLayananDetailPage from './pages/PesananLayananDetailPage';
 import HaramainPage from './pages/HaramainPage';
 import HaramainFormPage from './pages/HaramainFormPage';
 import AccountSettingsPage from './pages/AccountSettingsPage';
@@ -108,6 +113,12 @@ function AppRoutes() {
           <Route path="/banner-promosi" element={<RequireAccess perm="banner.manage"><BannerPromosiPage /></RequireAccess>} />
           <Route path="/banner-promosi/baru" element={<RequireAccess perm="banner.manage"><BannerPromosiFormPage /></RequireAccess>} />
           <Route path="/banner-promosi/:id/ubah" element={<RequireAccess perm="banner.manage"><BannerPromosiFormPage /></RequireAccess>} />
+          <Route path="/layanan" element={<RequireAccess perm="layanan.manage"><LayananPage /></RequireAccess>} />
+          <Route path="/layanan/baru" element={<RequireAccess perm="layanan.manage"><LayananFormPage /></RequireAccess>} />
+          <Route path="/layanan/:id/ubah" element={<RequireAccess perm="layanan.manage"><LayananFormPage /></RequireAccess>} />
+          <Route path="/pesanan-layanan" element={<RequireAccess perm="layanan.manage"><PesananLayananPage /></RequireAccess>} />
+          <Route path="/pesanan-layanan/baru" element={<RequireAccess perm="layanan.manage"><PesananLayananFormPage /></RequireAccess>} />
+          <Route path="/pesanan-layanan/:id" element={<RequireAccess perm="layanan.manage"><PesananLayananDetailPage /></RequireAccess>} />
           <Route path="/haramain" element={<RequireAccess perm="haramain.manage"><HaramainPage /></RequireAccess>} />
           <Route path="/haramain/baru" element={<RequireAccess perm="haramain.manage"><HaramainFormPage /></RequireAccess>} />
           <Route path="/haramain/:id/ubah" element={<RequireAccess perm="haramain.manage"><HaramainFormPage /></RequireAccess>} />

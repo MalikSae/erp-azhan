@@ -65,6 +65,7 @@ Form Pengguna menampilkan satu baris per menu. Mencentang Kelola otomatis mencen
 | Brand | `brand.view` | | tidak |
 | Pengumuman | | `pengumuman.manage` | ya |
 | Banner Promosi | | `banner.manage` | ya |
+| Layanan | | `layanan.manage` | ya |
 | Konten web | `cms.view` | `cms.edit`, `cms.blog.write` | tidak |
 | Jelajah Haramain | | `haramain.manage` | tidak |
 | Analitik | `report.analytics.view` | | tidak |

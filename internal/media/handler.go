@@ -101,6 +101,8 @@ var adminUploadCategoryPerms = map[string][]string{
 	"schedule-brosur": {"schedule.edit"},
 	"banner-promosi":  {"banner.manage"},
 	"haramain":        {"haramain.manage"},
+	"layanan":         {"layanan.manage"},
+	"layanan-hasil":   {"layanan.manage"},
 }
 
 // protectedViewPerms: izin untuk GET /api/admin/media/{category}/{file} (berlaku juga untuk user
@@ -110,6 +112,7 @@ var adminUploadCategoryPerms = map[string][]string{
 var protectedViewPerms = map[string][]string{
 	"dokumen-jamaah": {"dokumen.view"},
 	"payment-proofs": {"payment.view", "agen.view", "agen.approve", "agen.payout.approve"},
+	"layanan-hasil":  {"layanan.manage"},
 }
 
 // akun.view: foto profil akun (bukan dokumen identitas jamaah) boleh dilihat admin yang melihat daftar akun.
@@ -134,11 +137,13 @@ var publicCategories = map[string]struct{}{
 	"banner-promosi":  {},
 	"haramain":        {},
 	"ulasan-haramain": {},
+	"layanan":         {},
 }
 
 var protectedCategories = map[string]struct{}{
 	"dokumen-jamaah": {},
 	"payment-proofs": {},
+	"layanan-hasil":  {},
 }
 
 // NewHandler creates a new media handler
@@ -165,6 +170,15 @@ func (h *Handler) canViewCategory(r *http.Request, category, name string) bool {
 	ctx := r.Context()
 	if hasAnyPermission(ctx, protectedViewPerms[category]) {
 		return true
+	}
+	// Pengelola layanan: hanya bukti transfer yang tercatat di pesanan layanan.
+	if category == "dokumen-jamaah" && identity.HasPermission(ctx, "layanan.manage") {
+		var bukti bool
+		err := h.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pesanan_layanan WHERE bukti_url = ?)`,
+			"/api/admin/media/"+category+"/"+name).Scan(&bukti)
+		if err == nil && bukti {
+			return true
+		}
 	}
 	if category != "dokumen-jamaah" || !hasAnyPermission(ctx, buktiViewPerms) {
 		return false

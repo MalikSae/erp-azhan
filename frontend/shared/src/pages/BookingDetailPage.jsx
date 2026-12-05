@@ -151,7 +151,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
   const [selectedBuktiUrl, setSelectedBuktiUrl] = useState(null);
 
 
-  // Layanan tambahan: form tambah { nama, nominal, error, konfirmasi, saving } dan hapus { id, nama, nominal, saving, error }.
+  // Biaya tambahan (layanan tambahan booking): form tambah { nama, nominal, error, konfirmasi, saving } dan hapus { id, nama, nominal, saving, error }.
   const [layananForm, setLayananForm] = useState(null);
   const [hapusLayanan, setHapusLayanan] = useState(null);
 
@@ -522,7 +522,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
     const nama = layananForm.nama.trim();
     const nominal = parseFloat(layananForm.nominal) || 0;
     const error = {};
-    if (!nama) error.nama = "Nama layanan wajib diisi.";
+    if (!nama) error.nama = "Nama biaya wajib diisi.";
     if (nominal <= 0) error.nominal = "Nominal harus lebih dari 0.";
     if (Object.keys(error).length) {
       setLayananForm((s) => ({ ...s, error }));
@@ -539,7 +539,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
       setLayananForm(null);
       fetchAll();
     } catch (err) {
-      setLayananForm((s) => ({ ...s, saving: false, konfirmasi: false, error: { umum: err.response?.data?.error || "Layanan gagal ditambahkan. Coba lagi." } }));
+      setLayananForm((s) => ({ ...s, saving: false, konfirmasi: false, error: { umum: err.response?.data?.error || "Biaya gagal ditambahkan. Coba lagi." } }));
     }
   };
 
@@ -551,7 +551,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
       setHapusLayanan(null);
       fetchAll();
     } catch (err) {
-      setHapusLayanan((s) => ({ ...s, saving: false, error: err.response?.data?.error || "Layanan gagal dihapus. Coba lagi." }));
+      setHapusLayanan((s) => ({ ...s, saving: false, error: err.response?.data?.error || "Biaya gagal dihapus. Coba lagi." }));
     }
   };
 
@@ -1118,16 +1118,16 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
 
           {/* Section: Layanan Tambahan (SPEK-LAYANAN-TAMBAHAN-BOOKING-2026-11-27) */}
           <TableCard
-            title="Layanan Tambahan"
+            title="Biaya Tambahan"
             aside={booking.status !== "batal" ? (
               <Button size="sm" variant="secondary" onClick={bukaTambahLayanan} className="text-xs flex items-center gap-1">
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Tambah layanan</span>
+                <span>Tambah biaya</span>
               </Button>
             ) : null}
           >
             {layananList.length === 0 ? (
-              <EmptyState variant="section" message="Belum ada layanan." />
+              <EmptyState variant="section" message="Belum ada biaya tambahan." />
             ) : (
               <div className="divide-y divide-neutral-200">
                 {layananList.map((l) => (
@@ -1143,7 +1143,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
                       {booking.status !== "batal" && (
                         <ActionMenu
                           align="right"
-                          items={[{ label: 'Hapus', icon: Trash2, danger: true, tooltip: 'Hapus layanan', onClick: () => setHapusLayanan({ id: l.id, nama: l.nama, nominal: l.nominal, saving: false, error: "" }) }]}
+                          items={[{ label: 'Hapus', icon: Trash2, danger: true, tooltip: 'Hapus biaya', onClick: () => setHapusLayanan({ id: l.id, nama: l.nama, nominal: l.nominal, saving: false, error: "" }) }]}
                         />
                       )}
                     </div>
@@ -1337,7 +1337,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
               </div>
               {totalLayanan > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-neutral-500">Layanan Tambahan:</span>
+                  <span className="text-neutral-500">Biaya tambahan:</span>
                   <span className="font-medium text-neutral-900">{formatRupiah(totalLayanan)}</span>
                 </div>
               )}
@@ -1594,7 +1594,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
       <Modal
         isOpen={Boolean(layananForm)}
         onClose={() => !layananForm?.saving && setLayananForm(null)}
-        title="Tambah Layanan"
+        title="Tambah Biaya"
         size="sm"
         footer={layananForm?.konfirmasi ? (
           <>
@@ -1616,7 +1616,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
           <form id="form-layanan" onSubmit={simpanLayanan} className="space-y-4" noValidate>
             {layananForm.error.umum && <Alert variant="error">{layananForm.error.umum}</Alert>}
             <Input
-              label="Nama layanan"
+              label="Nama biaya"
               required
               value={layananForm.nama}
               onChange={(e) => setLayananForm((s) => ({ ...s, nama: e.target.value }))}
@@ -1640,7 +1640,7 @@ export const BookingDetailPage = ({ showBrandColumn = false, bolehLihatAgen = tr
       <Modal
         isOpen={Boolean(hapusLayanan)}
         onClose={() => !hapusLayanan?.saving && setHapusLayanan(null)}
-        title="Hapus Layanan"
+        title="Hapus Biaya"
         size="sm"
         footer={(
           <>

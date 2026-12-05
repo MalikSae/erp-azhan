@@ -22,6 +22,7 @@ import (
 	"erp-azhan/api/internal/agen"
 	"erp-azhan/api/internal/airline"
 	"erp-azhan/api/internal/airport"
+	"erp-azhan/api/internal/akses"
 	"erp-azhan/api/internal/analitik"
 	"erp-azhan/api/internal/bankaccount"
 	"erp-azhan/api/internal/banner"
@@ -36,24 +37,24 @@ import (
 	"erp-azhan/api/internal/identity"
 	"erp-azhan/api/internal/itinerary"
 	"erp-azhan/api/internal/jamaah"
+	"erp-azhan/api/internal/layanan"
 	"erp-azhan/api/internal/mailer"
 	"erp-azhan/api/internal/manasik"
+	"erp-azhan/api/internal/manifest"
 	"erp-azhan/api/internal/media"
 	"erp-azhan/api/internal/metacapi"
-	"erp-azhan/api/internal/ulasangoogle"
-	"erp-azhan/api/internal/versiapp"
 	"erp-azhan/api/internal/notifikasi"
-	"erp-azhan/api/internal/tabungan"
 	"erp-azhan/api/internal/payment"
 	"erp-azhan/api/internal/pengumuman"
 	"erp-azhan/api/internal/perlengkapan"
-	"erp-azhan/api/internal/akses"
-	"erp-azhan/api/internal/manifest"
 	"erp-azhan/api/internal/schedule"
 	"erp-azhan/api/internal/selfbooking"
 	"erp-azhan/api/internal/shared"
 	"erp-azhan/api/internal/surat"
+	"erp-azhan/api/internal/tabungan"
 	"erp-azhan/api/internal/topbar"
+	"erp-azhan/api/internal/ulasangoogle"
+	"erp-azhan/api/internal/versiapp"
 )
 
 func main() {
@@ -228,6 +229,7 @@ func main() {
 	notifikasiHandler := notifikasi.NewHandler(db)
 	tabunganHandler := tabungan.NewHandler(db)
 	haramainHandler := haramain.NewHandler(db)
+	layananHandler := layanan.NewHandler(db)
 	topbarHandler := topbar.NewHandler(db)
 	customerOrders := customer.NewOrders(db, bookingRepo, paymentRepo)
 
@@ -257,8 +259,11 @@ func main() {
 	publicV1.Get("/api/public/v1/agen/ujroh", agenHandler.UjrohPublik)
 	// Banner Promosi Beranda app (maks 5 banner tayang).
 	publicV1.Get("/api/public/v1/promosi", bannerHandler.Promosi)
+	publicV1.Get("/api/public/v1/layanan", layananHandler.Katalog)
+	publicV1.Get("/api/public/v1/layanan/{slug}", layananHandler.DetailPublik)
 	// Ulasan Google per brand (salinan harian dari SerpApi): rating, jumlah, maks 10 ulasan bintang 4+ terbaru.
 	publicV1.Get("/api/public/v1/ulasan-google", ulasanGoogleHandler.Publik)
+	publicV1.Get("/api/public/v1/ulasan-google/semua", ulasanGoogleHandler.Semua)
 	r.With(requireDB(db)).Post("/api/public/promosi/{id}/klik", bannerHandler.Klik)
 	// Jelajah Haramain (web dan app). Detail tanpa cache publik supaya ulasan baru langsung terlihat.
 	publicV1.Get("/api/public/v1/haramain", haramainHandler.DaftarPublik)
@@ -389,6 +394,12 @@ func main() {
 		r.Get("/bookings/{id}/payments", customerOrders.ListPayments)
 		r.Post("/bookings/{id}/payments", customerOrders.CreatePayment)
 		r.Post("/media/upload", mediaHandler.UploadPortalMedia)
+		r.Get("/pesanan-layanan", layananHandler.DaftarPesananAkun)
+		r.Post("/pesanan-layanan", layananHandler.BuatPesananAkun)
+		r.Get("/pesanan-layanan/{id}", layananHandler.DetailPesananAkun)
+		r.Post("/pesanan-layanan/{id}/bukti", layananHandler.KirimBuktiAkun)
+		r.Post("/pesanan-layanan/{id}/batal", layananHandler.BatalAkun)
+		r.Get("/pesanan-layanan/{id}/hasil", layananHandler.UnduhHasil)
 	})
 	r.Route("/api/admin", func(r chi.Router) {
 		// Guard: tolak semua admin request jika DB tidak tersedia, LALU validasi auth token JWT
@@ -463,6 +474,8 @@ func main() {
 			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/ulasan-google", ulasanGoogleHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/ulasan-google", ulasanGoogleHandler.Put)
 			r.With(identity.RequirePermission("brand.edit")).Post("/{id}/ulasan-google/perbarui", ulasanGoogleHandler.Perbarui)
+			r.With(identity.RequirePermission("brand.edit")).Get("/{id}/ulasan-google/ulasan", ulasanGoogleHandler.Daftar)
+			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/ulasan-google/sembunyi", ulasanGoogleHandler.Sembunyi)
 			// Versi minimum app mobile (layar Perbarui App).
 			r.With(identity.RequirePermission("brand.view")).Get("/{id}/versi-app", versiAppHandler.Get)
 			r.With(identity.RequirePermission("brand.edit")).Put("/{id}/versi-app", versiAppHandler.Put)
@@ -628,6 +641,26 @@ func main() {
 		})
 
 		// Pengumuman untuk pelanggan (tampil di dashboard akun web).
+		r.Route("/layanan", func(r chi.Router) {
+			r.Use(identity.RequirePermission("layanan.manage"))
+			r.Get("/", layananHandler.Daftar)
+			r.Post("/", layananHandler.Buat)
+			r.Get("/{id}", layananHandler.Detail)
+			r.Put("/{id}", layananHandler.Ubah)
+			r.Delete("/{id}", layananHandler.Hapus)
+		})
+		r.Route("/pesanan-layanan", func(r chi.Router) {
+			r.Use(identity.RequirePermission("layanan.manage"))
+			r.Get("/", layananHandler.DaftarPesanan)
+			r.Post("/", layananHandler.BuatPesanan)
+			r.Get("/akun", layananHandler.CariAkun)
+			r.Get("/{id}", layananHandler.DetailPesanan)
+			r.Put("/{id}/verifikasi", layananHandler.Verifikasi)
+			r.Put("/{id}/bayar", layananHandler.CatatBayar)
+			r.Put("/{id}/selesai", layananHandler.Selesaikan)
+			r.Put("/{id}/batal", layananHandler.BatalAdmin)
+			r.Put("/{id}/catatan", layananHandler.UbahCatatan)
+		})
 		r.Route("/banner-promosi", func(r chi.Router) {
 			r.Use(identity.RequirePermission("banner.manage"))
 			r.Get("/", bannerHandler.Daftar)
@@ -924,8 +957,8 @@ func mulaiWorker(db *sql.DB, scheduleRepo *schedule.Repository, bookingRepo *boo
 	// Antrean Meta Conversions API: kirim tiap 30 detik, bersihkan data atribusi lama sekali sehari.
 	go metacapi.JalankanWorker(context.Background(), db, 30*time.Second)
 	go tabungan.JalankanPengingat(context.Background(), db, time.Minute)
-	// Ulasan Google: cek tiap jam, ambil hanya brand yang salinannya lebih tua dari 24 jam.
-	go ulasangoogle.JalankanWorker(context.Background(), db, time.Hour)
+	// Pesanan layanan checkout mandiri yang lewat batas bayar 24 jam dibatalkan, stok kembali.
+	go layanan.JalankanBatalOtomatis(context.Background(), db, time.Minute)
 	if notifikasi.PushAktif() {
 		go notifikasi.NewPengirim(db).Jalankan(context.Background(), 15*time.Second)
 	} else {

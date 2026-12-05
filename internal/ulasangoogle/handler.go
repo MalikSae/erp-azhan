@@ -21,10 +21,24 @@ func enkripsi(teks string) ([]byte, error) { return shared.EnkripsiRahasia(infoK
 
 func dekripsi(data []byte) (string, error) { return shared.DekripsiRahasia(infoKunci, data) }
 
-// Handler: rute admin (izin brand.edit) dan endpoint publik.
-type Handler struct{ q dbq }
+// Handler: rute admin (izin brand.edit) dan endpoint publik. latar: pengambilan SerpApi berjalan di goroutine
+// (API); false di tes supaya berjalan langsung di transaksi uji.
+type Handler struct {
+	q     dbq
+	latar bool
+}
 
-func NewHandler(db *sql.DB) *Handler { return &Handler{q: db} }
+func NewHandler(db *sql.DB) *Handler { return &Handler{q: db, latar: true} }
+
+// halamanParam: ?halaman= mulai 1; kosong = 1.
+func halamanParam(r *http.Request) (int, bool) {
+	s := r.URL.Query().Get("halaman")
+	if s == "" {
+		return 1, true
+	}
+	n, err := strconv.Atoi(s)
+	return n, err == nil && n >= 1 && n <= 10000
+}
 
 func brandIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -48,12 +62,16 @@ func (h *Handler) muatView(w http.ResponseWriter, ctx context.Context, id int64)
 		return nil, false
 	}
 	k, err := bacaKonfig(ctx, h.q, id)
+	var tersimpan, tampil int
+	if err == nil {
+		tersimpan, tampil, err = hitungUlasan(ctx, h.q, id)
+	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle baca: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat Ulasan Google.")
 		return nil, false
 	}
-	return k.view(), true
+	return k.view(tersimpan, tampil, sedangBerjalan(id)), true
 }
 
 // Get GET /api/admin/brands/{id}/ulasan-google
@@ -123,7 +141,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Kunci SerpApi tidak valid.")
 		return
 	}
-	adaKunci :=(len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
+	adaKunci := (len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
 	if req.Aktif && (tempat == "" || !adaKunci) {
 		shared.WriteError(w, http.StatusBadRequest, errBelumLengkap.Error())
 		return
@@ -158,8 +176,11 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 			aktif = VALUES(aktif), diubah_oleh = VALUES(diubah_oleh), diubah_at = VALUES(diubah_at)`,
 		id, tempat, enc, akhir, req.Aktif, admin, now)
 	if err == nil && tempatBerubah {
-		_, err = h.q.ExecContext(r.Context(), `UPDATE ulasan_google_brand SET rating = NULL, jumlah = 0, tautan = '', ulasan = NULL,
+		_, err = h.q.ExecContext(r.Context(), `UPDATE ulasan_google_brand SET rating = NULL, jumlah = 0, tautan = '',
 			diambil_at = NULL, galat_terakhir = NULL, galat_at = NULL WHERE brand_id = ?`, id)
+		if err == nil {
+			err = hapusUlasanBrand(r.Context(), h.q, id)
+		}
 	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle put: %v", err)
@@ -168,19 +189,17 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("[AUDIT] ulasan_google brand=%d admin=%v aktif=%v tempat_diubah=%v kunci_diganti=%v kunci_dihapus=%v",
 		id, admin, req.Aktif, tempatBerubah, kunciBaru != "", req.HapusKunci)
+	// Pengambilan berjalan di latar; dashboard memantau sedang_diambil.
 	if req.Aktif && (tempatBerubah || kunciBaru != "" || !k.DiambilAt.Valid) {
-		c, batal := context.WithTimeout(r.Context(), 45*time.Second)
-		if err := ambil(c, h.q, id, time.Now()); err != nil {
-			log.Printf("[WARN] ulasangoogle put ambil brand=%d: %v", id, err)
-		}
-		batal()
+		h.mulaiAmbil(id)
 	}
 	if v, ok := h.muatView(w, r.Context(), id); ok {
 		shared.WriteJSON(w, http.StatusOK, v)
 	}
 }
 
-// Perbarui POST /api/admin/brands/{id}/ulasan-google/perbarui: ambil ulang di luar jadwal harian.
+// Perbarui POST /api/admin/brands/{id}/ulasan-google/perbarui: admin mengambil ulasan baru (±sebulan sekali).
+// Berjalan di latar; jawaban langsung dengan sedang_diambil = true, dashboard memantau lewat GET.
 func (h *Handler) Perbarui(w http.ResponseWriter, r *http.Request) {
 	id, ok := brandIDParam(w, r)
 	if !ok {
@@ -196,43 +215,155 @@ func (h *Handler) Perbarui(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, errBelumLengkap.Error())
 		return
 	}
-	now := time.Now()
+	if sedangBerjalan(id) {
+		shared.WriteError(w, http.StatusConflict, "Ulasan sedang diambil.")
+		return
+	}
 	terakhir := k.DiambilAt
 	if k.GalatAt.Valid && (!terakhir.Valid || k.GalatAt.Time.After(terakhir.Time)) {
 		terakhir = k.GalatAt
 	}
-	if terakhir.Valid && now.Sub(terakhir.Time) < jedaPerbaruiManual {
+	if terakhir.Valid && time.Since(terakhir.Time) < jedaPerbaruiManual {
 		shared.WriteError(w, http.StatusTooManyRequests, "Baru saja diperbarui. Coba lagi beberapa menit lagi.")
 		return
 	}
-	c, batal := context.WithTimeout(r.Context(), 45*time.Second)
-	err = ambil(c, h.q, id, now)
-	batal()
-	var gs *galatSerpApi
-	if err != nil && !errors.As(err, &gs) {
-		log.Printf("[ERROR] ulasangoogle perbarui ambil: %v", err)
-		shared.WriteError(w, http.StatusInternalServerError, "Gagal memperbarui Ulasan Google.")
+	if !h.mulaiAmbil(id) {
+		shared.WriteError(w, http.StatusConflict, "Ulasan sedang diambil.")
 		return
 	}
-	// Galat SerpApi sudah dicatat: kartu menampilkannya dari galat_terakhir.
+	// Galat SerpApi dicatat di galat_terakhir dan tampil di kartu.
 	if v, ok := h.muatView(w, r.Context(), id); ok {
 		shared.WriteJSON(w, http.StatusOK, v)
 	}
 }
 
-// Publik GET /api/public/v1/ulasan-google?brand_id= untuk web dan app. Nonaktif atau belum ada salinan:
-// 200 dengan ulasan [] (bagian disembunyikan, tanpa galat).
+// Publik GET /api/public/v1/ulasan-google?brand_id= untuk web dan app: ringkasan Google + 10 ulasan terbaru yang
+// tampil. Nonaktif atau belum pernah diambil: 200 dengan ulasan [] (bagian disembunyikan, tanpa galat).
 func (h *Handler) Publik(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("brand_id"), 10, 64)
 	if err != nil || id <= 0 {
 		shared.WriteError(w, http.StatusBadRequest, "Brand wajib diisi.")
 		return
 	}
+	s := Salinan{Ulasan: []Ulasan{}}
 	k, err := bacaKonfig(r.Context(), h.q, id)
+	if err == nil && k.tayang() {
+		s.Jumlah, s.Tautan = k.Jumlah, k.Tautan
+		if k.Rating.Valid {
+			r := k.Rating.Float64
+			s.Rating = &r
+		}
+		_, s.JumlahTampil, err = hitungUlasan(r.Context(), h.q, id)
+		if err == nil {
+			s.Ulasan, err = ulasanTampil(r.Context(), h.q, id, 0, maksTampil)
+		}
+	}
 	if err != nil {
 		log.Printf("[ERROR] ulasangoogle publik: %v", err)
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat ulasan.")
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, k.publik())
+	shared.WriteJSON(w, http.StatusOK, s)
+}
+
+// Semua GET /api/public/v1/ulasan-google/semua?brand_id=&halaman= untuk "Lihat semua ulasan": 20 per halaman,
+// terbaru dulu, tanpa yang disembunyikan. Nonaktif: daftar kosong.
+func (h *Handler) Semua(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.URL.Query().Get("brand_id"), 10, 64)
+	if err != nil || id <= 0 {
+		shared.WriteError(w, http.StatusBadRequest, "Brand wajib diisi.")
+		return
+	}
+	hal, ok := halamanParam(r)
+	if !ok {
+		shared.WriteError(w, http.StatusBadRequest, "Halaman tidak valid.")
+		return
+	}
+	d := DaftarUlasan{Ulasan: []Ulasan{}, Halaman: hal, PerHalaman: perHalaman}
+	k, err := bacaKonfig(r.Context(), h.q, id)
+	if err == nil && k.tayang() {
+		_, d.Total, err = hitungUlasan(r.Context(), h.q, id)
+		if err == nil {
+			d.Ulasan, err = ulasanTampil(r.Context(), h.q, id, (hal-1)*perHalaman, perHalaman)
+		}
+	}
+	if err != nil {
+		log.Printf("[ERROR] ulasangoogle semua: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat ulasan.")
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, d)
+}
+
+// Daftar GET /api/admin/brands/{id}/ulasan-google/ulasan?halaman=: semua ulasan tersimpan beserta status
+// sembunyi, 20 per halaman, terbaru dulu.
+func (h *Handler) Daftar(w http.ResponseWriter, r *http.Request) {
+	id, ok := brandIDParam(w, r)
+	if !ok {
+		return
+	}
+	hal, ok := halamanParam(r)
+	if !ok {
+		shared.WriteError(w, http.StatusBadRequest, "Halaman tidak valid.")
+		return
+	}
+	d := daftarAdmin{Halaman: hal, PerHalaman: perHalaman}
+	var err error
+	d.Total, _, err = hitungUlasan(r.Context(), h.q, id)
+	if err == nil {
+		d.Ulasan, err = ulasanSemua(r.Context(), h.q, id, (hal-1)*perHalaman, perHalaman)
+	}
+	if err != nil {
+		log.Printf("[ERROR] ulasangoogle daftar: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal memuat ulasan.")
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, d)
+}
+
+type sembunyiRequest struct {
+	Kunci    string `json:"kunci"`
+	Sembunyi bool   `json:"sembunyi"`
+}
+
+// Sembunyi PUT /api/admin/brands/{id}/ulasan-google/sembunyi: sembunyikan atau tampilkan lagi satu ulasan di web dan
+// app. Menyembunyikan hanya untuk ulasan tersimpan; menampilkan lagi selalu boleh. Jawaban = jawaban GET.
+func (h *Handler) Sembunyi(w http.ResponseWriter, r *http.Request) {
+	id, ok := brandIDParam(w, r)
+	if !ok {
+		return
+	}
+	var req sembunyiRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Kunci) == "" {
+		shared.WriteError(w, http.StatusBadRequest, "Data tidak valid.")
+		return
+	}
+	var admin any
+	if a := identity.GetAdminUserID(r.Context()); a > 0 {
+		admin = a
+	}
+	var err error
+	if req.Sembunyi {
+		nama, ada, e := namaUlasan(r.Context(), h.q, id, req.Kunci)
+		if e == nil && !ada {
+			shared.WriteError(w, http.StatusNotFound, "Ulasan tidak ditemukan.")
+			return
+		}
+		err = e
+		if err == nil {
+			_, err = h.q.ExecContext(r.Context(), `INSERT IGNORE INTO ulasan_google_sembunyi (brand_id, kunci, nama, dibuat_oleh)
+				VALUES (?, ?, ?, ?)`, id, req.Kunci, potong(nama, 120), admin)
+		}
+	} else {
+		_, err = h.q.ExecContext(r.Context(), `DELETE FROM ulasan_google_sembunyi WHERE brand_id = ? AND kunci = ?`, id, req.Kunci)
+	}
+	if err != nil {
+		log.Printf("[ERROR] ulasangoogle sembunyi: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan.")
+		return
+	}
+	log.Printf("[AUDIT] ulasan_google_sembunyi brand=%d admin=%v kunci=%s sembunyi=%v", id, admin, req.Kunci, req.Sembunyi)
+	if v, ok := h.muatView(w, r.Context(), id); ok {
+		shared.WriteJSON(w, http.StatusOK, v)
+	}
 }

@@ -52,6 +52,7 @@ var izinBrand = map[string]bool{
 	"bankaccount.view":  true,
 	"pengumuman.manage": true,
 	"banner.manage":     true,
+	"layanan.manage":    true,
 	"payment.verify":    true, "payment.void": true,
 	"agen.approve":             true,
 	"jamaah.perubahan.approve": true,

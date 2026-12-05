@@ -18,7 +18,7 @@ export const FORBIDDEN = [
   [/\bmaaf\b/i, 'Tanpa permintaan maaf'],
   [/berhasil (dibuat|diubah|diperbarui|ditambahkan|dihapus|disimpan|diganti)/i, 'Pola: "Perubahan disimpan." / "Booking dibuat."'],
   [/[A-Za-z]!(?=['"`<])/, 'Tanpa tanda seru di pesan sistem'],
-  [/\b(kamu|peserta|penumpang|kursi|pesanan|pemesanan|reservasi|blokir|cicilan|uang muka)\b/i, 'Ikuti istilah di GLOSSARY.md'],
+  [/\b(kamu|peserta|penumpang|kursi|pemesanan|reservasi|blokir|cicilan|uang muka)\b/i, 'Ikuti istilah di GLOSSARY.md'],
 ];
 
 export function stripComments(src) {

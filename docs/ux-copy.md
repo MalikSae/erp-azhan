@@ -74,7 +74,7 @@ Arti dan pilihan kata: `GLOSSARY.md`. Yang paling sering salah:
 |---|---|
 | jamaah | peserta, penumpang, pax (untuk orang) |
 | seat | kursi |
-| booking | pesanan, pemesanan, reservasi |
+| booking | pemesanan, reservasi; "pesanan" hanya untuk pesanan layanan |
 | hold seat, lepas seat, kuota seat | blokir, block seat, kunci seat |
 | upline | leader, agen pengikat, perekrut |
 | DP, lunas | uang muka, cicilan |
