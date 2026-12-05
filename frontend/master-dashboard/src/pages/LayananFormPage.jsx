@@ -142,19 +142,7 @@ const LayananFormPage = () => {
         <FormSection title="Layanan">
           <div className="space-y-4">
             <Input label="Nama layanan" name="nama" required maxLength={150} value={form.nama} onChange={ubah('nama')} placeholder="Badal Umroh" className="!mb-0" />
-            <FileInput
-              label="Gambar"
-              required
-              accept="image/jpeg,image/png,image/webp"
-              value={form.gambar_url}
-              previewUrl={pratinjau}
-              onChange={pilihGambar}
-              onRemove={() => { setPratinjau(null); setForm((f) => ({ ...f, gambar_url: '' })); }}
-              isUploading={mengunggah}
-              uploadingText="Mengunggah gambar..."
-              helperText="1200 × 900 px (rasio 4:3), JPG/PNG/WebP"
-              placeholder="Pilih gambar..."
-            />
+            {isEdit && <Input label="Slug" name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} className="!mb-0" />}
             <Textarea label="Deskripsi" name="deskripsi" required rows={6} maxLength={5000} value={form.deskripsi} onChange={ubah('deskripsi')} />
           </div>
         </FormSection>
@@ -207,11 +195,21 @@ const LayananFormPage = () => {
               ]}
             />
           </SidebarSection>
-          {isEdit && (
-            <SidebarSection title="Slug">
-              <Input name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} className="!mb-0" aria-label="Slug" />
-            </SidebarSection>
-          )}
+          <SidebarSection title="Gambar">
+            <FileInput
+              required
+              accept="image/jpeg,image/png,image/webp"
+              value={form.gambar_url}
+              previewUrl={pratinjau}
+              onChange={pilihGambar}
+              onRemove={() => { setPratinjau(null); setForm((f) => ({ ...f, gambar_url: '' })); }}
+              isUploading={mengunggah}
+              uploadingText="Mengunggah gambar..."
+              helperText="1200 × 900 px (rasio 4:3), JPG/PNG/WebP"
+              placeholder="Pilih gambar..."
+              className="!mb-0"
+            />
+          </SidebarSection>
           <SidebarSection>
             <Button className="w-full" onClick={simpan} isLoading={isSaving} disabled={!bisaSimpan}>Simpan</Button>
           </SidebarSection>
