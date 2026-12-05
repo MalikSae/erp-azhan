@@ -286,6 +286,9 @@ func TestAlurPesananLayanan(t *testing.T) {
 	if err := KirimBukti(ctx, d.db, id, d.pembeli, "/api/admin/media/dokumen-jamaah/a.jpg", now); err != nil {
 		t.Fatal(err)
 	}
+	if got := pesanGalat(BatalAkun(ctx, d.db, id, d.pembeli, now)); got != "Bukti sudah dikirim." {
+		t.Fatalf("pembeli batal setelah kirim bukti: %q", got)
+	}
 	if got := pesanGalat(Verifikasi(ctx, d.db, id, nil, 0, false, " ", now)); got != "Alasan penolakan wajib diisi." {
 		t.Fatalf("tolak tanpa alasan: %q", got)
 	}
@@ -404,3 +407,30 @@ func TestBatalStokDanKomisi(t *testing.T) {
 		t.Fatalf("scope brand: %v", err)
 	}
 }
+
+// Layanan Draft tidak bisa dipesan, termasuk lewat admin; jumlah tanpa batas selain stok dan batas kolom total.
+func TestPesananDraftDanBatasTotal(t *testing.T) {
+	d := siapkan(t)
+	ctx := context.Background()
+	now := time.Now()
+	catatan := "Fulan"
+	if _, err := d.db.Exec(`UPDATE layanan SET status='draf' WHERE id=?`, d.layanan); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuatAdmin(ctx, d.db, nil, 0, InputPesanan{AkunID: d.pembeli, LayananID: d.layanan, Jumlah: 1, Catatan: &catatan}, now); !errors.Is(err, ErrTidakAda) {
+		t.Fatalf("admin pesan layanan Draft: %v", err)
+	}
+	if _, err := d.db.Exec(`UPDATE layanan SET status='tayang', stok=NULL, harga=99999999999 WHERE id=?`, d.layanan); err != nil {
+		t.Fatal(err)
+	}
+	if got := pesanGalat2(BuatAdmin(ctx, d.db, nil, 0, InputPesanan{AkunID: d.pembeli, LayananID: d.layanan, Jumlah: 5000, Catatan: &catatan}, now)); got != "Total terlalu besar." {
+		t.Fatalf("total melebihi kolom: %q", got)
+	}
+	id, err := BuatAdmin(ctx, d.db, nil, 0, InputPesanan{AkunID: d.pembeli, LayananID: d.layanan, Jumlah: 1000, Catatan: &catatan}, now)
+	if err != nil {
+		t.Fatalf("jumlah 1000 tanpa stok harus boleh: %v", err)
+	}
+	t.Logf("pesanan %d jumlah 1000 dibuat", id)
+}
+
+func pesanGalat2(_ int64, err error) string { return pesanGalat(err) }

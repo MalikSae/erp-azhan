@@ -11,7 +11,8 @@ import Button from 'shared/ui/Button';
 import Alert from 'shared/ui/Alert';
 import { money } from 'shared';
 import { AuthContext } from '../context/AuthContext';
-import { cariAkunPembeli, createPesananLayanan, listLayanan } from '../api/layanan';
+import { bisaDipesan, cariAkunPembeli, createPesananLayanan, listLayanan } from '../api/layanan';
+import { TEKS_LINK } from './PesananLayananDetailPage';
 import { listBrandOptions } from '../api/brands';
 import { uploadMedia } from '../api/media';
 
@@ -113,7 +114,7 @@ const PesananLayananFormPage = () => {
                 <p className="font-body text-sm font-medium text-neutral-900">{akun.nama}</p>
                 {akun.no_hp && <p className="font-body text-xs text-neutral-500">{akun.no_hp}</p>}
               </div>
-              <button type="button" onClick={() => { setAkun(null); setCari(''); }} className="font-body text-sm font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-2 hover:decoration-neutral-900">
+              <button type="button" onClick={() => { setAkun(null); setCari(''); }} className={TEKS_LINK}>
                 Ganti
               </button>
             </div>
@@ -145,7 +146,7 @@ const PesananLayananFormPage = () => {
                 className="!mb-0"
                 options={[
                   { value: '', label: 'Pilih layanan' },
-                  ...layanan.filter((l) => l.stok === null || l.stok > 0).map((l) => ({ value: String(l.id), label: l.nama })),
+                  ...layanan.filter(bisaDipesan).map((l) => ({ value: String(l.id), label: l.nama })),
                 ]}
               />
               <Input label="Jumlah" name="jumlah" type="number" min={1} max={pilihan?.stok ?? undefined} required value={jumlah} onChange={(e) => setJumlah(e.target.value)} className="!mb-0" />
@@ -162,16 +163,19 @@ const PesananLayananFormPage = () => {
               <Toggle id="sudah_dibayar" name="dibayar" checked={dibayar} onChange={(e) => setDibayar(e.target.checked)} />
             </label>
             {dibayar && (
-              <FileInput
-                label="Bukti transfer"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                value={namaBukti}
-                onChange={unggahBukti}
-                onRemove={() => { setBukti(''); setNamaBukti(''); }}
-                isUploading={mengunggah}
-                uploadingText="Mengunggah bukti..."
-                placeholder="Pilih berkas..."
-              />
+              <>
+                <Input label="Nominal" name="nominal" value={money(total)} readOnly className="!mb-0" />
+                <FileInput
+                  label="Bukti transfer"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  value={namaBukti}
+                  onChange={unggahBukti}
+                  onRemove={() => { setBukti(''); setNamaBukti(''); }}
+                  isUploading={mengunggah}
+                  uploadingText="Mengunggah bukti..."
+                  placeholder="Pilih berkas..."
+                />
+              </>
             )}
           </div>
         </FormSection>
