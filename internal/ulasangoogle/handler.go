@@ -68,7 +68,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type simpanRequest struct {
-	TempatID   string  `json:"tempat_id"`
+	Tempat     string  `json:"tempat"` // tautan Google Maps, atau data_id/place_id
 	Aktif      bool    `json:"aktif"`
 	Kunci      *string `json:"kunci"`       // diisi = ganti kunci; kosong/null = biarkan
 	HapusKunci bool    `json:"hapus_kunci"` // true = hapus kunci tersimpan
@@ -84,19 +84,6 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	var req simpanRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		shared.WriteError(w, http.StatusBadRequest, "Data tidak valid.")
-		return
-	}
-	tempat := strings.TrimSpace(req.TempatID)
-	if tempat != "" && !tempatValid(tempat) {
-		shared.WriteError(w, http.StatusBadRequest, "ID tempat tidak valid.")
-		return
-	}
-	kunciBaru := ""
-	if req.Kunci != nil {
-		kunciBaru = strings.TrimSpace(*req.Kunci)
-	}
-	if kunciBaru != "" && !polaKunci.MatchString(kunciBaru) {
-		shared.WriteError(w, http.StatusBadRequest, "Kunci SerpApi tidak valid.")
 		return
 	}
 	ada, err := brandAda(r.Context(), h.q, id)
@@ -115,7 +102,28 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusInternalServerError, "Gagal menyimpan Ulasan Google.")
 		return
 	}
-	adaKunci := (len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
+	// Isian tempat: tautan yang sama dengan tempat tersimpan (dashboard menampilkan tautannya) = tidak berubah.
+	tempat := strings.TrimSpace(req.Tempat)
+	if tempat != "" && tempat != k.TempatID && (k.TempatID == "" || tempat != tautanMaps(k.TempatID)) {
+		c, batal := context.WithTimeout(r.Context(), 15*time.Second)
+		tempat, err = uraiTempat(c, tempat)
+		batal()
+		if err != nil {
+			shared.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else if tempat != "" {
+		tempat = k.TempatID
+	}
+	kunciBaru := ""
+	if req.Kunci != nil {
+		kunciBaru = strings.TrimSpace(*req.Kunci)
+	}
+	if kunciBaru != "" && !polaKunci.MatchString(kunciBaru) {
+		shared.WriteError(w, http.StatusBadRequest, "Kunci SerpApi tidak valid.")
+		return
+	}
+	adaKunci :=(len(k.kunciEnc) > 0 && !req.HapusKunci) || kunciBaru != ""
 	if req.Aktif && (tempat == "" || !adaKunci) {
 		shared.WriteError(w, http.StatusBadRequest, errBelumLengkap.Error())
 		return

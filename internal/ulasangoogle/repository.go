@@ -49,7 +49,11 @@ func (k *konfig) ulasan() []Ulasan {
 func (k *konfig) view() *konfigView {
 	v := &konfigView{
 		TempatID: k.TempatID, Aktif: k.Aktif, KunciTersimpan: len(k.kunciEnc) > 0, KunciAkhir: k.KunciAkhir,
-		KunciServer: shared.KunciServerTersedia(), Jumlah: k.Jumlah, JumlahTampil: len(k.ulasan()), Tautan: k.Tautan,
+		KunciServer: shared.KunciServerTersedia(), Jumlah: k.Jumlah, JumlahTampil: len(k.ulasan()),
+	}
+	// Tautan profil tempat tersimpan, ditampilkan di kolom "Tautan Google Maps" dashboard.
+	if k.TempatID != "" {
+		v.Tautan = tautanMaps(k.TempatID)
 	}
 	if k.Rating.Valid {
 		r := k.Rating.Float64

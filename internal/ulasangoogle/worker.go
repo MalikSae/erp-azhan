@@ -17,7 +17,7 @@ const (
 	jedaPerbaruiManual = 5 * time.Minute
 )
 
-var errBelumLengkap = errors.New("Isi kunci SerpApi dan ID tempat dulu.")
+var errBelumLengkap = errors.New("Isi tautan Google Maps dan kunci SerpApi dulu.")
 
 // ambil mengambil ulasan satu brand dari SerpApi lalu menyimpan salinan, atau mencatat galat bila gagal
 // (salinan lama tetap tampil). Galat SerpApi dikembalikan setelah dicatat.

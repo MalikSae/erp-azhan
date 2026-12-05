@@ -52,18 +52,18 @@ func TestSimpanKunciTulisSajaDanAmbilLangsung(t *testing.T) {
 	pola := "/api/admin/brands/{id}/ulasan-google"
 	p := "/api/admin/brands/" + strconv.FormatInt(brand, 10) + "/ulasan-google"
 
-	// Gerbang berurutan: ID tempat salah, kunci salah, lalu aktif tanpa kunci.
-	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "https://maps.app.goo.gl/x", "aktif": false}); rec.Code != 400 || out["error"] != "ID tempat tidak valid." {
+	// Gerbang berurutan: tautan salah, kunci salah, lalu aktif tanpa kunci.
+	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "https://contoh.com/x", "aktif": false}); rec.Code != 400 || out["error"] != "Tautan Google Maps tidak dikenali. Salin dari tombol Bagikan di Google Maps." {
 		t.Fatalf("tempat salah: %d %v", rec.Code, out)
 	}
-	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "0x1:0x2", "kunci": "pendek"}); rec.Code != 400 || out["error"] != "Kunci SerpApi tidak valid." {
+	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "0x1:0x2", "kunci": "pendek"}); rec.Code != 400 || out["error"] != "Kunci SerpApi tidak valid." {
 		t.Fatalf("kunci salah: %d %v", rec.Code, out)
 	}
-	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "0x1:0x2", "aktif": true}); rec.Code != 400 || out["error"] != "Isi kunci SerpApi dan ID tempat dulu." {
+	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "0x1:0x2", "aktif": true}); rec.Code != 400 || out["error"] != "Isi tautan Google Maps dan kunci SerpApi dulu." {
 		t.Fatalf("aktif tanpa kunci: %d %v", rec.Code, out)
 	}
 
-	rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "0x2e69f23d5e21b489:0x12b4228a8a19f6df", "aktif": true, "kunci": kunciUji})
+	rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "0x2e69f23d5e21b489:0x12b4228a8a19f6df", "aktif": true, "kunci": kunciUji})
 	if rec.Code != 200 || out["kunci_tersimpan"] != true || out["kunci_akhir"] != "8f90" || out["aktif"] != true {
 		t.Fatalf("simpan: %d %v", rec.Code, out)
 	}
@@ -82,9 +82,13 @@ func TestSimpanKunciTulisSajaDanAmbilLangsung(t *testing.T) {
 		t.Fatal("kunci tersimpan tanpa enkripsi")
 	}
 
-	// Simpan ulang tanpa kunci: kunci lama tetap, tidak memanggil SerpApi lagi.
-	rec, out = panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "0x2e69f23d5e21b489:0x12b4228a8a19f6df", "aktif": true})
-	if rec.Code != 200 || out["kunci_tersimpan"] != true || out["jumlah_tampil"] != float64(2) {
+	// Simpan ulang dengan tautan yang ditampilkan dashboard, tanpa kunci: tempat dan kunci lama tetap, salinan tidak dibuang.
+	tautan, _ := out["tautan"].(string)
+	if tautan != "https://www.google.com/maps?cid=1347740166908409567" {
+		t.Fatalf("tautan tempat tersimpan: %q", tautan)
+	}
+	rec, out = panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": tautan, "aktif": true})
+	if rec.Code != 200 || out["kunci_tersimpan"] != true || out["jumlah_tampil"] != float64(2) || out["tempat_id"] != "0x2e69f23d5e21b489:0x12b4228a8a19f6df" {
 		t.Fatalf("simpan ulang: %d %v", rec.Code, out)
 	}
 
@@ -96,7 +100,7 @@ func TestSimpanKunciTulisSajaDanAmbilLangsung(t *testing.T) {
 	}
 
 	// Ganti tempat (nonaktif): salinan tempat lama dibuang, publik kosong.
-	rec, out = panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "ChIJibQhXj3yaS4R3_YZioooIhI", "aktif": false})
+	rec, out = panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "ChIJibQhXj3yaS4R3_YZioooIhI", "aktif": false})
 	if rec.Code != 200 || out["jumlah_tampil"] != float64(0) || out["diambil_at"] != nil {
 		t.Fatalf("ganti tempat: %d %v", rec.Code, out)
 	}
@@ -114,7 +118,7 @@ func TestGalatMenyimpanSalinanLamaDanJedaPerbarui(t *testing.T) {
 	h := &Handler{q: tx}
 	pola := "/api/admin/brands/{id}/ulasan-google"
 	p := "/api/admin/brands/" + strconv.FormatInt(brand, 10) + "/ulasan-google"
-	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat_id": "0x1:0x2", "aktif": true, "kunci": kunciUji}); rec.Code != 200 || out["jumlah_tampil"] != float64(2) {
+	if rec, out := panggil(t, h.Put, http.MethodPut, pola, p, map[string]any{"tempat": "0x1:0x2", "aktif": true, "kunci": kunciUji}); rec.Code != 200 || out["jumlah_tampil"] != float64(2) {
 		t.Fatalf("simpan: %d %v", rec.Code, out)
 	}
 

@@ -26,8 +26,8 @@ SerpApi ──(worker, ≤1x per 24 jam per brand)──▶ ERP ulasan_google_br
 - Satu pengambilan = satu pencarian SerpApi. Dua brand × 30 hari ≈ 60 pencarian per bulan; paket Free SerpApi (250) cukup.
 - Worker memeriksa tiap jam dan hanya mengambil brand yang salinannya lebih tua dari 24 jam, jadi API yang sering dinyalakan ulang tidak menambah pemakaian kuota. Setelah gagal, brand itu ditunggu 6 jam sebelum dicoba lagi.
 - Gagal (kunci salah, kuota habis, SerpApi diblokir): galat dicatat di `galat_terakhir`, salinan lama tetap tampil. Belum pernah berhasil: bagian disembunyikan.
-- ID tempat: `data_id` Google Maps (`0x…:0x…`) atau `place_id` (`ChIJ…`). Tautan "Lihat semua di Google": `data_id` → `https://www.google.com/maps?cid=<bagian kedua dalam desimal>`, `place_id` → `https://www.google.com/maps/place/?q=place_id:<id>`.
-- Nilai awal: Alsha `0x2e69f23d5e21b489:0x12b4228a8a19f6df`, Hana `0x2e69ede1bd8715bf:0x45f88cbe8f76a3d7`.
+- Admin menempel **tautan Google Maps** (tombol Bagikan: `maps.app.goo.gl/…`, atau alamat profil dari peramban). ERP membaca `data_id` (`0x…:0x…`) dari alamat profil atau parameter `ftid`; tautan pendek dibuka dengan mengikuti pengalihan, hanya ke domain Google (maks 5). Kode `data_id`/`place_id` yang ditempel langsung juga diterima. Istilah "ID tempat" tidak tampil di antarmuka. Tautan "Lihat semua di Google": `data_id` → `https://www.google.com/maps?cid=<bagian kedua dalam desimal>`, `place_id` → `https://www.google.com/maps/place/?q=place_id:<id>`.
+- Kode tempat (hasil baca tautan): Alsha `0x2e69f23d5e21b489:0x12b4228a8a19f6df`, Hana `0x2e69ede1bd8715bf:0x45f88cbe8f76a3d7`.
 
 ## 3. Kunci SerpApi
 
@@ -42,7 +42,7 @@ Admin (izin `brand.edit`):
 | Rute | Isi |
 |---|---|
 | `GET /api/admin/brands/{id}/ulasan-google` | `{tempat_id, aktif, kunci_tersimpan, kunci_akhir, kunci_server_tersedia, rating, jumlah, jumlah_tampil, tautan, diambil_at, galat_terakhir, galat_at}` |
-| `PUT /api/admin/brands/{id}/ulasan-google` | `{tempat_id, aktif, kunci?, hapus_kunci?}`. Gerbang berurutan: ID tempat tidak valid → kunci tidak valid → aktif tanpa ID tempat/kunci. ID tempat diganti: salinan lama dibuang. Aktif dengan tempat/kunci baru atau belum pernah diambil: langsung diambil, galat tampil di kartu (bukan 4xx). |
+| `PUT /api/admin/brands/{id}/ulasan-google` | `{tempat, aktif, kunci?, hapus_kunci?}`; `tempat` = tautan Google Maps atau kode. Gerbang berurutan: tautan tidak dikenali → kunci tidak valid → aktif tanpa tautan/kunci. Tautan yang sama dengan `tautan` di jawaban GET = tempat tidak berubah. Tempat diganti: salinan lama dibuang. Aktif dengan tempat/kunci baru atau belum pernah diambil: langsung diambil, galat tampil di kartu (bukan 4xx). |
 | `POST /api/admin/brands/{id}/ulasan-google/perbarui` | Ambil ulang di luar jadwal. Ditolak 429 bila pengambilan terakhir (berhasil atau gagal) kurang dari 5 menit lalu. |
 
 Publik (cache 60 detik, tambah endpoint, bukan ubah kontrak):
@@ -58,7 +58,7 @@ Nonaktif atau belum ada salinan: `{"rating":null,"jumlah":0,"tautan":"","ulasan"
 
 ## 5. Dashboard
 
-Form brand → section "Ulasan Google": sakelar "Tampilkan di web dan app", ID tempat Google dan kunci SerpApi sejajar (kunci tulis-saja; placeholder "Tersimpan …1234"), kotak status (rating · jumlah ulasan · jumlah tampil, waktu diperbarui, "Gagal diperbarui: <kalimat pertama galat>") dengan ikon perbarui, tombol sekunder "Simpan". Hapus kunci tidak ditampilkan (API tetap menerima `hapus_kunci`); mematikan sakelar cukup untuk berhenti.
+Form brand → section "Ulasan Google": sakelar "Tampilkan di web dan app", "Tautan Google Maps" (terisi tautan tempat tersimpan) dan kunci SerpApi sejajar (kunci tulis-saja; placeholder "Tersimpan …1234"), kotak status (rating · jumlah ulasan · jumlah tampil, waktu diperbarui, "Gagal diperbarui: <kalimat pertama galat>") dengan ikon perbarui, tombol sekunder "Simpan". Hapus kunci tidak ditampilkan (API tetap menerima `hapus_kunci`); mematikan sakelar cukup untuk berhenti.
 
 ## 6. Rencana PR berikutnya
 

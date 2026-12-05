@@ -8,7 +8,7 @@ import Toggle from 'shared/ui/Toggle';
 import LoadingSpinner from 'shared/ui/LoadingSpinner';
 import { getUlasanGoogle, updateUlasanGoogle, perbaruiUlasanGoogle } from '../api/ulasanGoogle';
 
-// Ulasan Google satu brand: ID tempat, kunci SerpApi (tulis-saja), sakelar tampil, status salinan terakhir.
+// Ulasan Google satu brand: tautan Google Maps (ERP mengambil kode tempatnya), kunci SerpApi (tulis-saja), sakelar tampil, status salinan terakhir.
 const formatWaktu = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 const formatRating = (r) => r.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 // Pesan SerpApi bisa panjang dan memuat tautan: cukup kalimat pertama.
@@ -27,7 +27,7 @@ const BrandUlasanGoogle = ({ brandId }) => {
 
   const terapkan = (d) => {
     setData(d);
-    setTempat(d.tempat_id || '');
+    setTempat(d.tautan || '');
     setAktif(Boolean(d.aktif));
     setKunci('');
   };
@@ -52,7 +52,7 @@ const BrandUlasanGoogle = ({ brandId }) => {
     setGalat('');
     setPesan('');
     try {
-      const d = await updateUlasanGoogle(brandId, { tempat_id: tempat.trim(), aktif, kunci: kunci.trim() || null });
+      const d = await updateUlasanGoogle(brandId, { tempat: tempat.trim(), aktif, kunci: kunci.trim() || null });
       terapkan(d);
       setPesan('Pengaturan ulasan tersimpan.');
     } catch (err) {
@@ -99,11 +99,11 @@ const BrandUlasanGoogle = ({ brandId }) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="ID tempat Google"
-          name="tempat_id"
+          label="Tautan Google Maps"
+          name="tautan_maps"
           value={tempat}
           onChange={(e) => { setTempat(e.target.value); setPesan(''); }}
-          placeholder="0x…:0x… atau ChIJ…"
+          placeholder="Tempel dari tombol Bagikan di Google Maps"
           className="!mb-0"
         />
         <Input
