@@ -2,7 +2,6 @@ package ulasangoogle
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log"
 	"sync"
@@ -16,7 +15,10 @@ const (
 	batasWaktuAmbil = 10 * time.Minute
 )
 
-var errBelumLengkap = errors.New("Isi tautan Google Maps dan kunci SerpApi dulu.")
+var (
+	errBelumLengkap  = errors.New("Isi tautan Google Maps dan kunci SerpApi dulu.")
+	errTempatBerubah = errors.New("tempat diganti saat pengambilan, hasil dibuang")
+)
 
 // sedangDiambil brand yang pengambilannya sedang berjalan (satu proses API, modular monolith).
 var sedangDiambil sync.Map
@@ -60,7 +62,9 @@ func ambil(ctx context.Context, q dbq, brandID int64, now time.Time) (hasilAmbil
 	if err != nil {
 		return hasil, err
 	}
-	semua := len(tersimpan) == 0
+	// Semua halaman hanya bila belum pernah berhasil (juga setelah ganti tempat). Sudah pernah tetapi tanpa ulasan
+	// tersimpan: cukup halaman pertama, supaya kuota tidak habis tiap perbarui.
+	semua := !k.DiambilAt.Valid
 	var rating *float64
 	jumlah := 0
 	kumpulan := []Ulasan{}
@@ -83,34 +87,28 @@ func ambil(ctx context.Context, q dbq, brandID int64, now time.Time) (hasilAmbil
 			}
 		}
 		kumpulan = append(kumpulan, h.Ulasan...)
-		if (!semua && bertemu) || h.Berikutnya == "" {
+		if (!semua && (bertemu || len(tersimpan) == 0)) || h.Berikutnya == "" {
 			break
 		}
 		token = h.Berikutnya
 	}
 	hasil.Diterima = len(kumpulan)
 
-	tulis := q
-	var tx *sql.Tx
-	if db, ok := q.(*sql.DB); ok {
-		if tx, err = db.BeginTx(ctx, nil); err != nil {
-			return hasil, err
+	err = dalamTransaksi(ctx, q, func(tulis dbq) error {
+		// Tempat diganti selama SerpApi dibaca: hasil tempat lama dibuang.
+		tempat, err := tempatTerkunci(ctx, tulis, brandID)
+		if err != nil {
+			return err
 		}
-		defer tx.Rollback()
-		tulis = tx
-	}
-	if err := simpanUlasan(ctx, tulis, brandID, kumpulan, now); err != nil {
-		return hasil, err
-	}
-	if err := simpanRingkasan(ctx, tulis, brandID, rating, jumlah, tautanMaps(k.TempatID), now); err != nil {
-		return hasil, err
-	}
-	if tx != nil {
-		if err := tx.Commit(); err != nil {
-			return hasil, err
+		if tempat != k.TempatID {
+			return errTempatBerubah
 		}
-	}
-	return hasil, nil
+		if err := simpanUlasan(ctx, tulis, brandID, kumpulan, now); err != nil {
+			return err
+		}
+		return simpanRingkasan(ctx, tulis, brandID, rating, jumlah, tautanMaps(k.TempatID), now)
+	})
+	return hasil, err
 }
 
 // mulaiAmbil menjalankan ambil untuk satu brand, di latar bila h.latar (API) atau langsung (tes). false = sedang
