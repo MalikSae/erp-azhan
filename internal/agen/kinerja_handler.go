@@ -3,6 +3,7 @@ package agen
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -73,7 +74,7 @@ func adminBrandScope(r *http.Request) *int64 {
 }
 
 func handleKinerjaError(w http.ResponseWriter, err error) {
-	if errors.Is(err, ErrStatusKomisi) || errors.Is(err, ErrHalamanMutasi) {
+	if errors.Is(err, ErrStatusKomisi) || errors.Is(err, ErrHalamanMutasi) || errors.Is(err, ErrPeriodeRekap) {
 		shared.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -123,6 +124,34 @@ func (h *Handler) DataJamaahPortal(w http.ResponseWriter, r *http.Request) {
 }
 
 // AgenBinaanPortal GET /api/portal/agen/binaan: agen yang upline-nya agen ini.
+// RekapPortal GET /api/portal/agen/rekap?tahun=2026&bulan=12: rekap komisi dan pencairan dalam PDF. Tanpa bulan = setahun.
+func (h *Handler) RekapPortal(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	tahun, errT := angkaQuery(q, "tahun")
+	bulan, errB := angkaQuery(q, "bulan")
+	if errT != nil || errB != nil {
+		shared.WriteError(w, http.StatusBadRequest, ErrPeriodeRekap.Error())
+		return
+	}
+	rekap, err := h.repo.GetRekapKomisi(r.Context(), identity.GetCustomerAccountID(r.Context()), int(tahun), int(bulan), time.Now())
+	if err != nil {
+		handleKinerjaError(w, err)
+		return
+	}
+	pdf, err := RenderRekapKomisi(rekap)
+	if err != nil {
+		log.Printf("[ERROR] agen rekap: %v", err)
+		shared.WriteError(w, http.StatusInternalServerError, "Gagal membuat rekap.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, namaBerkasRekap(rekap.KodeAgen, int(tahun), int(bulan))))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(pdf)
+}
+
 // PotensiPortal GET /api/portal/agen/potensi: jamaah belum lunas beserta perkiraan komisinya, tenggat terdekat dulu.
 func (h *Handler) PotensiPortal(w http.ResponseWriter, r *http.Request) {
 	items, err := h.repo.ListPotensiKomisi(r.Context(), identity.GetCustomerAccountID(r.Context()), time.Now())

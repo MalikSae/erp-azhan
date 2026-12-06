@@ -78,8 +78,8 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 
 ### K11 Rekap unduh (PDF)
 - Format **PDF** (keputusan pemilik 2026-12-05).
-- ERP: `GET /rekap?tahun=&bulan=` mengembalikan PDF: kepala brand + nama dan kode agen + periode; ringkasan (komisi masuk, batal, pencairan); tabel komisi (tanggal, jenis, jamaah/binaan, paket, nominal, status, tanggal cair) dan tabel pencairan.
-- Butuh pustaka PDF baru di ERP (usulan `github.com/go-pdf/fpdf`, murni Go, tanpa CGO). **Dependensi baru: minta persetujuan sebelum dipasang** (aturan proyek).
+- ERP: `GET /rekap?tahun=&bulan=` mengembalikan PDF A4 (`rekap-komisi-KODE-2026-12.pdf`; tanpa `bulan` = setahun; tahun 2024 sampai tahun depan, di luar itu 400). Isi: nama brand, nama dan kode agen, periode; ringkasan Komisi masuk, Batal, Dicairkan; tabel komisi yang tercatat di periode itu (tanggal, jenis, jamaah dengan nama binaan tersamar, paket, nominal, status, tanggal cair untuk yang tertahan; cashback tidak ikut; komisi pesanan layanan ikut); tabel pengajuan pencairan (tanggal, rekening dengan nomor tersamar, nominal, Diproses/Ditransfer/Disetujui/Ditolak).
+- Memakai `github.com/go-pdf/fpdf` yang sudah dipakai modul Surat; tanpa dependensi baru.
 - Web: ikon unduh di halaman Mutasi dengan pilihan bulan/tahun. App: unduh lalu buka lembar bagikan.
 
 ### K12 Kontak admin keuangan
@@ -97,7 +97,7 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 |---|---|---|---|
 | 1 | erp-azhan | K1, K3, K4, K2, K13 (komentar): field dan filter baru di `komisi`, `mutasi`, `dashboard` (termasuk `perkiraan_cair`) | — |
 | 2 | erp-azhan | K5, K6, K7, K9: `potensi`, pengingat `pelunasan_jamaah`, notifikasi `komisi_masuk`, `pencairan_hari_proses` (+ isian di dashboard brand), aktivitas binaan | 1 berkas (`brands.pencairan_hari_proses`) |
-| 3 | erp-azhan | K11: rekap PDF (setelah dependensi PDF disetujui) | — |
+| 3 | erp-azhan | K11: rekap PDF (`go-pdf/fpdf` yang sudah ada) | — |
 | 4 | azhan-booking | Tampilan web K1–K9, K11–K13 | — |
 | 5 | azhan-mobile | Tampilan app Hana K1–K9, K11–K12 (+ OTA/build) | — |
 
@@ -110,4 +110,4 @@ PR 1–3 hanya menambah field (aman untuk web/app lama). PR 4 dan 5 dibangun set
 3. Kontak keuangan: WhatsApp brand yang ada.
 4. Rekap unduh: PDF.
 
-Masih terbuka: persetujuan dependensi PDF (PR 3).
+Dependensi PDF tidak perlu persetujuan: `go-pdf/fpdf` sudah ada di `go.mod` (modul Surat).
