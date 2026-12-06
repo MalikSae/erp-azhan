@@ -689,16 +689,16 @@ func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	generic := map[string]string{"status": "ok", "message": "Jika email terdaftar, tautan atur ulang password sudah dikirim."}
+	generic := map[string]string{"status": "ok", "message": "Tautan dikirim bila email terdaftar."}
 	emailKey := strconv.FormatInt(req.BrandID, 10) + "|" + NormalizeEmail(req.Email)
 	key := ip + "|" + emailKey
 	if !h.forgot.Take(key) {
-		writeError(w, http.StatusTooManyRequests, "Terlalu banyak permintaan, coba lagi dalam 1 jam.")
+		writeError(w, http.StatusTooManyRequests, "Terlalu banyak permintaan. Coba lagi dalam 1 jam.")
 		return
 	}
 	if !h.forgotIP.Take(ip) {
 		h.forgot.Refund(key)
-		writeError(w, http.StatusTooManyRequests, "Terlalu banyak permintaan, coba lagi dalam 1 jam.")
+		writeError(w, http.StatusTooManyRequests, "Terlalu banyak permintaan. Coba lagi dalam 1 jam.")
 		return
 	}
 	// Batas per email: jawaban tetap generik (200) agar tidak menjadi oracle, tetapi email tidak dikirim.

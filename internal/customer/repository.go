@@ -23,7 +23,7 @@ var (
 	ErrPhoneTaken     = errors.New("nomor WhatsApp sudah terdaftar")
 	ErrJamaahTertaut  = errors.New("jamaah sudah tertaut ke akun lain")
 	ErrNotFound       = errors.New("akun tidak ditemukan")
-	ErrTokenInvalid   = errors.New("tautan tidak valid atau sudah kedaluwarsa")
+	ErrTokenInvalid   = errors.New("Tautan tidak berlaku. Minta tautan baru.")
 	ErrSessionInvalid = errors.New("sesi tidak valid")
 )
 

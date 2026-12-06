@@ -121,7 +121,7 @@ func TestForgotPasswordBatasPerEmailLintasIP(t *testing.T) {
 	}
 	// IP baru; repo nil akan panic bila tersentuh, jadi request harus berhenti di batas per email.
 	rec := post(h.ForgotPassword, map[string]any{"brand_id": 1, "email": "  KORBAN@example.com "}, "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Jika email terdaftar") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "bila email terdaftar") {
 		t.Fatalf("got %d %s, want 200 generik", rec.Code, rec.Body.String())
 	}
 }
