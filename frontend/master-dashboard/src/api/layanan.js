@@ -79,3 +79,17 @@ export const STATUS_PESANAN = {
   selesai: { label: 'Selesai', variant: 'success' },
   batal: { label: 'Batal', variant: 'danger' },
 };
+
+export const TAB_STATUS_PESANAN = [
+  { id: '', label: 'Semua' },
+  ...Object.entries(STATUS_PESANAN).map(([id, s]) => ({ id, label: s.label })),
+];
+
+/** Layanan bisa dipesan: Published/Unlisted (bukan Draft) dan stok masih ada. ERP menolak yang lain. */
+export const bisaDipesan = (l) => l.status === 'tayang' && (l.stok === null || l.stok > 0);
+export const pesananMenunggu = (p) => p?.status === 'menunggu_pembayaran';
+export const pesananDiproses = (p) => p?.status === 'diproses';
+export const pesananSelesai = (p) => p?.status === 'selesai';
+export const pesananBatal = (p) => p?.status === 'batal';
+/** Pesanan belum berakhir: masih bisa dibatalkan admin dan catatannya diubah. */
+export const pesananBerjalan = (p) => pesananMenunggu(p) || pesananDiproses(p);

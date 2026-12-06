@@ -16,7 +16,7 @@ const PER_PAGE = 20;
 const valueOf = (v) => (v?.target ? v.target.value : v);
 
 const KETERSEDIAAN_STYLE = {
-  tersedia: { label: 'Dapat Dicairkan', text: 'text-success-700', dot: 'bg-success-500' },
+  tersedia: { label: 'Tersedia', text: 'text-success-700', dot: 'bg-success-500' },
   tertahan: { label: 'Tertahan', text: 'text-warning-700', dot: 'bg-warning-500' },
   kredit: { label: 'Kredit cashback', text: 'text-neutral-500', dot: 'bg-neutral-300' },
   batal: { label: 'Dibatalkan', text: 'text-neutral-500', dot: 'bg-neutral-400' },
@@ -119,11 +119,11 @@ export default function RiwayatKomisiPage({ showBrandColumn = false, judul = 'Ri
         <div>
           <Badge variant={toneFromClass(meta.dot)}>{meta.label}</Badge>
           {row.ketersediaan === 'tertahan' && (
-            <p className="mt-0.5 text-xs font-body text-neutral-400">Dapat dicairkan {dateLabel(row.tersedia_mulai)}</p>
+            <p className="mt-0.5 text-xs font-body text-neutral-400">Cair {dateLabel(row.tersedia_mulai)}</p>
           )}
           {batal && (
             <p className="mt-0.5 text-xs font-body text-neutral-400">
-              {SEBAB_BATAL_KOMISI[row.sebab_batal] || 'Booking turun dari lunas'}, {dateLabel(row.dibatalkan_at)}
+              {SEBAB_BATAL_KOMISI[row.sebab_batal] || 'Booking berubah'}, {dateLabel(row.dibatalkan_at)}
             </p>
           )}
         </div>
@@ -186,11 +186,11 @@ export default function RiwayatKomisiPage({ showBrandColumn = false, judul = 'Ri
       {subnav}
       {error && <Alert variant="error" message={error} />}
 
-      {/* Ringkasan baris komisi yang lolos filter. Total = Dapat Dicairkan + Tertahan. Labelnya sama dengan
+      {/* Ringkasan baris komisi yang lolos filter. Total = Tersedia + Tertahan. Labelnya sama dengan
           kolom Status di tabel dan kartu saldo di halaman agen. */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile icon={Banknote} variant="violet" value={money(r.total)} label="Total Komisi" hint={`${r.jumlah ?? 0} transaksi`} />
-        <StatTile icon={CheckCircle2} variant="success" value={money(r.matang)} label="Dapat Dicairkan" />
+        <StatTile icon={CheckCircle2} variant="success" value={money(r.matang)} label="Tersedia" />
         <StatTile icon={Clock3} variant="warning" value={money(r.belum_matang)} label="Tertahan" hint={`Hingga H+${HARI_TAHAN_KOMISI} keberangkatan`} />
       </div>
 

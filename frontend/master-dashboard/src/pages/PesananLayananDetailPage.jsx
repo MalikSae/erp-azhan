@@ -14,12 +14,12 @@ import { Surface, Section, Field } from 'shared/ui/DetailLayout';
 import { money, openProtectedMedia } from 'shared';
 import {
   STATUS_PESANAN, batalPesananLayanan, catatBayarPesananLayanan, getPesananLayanan, selesaikanPesananLayanan,
-  ubahCatatanPesananLayanan, verifikasiPesananLayanan,
+  pesananBatal, pesananBerjalan, pesananDiproses, pesananMenunggu, pesananSelesai, ubahCatatanPesananLayanan, verifikasiPesananLayanan,
 } from '../api/layanan';
 import { uploadMedia } from '../api/media';
 
 const waktu = (v) => (v ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(v)) : '-');
-const TEKS_LINK = 'font-body text-sm font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-2 hover:decoration-neutral-900';
+export const TEKS_LINK = 'font-body text-sm font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-2 hover:decoration-neutral-900';
 
 const PesananLayananDetailPage = () => {
   const { id } = useParams();
@@ -106,14 +106,13 @@ const PesananLayananDetailPage = () => {
   }
 
   const status = STATUS_PESANAN[p.status];
-  const menunggu = p.status === 'menunggu_pembayaran';
-  const bisaBatal = menunggu || p.status === 'diproses';
-  const bisaUbahCatatan = menunggu || p.status === 'diproses';
+  const menunggu = pesananMenunggu(p);
+  const berjalan = pesananBerjalan(p);
 
   let aksiUtama = null;
   if (menunggu && p.bukti_url) aksiUtama = <Button onClick={() => buka('verifikasi')}>Verifikasi</Button>;
   else if (menunggu) aksiUtama = <Button onClick={() => buka('bayar')}>Catat pembayaran</Button>;
-  else if (p.status === 'diproses') aksiUtama = <Button onClick={() => buka('selesai')}>Selesaikan</Button>;
+  else if (pesananDiproses(p)) aksiUtama = <Button onClick={() => buka('selesai')}>Selesaikan</Button>;
 
   const footer = (label, onClick, variant = 'primary', disabled = false) => (
     <>
@@ -130,7 +129,7 @@ const PesananLayananDetailPage = () => {
         badges={<Badge variant={status?.variant}>{status?.label}</Badge>}
         meta={[p.nama_layanan, p.brand_nama, waktu(p.created_at)]}
       >
-        {bisaBatal && <button type="button" onClick={() => buka('batal')} className={TEKS_LINK}>Batalkan</button>}
+        {berjalan && <button type="button" onClick={() => buka('batal')} className={TEKS_LINK}>Batalkan</button>}
         {aksiUtama}
       </PageHeader>
       {successMessage && <Alert variant="success" onClose={() => setSuccessMessage(null)}>{successMessage}</Alert>}
@@ -148,7 +147,7 @@ const PesananLayananDetailPage = () => {
           </Section>
           <Section
             title={p.instruksi_catatan || 'Catatan'}
-            aside={bisaUbahCatatan && <button type="button" onClick={() => buka('catatan')} className={TEKS_LINK}>Ubah</button>}
+            aside={berjalan && <button type="button" onClick={() => buka('catatan')} className={TEKS_LINK}>Ubah</button>}
           >
             <p className="whitespace-pre-line font-body text-sm text-neutral-800">{p.catatan || '-'}</p>
           </Section>
@@ -163,7 +162,7 @@ const PesananLayananDetailPage = () => {
               {p.diproses_at && <Field label="Diterima">{waktu(p.diproses_at)}{p.diverifikasi_oleh ? ` · ${p.diverifikasi_oleh}` : ''}</Field>}
             </div>
           </Section>
-          {p.status === 'selesai' && (
+          {pesananSelesai(p) && (
             <Section title="Hasil">
               {!p.hasil_url ? (
                 <p className="font-body text-sm text-neutral-500">Tanpa lampiran.</p>
@@ -174,7 +173,7 @@ const PesananLayananDetailPage = () => {
               )}
             </Section>
           )}
-          {p.status === 'batal' && (
+          {pesananBatal(p) && (
             <Section title="Pembatalan">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Dibatalkan">{waktu(p.batal_at)}{p.dibatalkan_oleh ? ` · ${p.dibatalkan_oleh}` : ''}</Field>
@@ -299,7 +298,7 @@ const PesananLayananDetailPage = () => {
         <div className="space-y-4">
           {galatModal && <Alert variant="error">{galatModal}</Alert>}
           <p className="font-body text-sm text-neutral-700">
-            Batalkan {p.kode}?{p.status === 'diproses' ? ` Kembalikan ${money(p.total)} ke pembeli secara manual.` : ''}
+            Batalkan {p.kode}?{pesananDiproses(p) ? ` Refund ${money(p.total)} manual.` : ''}
           </p>
           <Input label="Alasan" name="alasan_batal" required maxLength={255} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="Jadwal penuh" className="!mb-0" />
         </div>

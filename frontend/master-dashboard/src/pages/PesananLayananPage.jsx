@@ -8,17 +8,10 @@ import SegmentedTabs from 'shared/ui/SegmentedTabs';
 import CustomDropdown from 'shared/ui/CustomDropdown';
 import { money, dateLabel } from 'shared';
 import { AuthContext } from '../context/AuthContext';
-import { STATUS_PESANAN, listPesananLayanan } from '../api/layanan';
+import { STATUS_PESANAN, TAB_STATUS_PESANAN as TAB, listPesananLayanan, pesananMenunggu } from '../api/layanan';
 import { listBrandOptions } from '../api/brands';
 
 const valueOf = (v) => (v?.target ? v.target.value : v);
-const TAB = [
-  { id: '', label: 'Semua' },
-  { id: 'menunggu_pembayaran', label: 'Menunggu pembayaran' },
-  { id: 'diproses', label: 'Diproses' },
-  { id: 'selesai', label: 'Selesai' },
-  { id: 'batal', label: 'Batal' },
-];
 
 // Pesanan Layanan: semua pesanan layanan per brand, terbaru dulu.
 const PesananLayananPage = () => {
@@ -98,7 +91,7 @@ const PesananLayananPage = () => {
       return (
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={s?.variant}>{s?.label}</Badge>
-          {p.status === 'menunggu_pembayaran' && p.bukti_url && <Badge variant="info">Bukti masuk</Badge>}
+          {pesananMenunggu(p) && p.bukti_url && <Badge variant="info">Bukti masuk</Badge>}
         </div>
       );
     }

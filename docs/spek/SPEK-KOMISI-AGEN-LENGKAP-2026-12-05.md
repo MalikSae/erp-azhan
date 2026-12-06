@@ -15,7 +15,7 @@ Acuan kebijakan: komisi Rp1.500.000/pax (langsung saat DP + pelunasan saat lunas
 | K5 | Komisi yang belum jadi + pengingat tenggat jamaah | Sebagian (detail jamaah) | Daftar potensi, pengingat pelunasan untuk agen |
 | K6 | Notifikasi komisi | Sebagian (tersedia, batal, pencairan diproses/ditolak) | Komisi pelunasan/pembinaan tercatat |
 | K7 | Pencairan yang menenangkan | Ada (rekening, min Rp500.000, bukti) | Lama proses; label "Ditransfer" |
-| K8 | Komisi per paket + simulasi | Sebagian (label komisi di detail paket) | Simulasi di detail paket |
+| K8 | Komisi per paket | Ada (label komisi di detail paket) | ~~Simulasi~~ dihapus 2026-12-06 |
 | K9 | Bonus per binaan + aktivitas binaan | Sebagian (hitungan, rincian bonus) | Aktivitas terakhir per binaan |
 | K10 | Peringkat + reward kolam | Sebagian (peringkat bulan/tahun) | Reward dikerjakan manual (tidak dibangun) |
 | K11 | Rekap unduh per bulan/tahun | Tidak ada | Endpoint unduh + tombol |
@@ -27,14 +27,16 @@ Acuan kebijakan: komisi Rp1.500.000/pax (langsung saat DP + pelunasan saat lunas
 Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **menambah** field; tidak mengubah field lama (app versi lama tetap jalan).
 
 ### K1 Saldo dan tanggal cair
-- ERP: `dashboard` dan `pencairan` menambah `saldo_total` (= tersedia + tertahan; web/app berhenti menghitung sendiri).
+- ERP: `dashboard` dan `pencairan` menambah `saldo_total` (= tersedia + tertahan, saldo setelah pencairan) dan `total_peraihan` (seluruh komisi aktif yang pernah diraih tanpa cashback, termasuk yang sudah dicairkan, ditambah komisi pesanan layanan yang tidak batal).
+- Kotak kiri dompet berlabel **"Saldo tersedia"** (bukan "Siap dicairkan"; keputusan pemilik 2026-12-06), kanan "Komisi tertahan".
+- **"Total komisi" di dompet = `total_peraihan`**, bukan saldo (koreksi pemilik 2026-12-06). Siap dicairkan + Komisi tertahan tidak harus sama dengan Total komisi; selisihnya adalah yang sudah dicairkan.
 - ERP: `GET /komisi` menerima `status=tertahan|tersedia|batal` (default: tertahan + tersedia).
 - Web + app: kartu **Komisi tertahan** jadi tautan ke Komisi dengan filter Tertahan, berpanah seperti Siap dicairkan.
 - Web + app: baris komisi tertahan menampilkan "Cair 25 Des" dari `tersedia_mulai`; tersedia tanpa tanggal; batal "Batal".
 
 ### K2 Perkiraan masuk
 - ERP: `GET /dashboard` menambah `perkiraan_cair {bulan_ini, bulan_depan}` (tanpa endpoint terpisah, supaya kartu tidak butuh panggilan baru): jumlah komisi tertahan aktif (tanpa cashback) yang `tersedia_mulai` jatuh di bulan itu (tanggal database, WIB). Hanya komisi yang sudah tercatat (pasti), bukan potensi. Komisi pesanan layanan tidak ikut karena tanggal selesainya belum diketahui.
-- Web + app: satu baris di bawah kartu dompet: "Cair bulan ini Rp… · Bulan depan Rp…". Disembunyikan bila keduanya 0.
+- ~~Web + app: satu baris di bawah kartu dompet "Cair bulan ini Rp… · Bulan depan Rp…".~~ **Dihapus** (keputusan pemilik 2026-12-06): baris ini tidak ditampilkan di web maupun app. Field `perkiraan_cair` tetap dikirim ERP.
 
 ### K3 Daftar komisi per jamaah
 - ERP: baris `GET /komisi` menambah `paket_nama`; baris batal dikirim bila `status=batal` (dengan `sebab_batal`).
@@ -63,9 +65,9 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 - Web + app: di status pengajuan pending tampil "Diproses maks 3 hari kerja"; disembunyikan bila kosong.
 - Notifikasi `pencairan_diproses` berjudul "Komisi ditransfer" bila bukti ada.
 
-### K8 Komisi per paket dan simulasi
+### K8 Komisi per paket
 - Label komisi tetap (langsung + pelunasan).
-- Web + app detail paket (agen saja): pemilih jumlah jamaah 1–10 di bawah label komisi, hasil "5 jamaah = Rp7.500.000". Dihitung di klien dari `komisi-paket`; tanpa endpoint baru.
+- ~~Pemilih jumlah jamaah 1–10 (simulasi)~~: dihapus atas permintaan pemilik (2026-12-06), membingungkan. Web dan app hanya label komisi.
 
 ### K9 Binaan
 - ERP: `GET /binaan` menambah `aktivitas_terakhir` (tanggal DP/lunas terakhir jamaah binaan, YYYY-MM-DD) dan `bonus_bulan_ini` (bonus pembinaan aktif dari binaan itu yang tercatat bulan berjalan).
