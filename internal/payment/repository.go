@@ -460,6 +460,11 @@ func extendPendingReviewTx(ctx context.Context, tx *sql.Tx, bookingID int64) err
 	return nil
 }
 
+// SetelahNaikDP dijalankan di transaksi yang sama saat booking naik ke minimal DP. Diisi cmd/api dengan
+// agen.AktifkanAkunJamaahDariBookingTx (pengajuan agen yang menunggu aktif otomatis, aturan akun jamaah); lewat
+// variabel karena tes paket agen memakai paket ini (impor langsung membentuk siklus).
+var SetelahNaikDP func(ctx context.Context, tx *sql.Tx, bookingID int64) error
+
 func (r *Repository) syncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error {
 	return SyncBookingStatusTx(ctx, tx, bookingID)
 }
@@ -533,7 +538,14 @@ func SyncBookingStatusTx(ctx context.Context, tx *sql.Tx, bookingID int64) error
 	notifikasi.StatusBooking(ctx, tx, bookingID, currentStatus, targetStatus)
 	// Konversi Meta (Purchase) diantrekan dalam transaksi yang sama: rollback = tanpa event.
 	metacapi.AntrekanStatusBooking(ctx, tx, bookingID, currentStatus, targetStatus, time.Now())
-	return sinkronKomisiTx(ctx, tx, bookingID, currentStatus, targetStatus)
+	if err := sinkronKomisiTx(ctx, tx, bookingID, currentStatus, targetStatus); err != nil {
+		return err
+	}
+	// Setelah komisi, sama dengan urutan saat mengajukan sesudah DP: komisi booking ini dihitung saat pemesan belum agen.
+	if SetelahNaikDP != nil && shared.SudahDP(targetStatus) && !shared.SudahDP(currentStatus) {
+		return SetelahNaikDP(ctx, tx, bookingID)
+	}
+	return nil
 }
 
 // ambilKursiTx mengurangi sisa kursi jadwal sebanyak kursi booking. Jumlah kursi diambil dari pax aktif

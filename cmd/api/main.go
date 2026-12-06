@@ -237,6 +237,8 @@ func main() {
 
 	agenRepo := agen.NewRepository(db)
 	agenHandler := agen.NewHandler(agenRepo)
+	// Pengajuan agen yang menunggu aktif otomatis saat booking akunnya naik ke minimal DP.
+	payment.SetelahNaikDP = agen.AktifkanAkunJamaahDariBookingTx
 	analitikHandler := analitik.NewHandler(analitik.NewRepository(db, agenRepo))
 	adminAkunHandler := customer.NewAdminAkun(db, agenRepo)
 
