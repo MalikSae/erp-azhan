@@ -32,10 +32,10 @@ func ValidPhone(s string) bool {
 // ValidPassword: minimal 8 karakter dan maksimal 72 byte (batas bcrypt).
 func ValidPassword(s string) (ok bool, msg string) {
 	if utf8.RuneCountInString(s) < 8 {
-		return false, "password minimal 8 karakter"
+		return false, "Kata sandi minimal 8 karakter."
 	}
 	if len(s) > 72 {
-		return false, "password maksimal 72 byte"
+		return false, "Kata sandi terlalu panjang."
 	}
 	return true, ""
 }

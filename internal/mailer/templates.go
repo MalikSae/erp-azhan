@@ -70,16 +70,17 @@ Jika ini bukan Anda, segera hubungi admin %s lewat WhatsApp resmi agar akun Anda
 	return
 }
 
+// ResetPassword berisi tautan atur ulang kata sandi (berlaku customer.ResetTokenTTL, 1 jam).
 func ResetPassword(brandName, nama, link string) (subject, text string) {
 	brandName, nama, link = inline(brandName, maxInlineTeks), inline(nama, maxInlineNama), inline(link, maxInlineTautan)
-	subject = "Atur ulang password " + brandName
+	subject = "Atur ulang kata sandi akun " + brandName
 	text = fmt.Sprintf(`Halo %s,
 
-Kami menerima permintaan mengatur ulang password akun Anda di %s. Buka tautan berikut untuk membuat password baru (berlaku 1 jam):
+Buka tautan berikut untuk membuat kata sandi baru akun %s. Tautan berlaku 1 jam.
 
 %s
 
-Jika Anda tidak memintanya, abaikan email ini. Password Anda tidak berubah.
+Abaikan email ini bila Anda tidak memintanya. Kata sandi Anda tetap sama.
 
 %s`, nama, brandName, link, brandName)
 	return
