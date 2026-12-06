@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/go-sql-driver/mysql"
 
+	"erp-azhan/api/internal/metacapi"
 	"erp-azhan/api/internal/notifikasi"
 	"erp-azhan/api/internal/shared"
 )
@@ -197,6 +199,8 @@ func ajukanTx(ctx context.Context, tx *sql.Tx, akunID int64, req AjukanRequest) 
 		VALUES (?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, NOW()), ?)`, akunID, brandID, biaya, statusBayar, catatan, mouSalinan, mouSalinan, jamaah); err != nil {
 		return fmt.Errorf("agen.Ajukan insert pembayaran: %w", err)
 	}
+	// InitiateCheckout ke pixel landing page Rekrutmen Agen (bila ada); kegagalannya tidak menggagalkan pengajuan.
+	metacapi.AntrekanPengajuanAgen(ctx, tx, akunID, req.Atribusi, req.clientIP, req.userAgent, time.Now())
 	if jamaah {
 		return setujuiTx(ctx, tx, akunID, nil, 0)
 	}
@@ -397,6 +401,10 @@ func setujuiTx(ctx context.Context, tx *sql.Tx, akunID int64, brandID *int64, ad
 		}
 		kode = sql.NullString{String: generated, Valid: true}
 	}
+	var pernahAktif bool
+	if err := tx.QueryRowContext(ctx, `SELECT disetujui_agen_at IS NOT NULL FROM customer_accounts WHERE id = ?`, akunID).Scan(&pernahAktif); err != nil {
+		return fmt.Errorf("agen.Setujui baca: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE customer_accounts SET status_agen = 'aktif', kode_referral = ?,
 		       disetujui_agen_at = NOW(), disetujui_agen_oleh = NULLIF(?, 0)
@@ -404,6 +412,10 @@ func setujuiTx(ctx context.Context, tx *sql.Tx, akunID int64, brandID *int64, ad
 		return fmt.Errorf("agen.Setujui update: %w", err)
 	}
 	notifikasi.AgenDisetujui(ctx, tx, akunID)
+	// Purchase ke pixel landing page Rekrutmen Agen hanya saat pertama kali aktif.
+	if !pernahAktif {
+		metacapi.AntrekanAgenAktif(ctx, tx, akunID, time.Now())
+	}
 	return catatKeputusan(ctx, tx, akunID, "disetujui", nil)
 }
 

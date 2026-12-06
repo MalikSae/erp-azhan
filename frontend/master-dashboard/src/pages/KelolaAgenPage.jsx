@@ -14,7 +14,23 @@ import { AuthContext } from '../context/AuthContext';
 import { BAYAR_META, muatPengajuanAgen, useJumlahPengajuanAgen } from '../utils/pengajuanAgen';
 import { STATUS_AGEN_ADMIN as STATUS } from '../utils/statusAgen';
 
-const ALAMAT_TAB = { semua: '/agen', pengajuan: '/agen/pengajuan' };
+const ALAMAT_TAB = { semua: '/agen', pengajuan: '/agen/pengajuan', funnel: '/agen/funnel' };
+
+// Pemilih tab menu Agen, dipakai juga halaman Funnel. Satu tab saja tidak perlu pemilih tab.
+export function TabAgen({ tab }) {
+  const navigate = useNavigate();
+  const { hasPermission } = useContext(AuthContext);
+  const bolehSetujui = hasPermission('agen.approve');
+  const bolehLihat = hasPermission('agen.view');
+  const jumlahPengajuan = useJumlahPengajuanAgen(bolehSetujui);
+  const tabs = [
+    bolehLihat && { id: 'semua', label: 'Semua Agen' },
+    bolehSetujui && { id: 'pengajuan', label: 'Pengajuan', count: jumlahPengajuan ?? undefined },
+    bolehLihat && { id: 'funnel', label: 'Funnel' },
+  ].filter(Boolean);
+  if (tabs.length < 2) return null;
+  return <SegmentedTabs tabs={tabs} value={tab} onChange={(id) => navigate(ALAMAT_TAB[id])} />;
+}
 
 // Nada Badge per status agen (satu gaya status, lihat Badge.jsx).
 // Urutan saat kolom Status diklik: yang butuh perhatian dulu.
@@ -38,10 +54,6 @@ function keadaanBiaya(p) {
 // urutan bawaan adalah closing terbanyak.
 export default function KelolaAgenPage({ tab = 'semua', showBrandColumn = false }) {
   const navigate = useNavigate();
-  const { hasPermission } = useContext(AuthContext);
-  const bolehSetujui = hasPermission('agen.approve');
-  const bolehLihat = hasPermission('agen.view');
-  const jumlahPengajuan = useJumlahPengajuanAgen(bolehSetujui);
 
   const [brands, setBrands] = useState([]);
   const [brandId, setBrandId] = useState('');
@@ -154,15 +166,6 @@ export default function KelolaAgenPage({ tab = 'semua', showBrandColumn = false 
     return row[key] ?? '-';
   };
 
-  const tabs = [
-    bolehLihat && { id: 'semua', label: 'Semua Agen' },
-    bolehSetujui && { id: 'pengajuan', label: 'Pengajuan', count: jumlahPengajuan ?? undefined },
-  ].filter(Boolean);
-  // Satu tab saja tidak perlu pemilih tab.
-  const pemilihTab = tabs.length > 1
-    ? <SegmentedTabs tabs={tabs} value={tab} onChange={(id) => navigate(ALAMAT_TAB[id])} />
-    : undefined;
-
   const pilih = (setter) => (val) => setter(val?.target ? val.target.value : val);
 
   const filterBrand = showBrandColumn && brands.length > 0 && (
@@ -178,7 +181,7 @@ export default function KelolaAgenPage({ tab = 'semua', showBrandColumn = false 
   return (
     <div className="space-y-6">
       <PageHeader title="Agen" />
-      {pemilihTab}
+      <TabAgen tab={tab} />
       {error && <Alert variant="error" message={error} />}
       <DataTable
         columns={columns}

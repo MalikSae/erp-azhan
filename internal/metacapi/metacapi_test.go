@@ -40,8 +40,9 @@ func TestRapikanAtribusi(t *testing.T) {
 	if kosong.Rapikan("1.2.3.4", "UA") != nil {
 		t.Fatal("tanpa atribusi = tanpa event")
 	}
-	if (&Atribusi{Persetujuan: false, Sumber: "web"}).Rapikan("1.2.3.4", "UA") != nil {
-		t.Fatal("tanpa persetujuan = tanpa event")
+	// Persetujuan bukan syarat (keputusan 2026-12-06), hanya dicatat.
+	if b := (&Atribusi{Persetujuan: false, Sumber: "web"}).Rapikan("1.2.3.4", "UA"); b == nil || b.Persetujuan {
+		t.Fatal("tanpa persetujuan tetap diterima dan dicatat sebagai tidak setuju")
 	}
 	if (&Atribusi{Persetujuan: true, Sumber: "lain"}).Rapikan("1.2.3.4", "UA") != nil {
 		t.Fatal("sumber tidak dikenal ditolak")

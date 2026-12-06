@@ -36,8 +36,8 @@ func brandAktif(ctx context.Context, q dbq, brandID int64) bool {
 // simpanAtribusi: landing 0 = tanpa landing page.
 func simpanAtribusi(ctx context.Context, q dbq, kolom string, id int64, a *atribusiBersih, landing int64) error {
 	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO meta_atribusi (`+kolom+`, landing_page_id, sumber, persetujuan_pemasaran, fbp, fbc, client_ip, user_agent, event_source_url)
-		VALUES (?, NULLIF(?, 0), ?, 1, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
-		id, landing, a.Sumber, a.FBP, a.FBC, a.ClientIP, a.UserAgent, a.URL)
+		VALUES (?, NULLIF(?, 0), ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
+		id, landing, a.Sumber, a.Persetujuan, a.FBP, a.FBC, a.ClientIP, a.UserAgent, a.URL)
 	return err
 }
 
@@ -136,7 +136,7 @@ func dataKonten(b *infoBooking, denganNilai bool) map[string]any {
 }
 
 // AntrekanLead: booking mandiri baru dibuat (web/app). Menyimpan atribusi untuk dipakai Purchase nanti.
-// Tanpa persetujuan (atribusi nil) atau brand tanpa CAPI aktif: tidak ada apa pun yang disimpan.
+// Tanpa atribusi atau tanpa dataset tujuan: tidak ada apa pun yang disimpan.
 func AntrekanLead(ctx context.Context, q dbq, bookingID int64, atr *Atribusi, clientIP, uaHeader string, now time.Time) {
 	a := atr.Rapikan(clientIP, uaHeader)
 	if a == nil {
@@ -166,7 +166,7 @@ func AntrekanLead(ctx context.Context, q dbq, bookingID int64, atr *Atribusi, cl
 
 // AntrekanStatusBooking: dipanggil di transaksi perubahan status booking. Booking yang pertama kali memegang kursi
 // (masuk dp/lunas dari status lain) menghasilkan Purchase senilai total harga booking (keputusan K-4), hanya bila
-// booking itu dibuat mandiri dengan persetujuan pemasaran.
+// booking itu dibuat mandiri dengan atribusi.
 func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke string, now time.Time) {
 	if !shared.SudahDP(ke) || shared.SudahDP(dari) {
 
@@ -176,9 +176,9 @@ func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke
 	var fbp, fbc, ip, ua, url sql.NullString
 	var landing sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT sumber, fbp, fbc, client_ip, user_agent, event_source_url, landing_page_id
-		FROM meta_atribusi WHERE booking_id = ? AND persetujuan_pemasaran = 1`, bookingID).Scan(&a.Sumber, &fbp, &fbc, &ip, &ua, &url, &landing)
+		FROM meta_atribusi WHERE booking_id = ?`, bookingID).Scan(&a.Sumber, &fbp, &fbc, &ip, &ua, &url, &landing)
 	if err != nil {
-		catat("atribusi purchase", err) // ErrNoRows (tanpa persetujuan/booking admin) tidak dicatat
+		catat("atribusi purchase", err) // ErrNoRows (booking admin, tanpa atribusi) tidak dicatat
 		return
 	}
 	a.FBP, a.FBC, a.ClientIP, a.UserAgent, a.URL = fbp.String, fbc.String, ip.String, ua.String, url.String
@@ -201,7 +201,7 @@ func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke
 	catat("antre purchase", masukkan(ctx, q, b.brandID, &bookingID, &b.akunID, e, t))
 }
 
-// AntrekanDaftar: akun pelanggan baru dibuat (web/app) dengan persetujuan pemasaran (keputusan K-5).
+// AntrekanDaftar: akun pelanggan baru dibuat (web/app) dengan atribusi (keputusan K-5; persetujuan dicabut 2026-12-06).
 func AntrekanDaftar(ctx context.Context, q dbq, akunID int64, atr *Atribusi, clientIP, uaHeader string, now time.Time) {
 	a := atr.Rapikan(clientIP, uaHeader)
 	if a == nil {

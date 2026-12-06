@@ -56,6 +56,15 @@ export async function listAgen({ q, brandId, dari, sampai } = {}) {
   return data || [];
 }
 
+// Funnel rekrutmen agen. dari/sampai (YYYY-MM-DD) kosong = 30 hari terakhir; brandId hanya super admin.
+export async function getFunnelAgen({ brandId, dari, sampai } = {}) {
+  const params = {};
+  if (brandId) params.brand_id = brandId;
+  if (dari && sampai) { params.dari = dari; params.sampai = sampai; }
+  const { data } = await client.get('/api/admin/agen/funnel', { params });
+  return data;
+}
+
 // Peringkat agen per periode (dari/sampai YYYY-MM-DD, wajib).
 export async function getPeringkatAgen({ dari, sampai, brandId }) {
   const params = { dari, sampai };

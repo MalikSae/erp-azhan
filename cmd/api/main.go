@@ -289,6 +289,8 @@ func main() {
 	r.With(requireDB(db)).Get("/api/public/bank-accounts", bankAccountHandler.ListPublic)
 	// Klik link referral agen dari situs publik (satu per pengunjung per hari).
 	r.With(requireDB(db)).Post("/api/public/referral/klik", agenHandler.KlikReferral)
+	// Langkah funnel rekrutmen agen dari situs publik (satu per pengunjung per langkah per hari).
+	r.With(requireDB(db)).Post("/api/public/agen/funnel", agenHandler.CatatFunnel)
 	// Konsultan dari tautan agen: nama + WA agen aktif pemilik kode. Tanpa cache publik, dibatasi per IP.
 	r.With(requireDB(db)).Get("/api/public/v1/agen/konsultan", agenHandler.KonsultanPublik)
 	r.With(requireDB(db)).Get("/api/public/v1/agen/konsultan/foto", agenHandler.KonsultanFotoPublik)
@@ -731,6 +733,7 @@ func main() {
 			r.Get("/", agenHandler.ListAgen)
 			r.Get("/komisi", agenHandler.RiwayatKomisiAdmin)
 			r.Get("/peringkat", agenHandler.PeringkatAgen)
+			r.Get("/funnel", agenHandler.LaporanFunnelAdmin)
 			r.Get("/{akunID}", agenHandler.DetailAgen)
 			// Batas hold seat agen (keputusan 12 November 2026): lihat dengan agen.view, ubah dengan agen.edit.
 			r.Get("/{akunID}/batas-seat", agenHandler.GetBatasSeat)
