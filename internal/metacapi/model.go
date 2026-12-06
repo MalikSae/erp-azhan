@@ -28,6 +28,9 @@ type Atribusi struct {
 	URL         string `json:"url"`
 	// UserAgent pengunjung: diisi server web (permintaannya sendiri ber-UA server). App boleh kosong (diambil dari header).
 	UserAgent string `json:"user_agent"`
+	// LandingPageID: landing page yang dibuka pengunjung sebelum aksi ini (cookie web, 7 hari). Event juga dikirim ke
+	// dataset landing page itu bila Pixel ID dan tokennya terisi (spek Landing Page L10).
+	LandingPageID int64 `json:"landing_page_id"`
 }
 
 // Rapikan memotong dan menyaring nilai dari klien; mengembalikan nil bila tidak ada persetujuan atau sumber tidak dikenal.
@@ -56,12 +59,15 @@ func (a *Atribusi) Rapikan(clientIP, uaHeader string) *atribusiBersih {
 	}
 	if sumber == "app" { // app tidak punya cookie Meta
 		b.FBP, b.FBC = "", ""
+	} else if a.LandingPageID > 0 {
+		b.LandingPageID = a.LandingPageID
 	}
 	return b
 }
 
 type atribusiBersih struct {
 	Sumber, FBP, FBC, ClientIP, UserAgent, URL string
+	LandingPageID                              int64
 }
 
 // cookieMeta menerima nilai _fbp/_fbc berbentuk "fb.<angka>.<angka>.<isi>"; selain itu dibuang.

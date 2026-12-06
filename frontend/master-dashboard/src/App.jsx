@@ -15,6 +15,8 @@ import KelolaJamaahPage from './pages/KelolaJamaahPage';
 import PengumumanPage from './pages/PengumumanPage';
 import BannerPromosiPage from './pages/BannerPromosiPage';
 import BannerPromosiFormPage from './pages/BannerPromosiFormPage';
+import LandingPagePage from './pages/LandingPagePage';
+import LandingPageFormPage from './pages/LandingPageFormPage';
 import LayananPage from './pages/LayananPage';
 import LayananFormPage from './pages/LayananFormPage';
 import PesananLayananPage from './pages/PesananLayananPage';
@@ -113,6 +115,9 @@ function AppRoutes() {
           <Route path="/banner-promosi" element={<RequireAccess perm="banner.manage"><BannerPromosiPage /></RequireAccess>} />
           <Route path="/banner-promosi/baru" element={<RequireAccess perm="banner.manage"><BannerPromosiFormPage /></RequireAccess>} />
           <Route path="/banner-promosi/:id/ubah" element={<RequireAccess perm="banner.manage"><BannerPromosiFormPage /></RequireAccess>} />
+          <Route path="/landing-page" element={<RequireAccess perm="landingpage.manage"><LandingPagePage /></RequireAccess>} />
+          <Route path="/landing-page/baru" element={<RequireAccess perm="landingpage.manage"><LandingPageFormPage /></RequireAccess>} />
+          <Route path="/landing-page/:id/ubah" element={<RequireAccess perm="landingpage.manage"><LandingPageFormPage /></RequireAccess>} />
           <Route path="/layanan" element={<RequireAccess perm="layanan.manage"><LayananPage /></RequireAccess>} />
           <Route path="/layanan/baru" element={<RequireAccess perm="layanan.manage"><LayananFormPage /></RequireAccess>} />
           <Route path="/layanan/:id/ubah" element={<RequireAccess perm="layanan.manage"><LayananFormPage /></RequireAccess>} />

@@ -89,7 +89,7 @@ func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) 
 		return nil, err
 	}
 	v := konfigView{PixelID: k.PixelID, Aktif: k.Aktif, TokenTersimpan: len(k.tokenEnc) > 0, TokenAkhir: k.TokenAkhir, KunciTersedia: kunciTersedia()}
-	rows, err := h.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND dibuat_at >= ? GROUP BY status`,
+	rows, err := h.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM meta_capi_event WHERE brand_id = ? AND landing_page_id IS NULL AND dibuat_at >= ? GROUP BY status`,
 		brandID, time.Now().Add(-7*24*time.Hour))
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (h *Handler) view(ctx context.Context, brandID int64) (*konfigView, error) 
 	}
 	rows.Close()
 	var galat sql.NullString
-	err = h.q.QueryRowContext(ctx, `SELECT galat_terakhir FROM meta_capi_event WHERE brand_id = ? AND galat_terakhir IS NOT NULL ORDER BY id DESC LIMIT 1`, brandID).Scan(&galat)
+	err = h.q.QueryRowContext(ctx, `SELECT galat_terakhir FROM meta_capi_event WHERE brand_id = ? AND landing_page_id IS NULL AND galat_terakhir IS NOT NULL ORDER BY id DESC LIMIT 1`, brandID).Scan(&galat)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}

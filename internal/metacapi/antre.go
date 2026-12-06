@@ -12,7 +12,6 @@ import (
 	"erp-azhan/api/internal/shared"
 )
 
-
 // Nama event Meta dan sumber aksi.
 const (
 	EventLead                 = "Lead"
@@ -34,20 +33,48 @@ func brandAktif(ctx context.Context, q dbq, brandID int64) bool {
 	return err == nil && aktif
 }
 
-func simpanAtribusi(ctx context.Context, q dbq, kolom string, id int64, a *atribusiBersih) error {
-	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO meta_atribusi (`+kolom+`, sumber, persetujuan_pemasaran, fbp, fbc, client_ip, user_agent, event_source_url)
-		VALUES (?, ?, 1, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
-		id, a.Sumber, a.FBP, a.FBC, a.ClientIP, a.UserAgent, a.URL)
+// simpanAtribusi: landing 0 = tanpa landing page.
+func simpanAtribusi(ctx context.Context, q dbq, kolom string, id int64, a *atribusiBersih, landing int64) error {
+	_, err := q.ExecContext(ctx, `INSERT IGNORE INTO meta_atribusi (`+kolom+`, landing_page_id, sumber, persetujuan_pemasaran, fbp, fbc, client_ip, user_agent, event_source_url)
+		VALUES (?, NULLIF(?, 0), ?, 1, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
+		id, landing, a.Sumber, a.FBP, a.FBC, a.ClientIP, a.UserAgent, a.URL)
 	return err
 }
 
-func masukkan(ctx context.Context, q dbq, brandID int64, bookingID, akunID *int64, e event) error {
+// tujuan: dataset penerima satu event. Brand bila CAPI brand aktif; landing > 0 bila landing page itu punya Pixel ID
+// dan token sendiri (spek Landing Page L9, L10). Keduanya kosong = tidak ada yang diantrekan.
+type tujuan struct {
+	brand   bool
+	landing int64
+}
+
+func (t tujuan) ada() bool { return t.brand || t.landing > 0 }
+
+func tujuanEvent(ctx context.Context, q dbq, brandID, landingID int64) tujuan {
+	t := tujuan{brand: brandAktif(ctx, q, brandID)}
+	if landingAktif(ctx, q, brandID, landingID) {
+		t.landing = landingID
+	}
+	return t
+}
+
+// masukkan mengantrekan event ke tiap dataset tujuan. Kolom event_id unik per baris, jadi salinan untuk dataset
+// landing page diberi akhiran; event_id di payload (yang dibaca Meta untuk deduplikasi) tetap sama.
+func masukkan(ctx context.Context, q dbq, brandID int64, bookingID, akunID *int64, e event, t tujuan) error {
 	payload, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, `INSERT IGNORE INTO meta_capi_event (brand_id, booking_id, akun_id, event_name, event_id, event_time, payload)
-		VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?)`, brandID, bookingID, akunID, e.EventName, e.EventID, e.EventTime, string(payload))
+	if t.brand {
+		if _, err := q.ExecContext(ctx, `INSERT IGNORE INTO meta_capi_event (brand_id, booking_id, akun_id, event_name, event_id, event_time, payload)
+			VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?)`, brandID, bookingID, akunID, e.EventName, e.EventID, e.EventTime, string(payload)); err != nil {
+			return err
+		}
+	}
+	if t.landing > 0 {
+		_, err = q.ExecContext(ctx, `INSERT IGNORE INTO meta_capi_event (brand_id, landing_page_id, booking_id, akun_id, event_name, event_id, event_time, payload)
+			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?)`, brandID, t.landing, bookingID, akunID, e.EventName, e.EventID+akhiranLanding, e.EventTime, string(payload))
+	}
 	return err
 }
 
@@ -117,10 +144,11 @@ func AntrekanLead(ctx context.Context, q dbq, bookingID int64, atr *Atribusi, cl
 		catat("lead booking", err)
 		return
 	}
-	if !brandAktif(ctx, q, b.brandID) {
+	t := tujuanEvent(ctx, q, b.brandID, a.LandingPageID)
+	if !t.ada() {
 		return
 	}
-	if err := simpanAtribusi(ctx, q, "booking_id", bookingID, a); err != nil {
+	if err := simpanAtribusi(ctx, q, "booking_id", bookingID, a, t.landing); err != nil {
 		catat("atribusi booking", err)
 		return
 	}
@@ -130,7 +158,7 @@ func AntrekanLead(ctx context.Context, q dbq, bookingID int64, atr *Atribusi, cl
 		UserData:   dataPengguna(b.brandID, b.akunID, b.email, b.hp, a),
 		CustomData: dataKonten(b, false),
 	}
-	catat("antre lead", masukkan(ctx, q, b.brandID, &bookingID, &b.akunID, e))
+	catat("antre lead", masukkan(ctx, q, b.brandID, &bookingID, &b.akunID, e, t))
 }
 
 // AntrekanStatusBooking: dipanggil di transaksi perubahan status booking. Booking yang pertama kali memegang kursi
@@ -143,8 +171,9 @@ func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke
 	}
 	var a atribusiBersih
 	var fbp, fbc, ip, ua, url sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT sumber, fbp, fbc, client_ip, user_agent, event_source_url
-		FROM meta_atribusi WHERE booking_id = ? AND persetujuan_pemasaran = 1`, bookingID).Scan(&a.Sumber, &fbp, &fbc, &ip, &ua, &url)
+	var landing sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT sumber, fbp, fbc, client_ip, user_agent, event_source_url, landing_page_id
+		FROM meta_atribusi WHERE booking_id = ? AND persetujuan_pemasaran = 1`, bookingID).Scan(&a.Sumber, &fbp, &fbc, &ip, &ua, &url, &landing)
 	if err != nil {
 		catat("atribusi purchase", err) // ErrNoRows (tanpa persetujuan/booking admin) tidak dicatat
 		return
@@ -155,7 +184,8 @@ func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke
 		catat("purchase booking", err)
 		return
 	}
-	if !brandAktif(ctx, q, b.brandID) {
+	t := tujuanEvent(ctx, q, b.brandID, landing.Int64)
+	if !t.ada() {
 		return
 	}
 	e := event{
@@ -165,7 +195,7 @@ func AntrekanStatusBooking(ctx context.Context, q dbq, bookingID int64, dari, ke
 		UserData:     dataPengguna(b.brandID, b.akunID, b.email, b.hp, &a),
 		CustomData:   dataKonten(b, true),
 	}
-	catat("antre purchase", masukkan(ctx, q, b.brandID, &bookingID, &b.akunID, e))
+	catat("antre purchase", masukkan(ctx, q, b.brandID, &bookingID, &b.akunID, e, t))
 }
 
 // AntrekanDaftar: akun pelanggan baru dibuat (web/app) dengan persetujuan pemasaran (keputusan K-5).
@@ -180,10 +210,11 @@ func AntrekanDaftar(ctx context.Context, q dbq, akunID int64, atr *Atribusi, cli
 		catat("daftar akun", err)
 		return
 	}
-	if !brandAktif(ctx, q, brandID) {
+	t := tujuanEvent(ctx, q, brandID, a.LandingPageID)
+	if !t.ada() {
 		return
 	}
-	if err := simpanAtribusi(ctx, q, "akun_id", akunID, a); err != nil {
+	if err := simpanAtribusi(ctx, q, "akun_id", akunID, a, t.landing); err != nil {
 		catat("atribusi akun", err)
 		return
 	}
@@ -192,5 +223,5 @@ func AntrekanDaftar(ctx context.Context, q dbq, akunID int64, atr *Atribusi, cli
 		ActionSource: actionSource(a.Sumber), EventSourceURL: a.URL,
 		UserData: dataPengguna(brandID, akunID, email, hp, a),
 	}
-	catat("antre daftar", masukkan(ctx, q, brandID, nil, &akunID, e))
+	catat("antre daftar", masukkan(ctx, q, brandID, nil, &akunID, e, t))
 }

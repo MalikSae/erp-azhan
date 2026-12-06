@@ -39,7 +39,7 @@ export const cukupBesar = (img) => cukupBesarUntuk(img, UKURAN_BANNER);
 const keBlob = (canvas, tipe, mutu) => new Promise((resolve) => canvas.toBlob(resolve, tipe, mutu));
 
 // Kompres kanvas ke WebP (mutu turun bertahap) sampai di bawah 1 MB; JPEG bila browser tanpa encoder WebP.
-async function kompres(canvas, namaDasar) {
+export async function kompres(canvas, namaDasar) {
   for (const mutu of [0.92, 0.85, 0.75, 0.65, 0.5]) {
     const blob = await keBlob(canvas, 'image/webp', mutu);
     if (blob && blob.type === 'image/webp' && blob.size <= MAKS_BYTE) return new File([blob], `${namaDasar}.webp`, { type: 'image/webp' });
