@@ -11,6 +11,7 @@ import Button from 'shared/ui/Button';
 import TextButton from 'shared/ui/TextButton';
 import Alert from 'shared/ui/Alert';
 import LoadingSpinner from 'shared/ui/LoadingSpinner';
+import EmptyState from 'shared/ui/EmptyState';
 import { AuthContext } from '../context/AuthContext';
 import { mediaSrc } from './BannerPromosiPage';
 import {
@@ -32,7 +33,7 @@ const valueOf = (v) => (v?.target ? v.target.value : v);
 const Pratinjau = ({ section, tombol }) => (
   <div className="max-h-96 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50">
     {section.length === 0 ? (
-      <p className="px-3 py-8 text-center font-body text-sm text-neutral-500">Belum ada gambar.</p>
+      <EmptyState message="Belum ada gambar." />
     ) : (
       section.map((s) => <img key={s.gambar_url} src={mediaSrc(`${s.gambar_url}?w=400`)} alt="" width={s.lebar} height={s.tinggi} className="block h-auto w-full" />)
     )}
@@ -257,11 +258,10 @@ const LandingPageFormPage = () => {
             )}
             <input ref={berkasRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={pilihGambar} />
             {section.length < MAKS_SECTION && (
-              <Button variant="secondary" isLoading={mengunggah} onClick={() => berkasRef.current?.click()}>
-                <Plus size={16} /> Tambah Gambar
+              <Button variant="dashed" className="w-full" isLoading={mengunggah} onClick={() => berkasRef.current?.click()}>
+                <Plus size={16} /> Tambah gambar
               </Button>
             )}
-            <p className="font-body text-xs text-neutral-500">Lebar 1200 px, JPG/PNG/WebP</p>
           </div>
         </FormSection>
 

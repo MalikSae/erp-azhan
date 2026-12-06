@@ -17,16 +17,16 @@ Admin menyusun landing page di dashboard ERP; hasilnya tampil di web publik `azh
 | # | Keputusan |
 |---|---|
 | L1 | Landing page milik satu brand. Slug unik per brand. Admin brand hanya melihat brand-nya. |
-| L2 | Status Draf atau Tayang. Web hanya menampilkan yang Tayang. |
-| L3 | Satu default per brand (tiap brand punya web sendiri). Ditegakkan indeks unik `(brand_id, jadi_default)` dengan `jadi_default` bernilai 1 atau NULL, dan dicek dalam transaksi. Centang kedua ditolak 409; default lama harus dilepas dulu. Default berstatus Draf belum menggantikan `/jadi-agen`. |
+| L2 | Status Draf atau Tayang (nilai `draf` dan `tayang`; label di dashboard "Draft" dan "Published", sama dengan menu Paket dan Layanan). Web hanya menampilkan yang Tayang. |
+| L3 | Satu default per brand (tiap brand punya web sendiri). Ditegakkan indeks unik `(brand_id, jadi_default)` dengan `jadi_default` bernilai 1 atau NULL, dan dicek dalam transaksi. Centang kedua ditolak 409, juga bila dua simpan bersamaan berebut kunci (deadlock MySQL 1213); default lama harus dilepas dulu. Default berstatus Draf belum menggantikan `/jadi-agen`. |
 | L4 | Default dan kaitan agen saling meniadakan: default adalah halaman pusat, tanpa agen. Keduanya hanya untuk kategori Rekrutmen Agen; pindah kategori mengosongkannya. |
 | L5 | Agen yang dikaitkan harus agen aktif di brand yang sama. Endpoint publik hanya memberi kode agen selama agen masih aktif. |
-| L6 | Kaitan agen terbawa lewat mekanisme `?ref` yang ada: web menambahkan `?ref=KODE` ke URL tombol bila URL-nya halaman situs sendiri. Proxy web menyimpan cookie 90 hari dan mencatat klik referral; ERP memakai kode itu hanya saat akun dibuat. Tidak ada jalur baru penetapan upline. |
+| L6 | Kaitan agen terbawa lewat mekanisme referral yang ada (cookie `azhan_ref` 90 hari, klik terakhir). Membuka landing page milik agen sama dengan membuka tautan agen itu: saat `PageView`, server web membaca kode agen dari ERP menurut slug lalu menyimpannya di cookie, jadi berlaku juga bila tombolnya ke WhatsApp atau pengunjung mendaftar belakangan. Web juga menambahkan `?ref=KODE` ke URL tombol bila URL-nya halaman situs sendiri, baik ditulis sebagai path maupun URL penuh ke domain situs. ERP memakai kode itu hanya saat akun dibuat. Tidak ada jalur baru penetapan upline. |
 | L7 | Tombol tampil bila teks tombol diisi; URL wajib bila teks diisi. URL: path situs (`/jadi-agen/daftar`) atau `https://`. Section tombol berada di akhir halaman, bukan melayang. |
 | L8 | Pixel ID dan token Conversions API per landing page diisi admin di form landing page (izin `landingpage.manage`). Token tulis-saja, terenkripsi seperti token brand, tidak pernah keluar di API mana pun. Browser pixel cukup Pixel ID; CAPI butuh Pixel ID dan token. |
 | L9 | Event: `PageView` saat halaman dibuka; klik tombol `Contact` bila URL WhatsApp, selain itu `Lead`. Keduanya dikirim browser pixel (pusat dan landing page) dan CAPI (dataset brand bila CAPI brand aktif, dataset landing page bila lengkap) dengan `event_id` sama. |
 | L10 | Akun baru atau booking mandiri yang dibuat dalam 7 hari setelah membuka landing page (cookie `azhan_lp`) juga mengirim `CompleteRegistration`, `Lead`, dan `Purchase` ke dataset landing page. Event ke dataset brand tidak berubah. |
-| L11 | Gambar section diubah ke WebP di browser admin (lebar maks 1200 px, maks 1 MB) lalu disimpan di kategori unggah `landing-page`; server mencatat ukuran piksel. Maks 20 section. Web memakai `srcset`: varian `?w=600` dan `?w=800` yang ada, serta berkas asli (WebP) untuk layar rapat; gambar pertama dimuat lebih dulu, sisanya `lazy`. |
+| L11 | Gambar section diubah ke WebP di browser admin (lebar maks 1200 px, maks 1 MB) lalu disimpan di kategori unggah `landing-page`; server mencatat ukuran piksel dan menolak lebar di bawah 480 px atau di atas 2000 px. Maks 20 section. Web memakai berkas asli (WebP) tanpa varian `?w=`, karena varian ERP berformat JPEG; gambar pertama dimuat lebih dulu, sisanya `lazy`. |
 | L12 | Halaman landing `noindex` dan tidak masuk sitemap. `/jadi-agen` tetap memakai metadata lamanya. |
 | L13 | Izin baru `landingpage.manage`, boleh untuk pengguna terikat brand. |
 
@@ -65,9 +65,10 @@ Bentuk publik: `{id, nama, slug, kategori, jadi_default, section:[{gambar_url, l
 
 ## 5. Web `azhan-booking`
 
-- `/landing/[slug]`: kolom maks 480 px di tengah, tanpa header, footer, dan tombol WhatsApp melayang. Gambar pertama dimuat lebih dulu, sisanya lazy.
+- `/landing/[slug]`: kolom maks 448 px (`max-w-md`) di tengah, tanpa header, footer, dan tombol WhatsApp melayang. Gambar pertama dimuat lebih dulu, sisanya lazy.
 - `/jadi-agen`: bila ada default Tayang, isi halaman diganti landing page itu (tanpa header dan footer); bila tidak, halaman lama.
-- Pixel pusat dan pixel landing page diinisialisasi bersama; event CAPI lewat route `/api/landing/event` yang menyusun atribusi dari cookie di server.
+- Pixel pusat dan pixel landing page diinisialisasi bersama; event CAPI lewat route `/api/landing/event` yang menyusun atribusi dari cookie di server. Permintaan dari bot dan pratinjau tautan tidak diteruskan.
+- Pixel ID pusat di CMS web harus sama dengan Pixel ID di pengaturan Meta brand di ERP, supaya event browser dan CAPI brand dihitung satu kali.
 
 ## 6. Pembagian PR
 
@@ -76,7 +77,12 @@ Bentuk publik: `{id, nama, slug, kategori, jadi_default, section:[{gambar_url, l
 
 ## 7. Di luar cakupan
 
-- Tombol "Kirim event uji" per landing page.
+- Tombol "Kirim event uji" dan ringkasan kirim per landing page.
 - Event khusus saat pengajuan agen dikirim oleh akun lama.
 - Pembersihan berkas gambar section yang sudah tidak dipakai.
 - Tampilan landing page di app.
+
+## 8. Tambahan di luar permintaan
+
+- Perubahan landing page dicatat di log audit.
+- Daftar admin memberi field `tautan` (URL publik) untuk tombol salin.

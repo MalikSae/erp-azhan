@@ -268,8 +268,11 @@ func BacaGambar(dirUnggah, gambarURL string) (lebar, tinggi int, err error) {
 	if err != nil {
 		return 0, 0, galat("Gambar harus JPG, PNG, atau WebP.")
 	}
-	if cfg.Width < LebarMinimal || cfg.Width > LebarMaksimal || cfg.Height <= 0 {
+	if cfg.Width < LebarMinimal || cfg.Height <= 0 {
 		return 0, 0, galat("Lebar gambar minimal 480 px.")
+	}
+	if cfg.Width > LebarMaksimal {
+		return 0, 0, galat("Lebar gambar maksimal 2000 px.")
 	}
 	return cfg.Width, cfg.Height, nil
 }

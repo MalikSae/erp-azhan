@@ -15,7 +15,7 @@ export function ukuranLanding(w, h) {
 export async function siapkanGambarLanding(file) {
   const img = await bacaGambar(file);
   try {
-    if (img.naturalWidth < LEBAR_MIN_LANDING) throw new Error('Lebar gambar minimal 480 px');
+    if (img.naturalWidth < LEBAR_MIN_LANDING) throw new Error('Lebar gambar minimal 480 px.');
     const { lebar, tinggi } = ukuranLanding(img.naturalWidth, img.naturalHeight);
     const canvas = document.createElement('canvas');
     canvas.width = lebar;
@@ -27,7 +27,7 @@ export async function siapkanGambarLanding(file) {
     try {
       hasil = await kompres(canvas, file.name.replace(/\.[^.]+$/, '') || 'gambar');
     } catch {
-      throw new Error('Gambar terlalu besar. Bagi menjadi beberapa gambar');
+      throw new Error('Gambar terlalu besar. Bagi menjadi beberapa gambar.');
     }
     return { file: hasil, lebar, tinggi };
   } finally {

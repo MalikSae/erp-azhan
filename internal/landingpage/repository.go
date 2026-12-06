@@ -117,6 +117,16 @@ func Ambil(ctx context.Context, q querier, id int64, scope *int64) (*LandingPage
 	return l, nil
 }
 
+// galatBentrok: dua admin menyimpan default di brand yang sama pada saat bersamaan. Keduanya lolos cekDefault (belum ada
+// baris untuk dikunci), lalu MySQL membatalkan salah satunya (deadlock 1213). Yang batal dijawab 409 seperti default kedua.
+func galatBentrok(err error, in Input) error {
+	var me *mysql.MySQLError
+	if in.JadiDefault && errors.As(err, &me) && me.Number == 1213 {
+		return konflik("Sudah ada landing page default. Lepas centangnya dulu.")
+	}
+	return err
+}
+
 func galatUnik(err error) error {
 	var me *mysql.MySQLError
 	if errors.As(err, &me) && me.Number == 1062 {
@@ -223,7 +233,7 @@ func Buat(ctx context.Context, db *sql.DB, dirUnggah string, adminID int64, in I
 	defer func() { _ = tx.Rollback() }()
 	id, err := buat(ctx, tx, dirUnggah, adminID, in)
 	if err != nil {
-		return 0, err
+		return 0, galatBentrok(err, in)
 	}
 	return id, tx.Commit()
 }
@@ -274,7 +284,7 @@ func Ubah(ctx context.Context, db *sql.DB, dirUnggah string, id int64, scope *in
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := ubah(ctx, tx, dirUnggah, id, scope, adminID, in); err != nil {
-		return err
+		return galatBentrok(err, in)
 	}
 	return tx.Commit()
 }
