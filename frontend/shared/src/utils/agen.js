@@ -13,6 +13,7 @@ export const KOMISI_REPEAT_CASHBACK_AKTIF = false;
 // Label lengkap tetap ada supaya baris ledger lama masih terbaca; filter hanya menawarkan jenis aktif.
 export const JENIS_KOMISI = {
   langsung: 'Komisi langsung',
+  pelunasan: 'Komisi pelunasan',
   pembinaan: 'Bonus pembinaan',
   repeat_order: 'Repeat order',
   cashback: 'Cashback',
@@ -28,18 +29,20 @@ export const HARI_TAHAN_KOMISI = 3;
 
 // Sebab komisi batal (transaksi_komisi.sebab_batal). Komisi mengikuti lunas terakhir: booking yang turun
 // dari lunas membatalkan komisinya (spek K25).
+// Sama dengan komisi.LabelSebabBatal di ERP dan web agen.
 export const SEBAB_BATAL_KOMISI = {
   void_pembayaran: 'Pembayaran dibatalkan',
+  status_turun: 'Booking turun status',
   diskon_dihapus: 'Diskon dihapus',
-  ganti_kamar: 'Tipe kamar diganti',
-  layanan_ditambah: 'Biaya tambahan ditambah',
-  status_turun: 'Status booking turun',
+  ganti_kamar: 'Kamar diganti',
+  layanan_ditambah: 'Biaya tambahan masuk',
+  ganti_kaitan: 'Agen jamaah diganti',
   penyesuaian_aturan: 'Penyesuaian aturan',
 };
 
 // Ketersediaan per baris ledger (keputusan D4 & D6).
 export const KETERSEDIAAN = {
-  tersedia: { label: 'Dapat dicairkan', variant: 'success' },
+  tersedia: { label: 'Tersedia', variant: 'success' },
   tertahan: { label: 'Tertahan', variant: 'pending' },
   kredit: { label: 'Kredit cashback', variant: 'neutral' },
   batal: { label: 'Dibatalkan', variant: 'neutral' },
