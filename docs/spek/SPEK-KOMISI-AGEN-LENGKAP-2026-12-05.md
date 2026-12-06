@@ -15,7 +15,7 @@ Acuan kebijakan: komisi Rp1.500.000/pax (langsung saat DP + pelunasan saat lunas
 | K5 | Komisi yang belum jadi + pengingat tenggat jamaah | Sebagian (detail jamaah) | Daftar potensi, pengingat pelunasan untuk agen |
 | K6 | Notifikasi komisi | Sebagian (tersedia, batal, pencairan diproses/ditolak) | Komisi pelunasan/pembinaan tercatat |
 | K7 | Pencairan yang menenangkan | Ada (rekening, min Rp500.000, bukti) | Lama proses; label "Ditransfer" |
-| K8 | Komisi per paket + simulasi | Sebagian (label komisi di detail paket) | Simulasi di detail paket |
+| K8 | Komisi per paket | Ada (label komisi di detail paket) | ~~Simulasi~~ dihapus 2026-12-06 |
 | K9 | Bonus per binaan + aktivitas binaan | Sebagian (hitungan, rincian bonus) | Aktivitas terakhir per binaan |
 | K10 | Peringkat + reward kolam | Sebagian (peringkat bulan/tahun) | Reward dikerjakan manual (tidak dibangun) |
 | K11 | Rekap unduh per bulan/tahun | Tidak ada | Endpoint unduh + tombol |
@@ -65,9 +65,9 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 - Web + app: di status pengajuan pending tampil "Diproses maks 3 hari kerja"; disembunyikan bila kosong.
 - Notifikasi `pencairan_diproses` berjudul "Komisi ditransfer" bila bukti ada.
 
-### K8 Komisi per paket dan simulasi
+### K8 Komisi per paket
 - Label komisi tetap (langsung + pelunasan).
-- Web + app detail paket (agen saja): pemilih jumlah jamaah 1–10 di bawah label komisi, hasil "5 jamaah = Rp7.500.000". Dihitung di klien dari `komisi-paket`; tanpa endpoint baru.
+- ~~Pemilih jumlah jamaah 1–10 (simulasi)~~: dihapus atas permintaan pemilik (2026-12-06), membingungkan. Web dan app hanya label komisi.
 
 ### K9 Binaan
 - ERP: `GET /binaan` menambah `aktivitas_terakhir` (tanggal DP/lunas terakhir jamaah binaan, YYYY-MM-DD) dan `bonus_bulan_ini` (bonus pembinaan aktif dari binaan itu yang tercatat bulan berjalan).
