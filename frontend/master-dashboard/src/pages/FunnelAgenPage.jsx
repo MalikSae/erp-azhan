@@ -19,6 +19,10 @@ const LABEL_LANGKAH = {
 const angka = (n) => new Intl.NumberFormat('id-ID').format(n || 0);
 const persen = (a, b) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '-');
 
+const SUMBER = [['agen', 'Agen'], ['landing', 'Landing page'], ['langsung', 'Langsung']];
+
+const rincianSumber = (s) => (s ? `Agen ${angka(s.agen)} · Landing ${angka(s.landing)} · Langsung ${angka(s.langsung)}` : undefined);
+
 function lamaAktif(jam) {
   if (jam == null) return '-';
   if (jam < 24) return `${angka(Math.round(jam))} jam`;
@@ -99,9 +103,7 @@ export default function FunnelAgenPage({ showBrandColumn = false }) {
                   <div className="mt-1.5 h-2 rounded-full bg-neutral-100">
                     <div className="h-2 rounded-full bg-primary-500" style={{ width: `${lebar}%` }} />
                   </div>
-                  <div className="mt-1 font-body text-xs text-neutral-500">
-                    Agen {angka(s.agen)} · Landing {angka(s.landing)} · Langsung {angka(s.langsung)}
-                  </div>
+                  <div className="mt-1 font-body text-xs text-neutral-500">{rincianSumber(s)}</div>
                 </li>
               );
             })}
@@ -116,6 +118,26 @@ export default function FunnelAgenPage({ showBrandColumn = false }) {
           <div className="col-span-2">
             <StatTile icon={Clock} label="Median sampai aktif" value={lamaAktif(data?.median_jam_aktif)} />
           </div>
+          <Card className="col-span-2 !p-0 overflow-hidden">
+            <table className="w-full font-body text-sm">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-left text-xs font-medium text-neutral-600">
+                  <th className="px-4 py-2.5">Sumber</th>
+                  <th className="px-4 py-2.5 text-right">Pengajuan</th>
+                  <th className="px-4 py-2.5 text-right">Aktif</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SUMBER.map(([kunci, label]) => (
+                  <tr key={kunci} className="border-b border-neutral-100 last:border-0">
+                    <td className="px-4 py-2.5 text-neutral-900">{label}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-neutral-700">{angka(p?.masuk_sumber?.[kunci])}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-neutral-700">{angka(p?.aktif_sumber?.[kunci])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
         </div>
       </div>
 
@@ -131,6 +153,7 @@ export default function FunnelAgenPage({ showBrandColumn = false }) {
                   <th className="px-5 py-2.5">Nama</th>
                   <th className="px-5 py-2.5 text-right">Lihat</th>
                   <th className="px-5 py-2.5 text-right">Kirim</th>
+                  <th className="px-5 py-2.5 text-right">Aktif</th>
                   <th className="px-5 py-2.5 text-right">Konversi</th>
                 </tr>
               </thead>
@@ -138,6 +161,41 @@ export default function FunnelAgenPage({ showBrandColumn = false }) {
                 {data.landing.map((x) => (
                   <tr key={x.landing_page_id} className="border-b border-neutral-100 last:border-0">
                     <td className="px-5 py-3 text-neutral-900">{x.nama}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-neutral-700">{angka(x.halaman)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-neutral-700">{angka(x.kirim)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-neutral-700">{angka(x.aktif)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-neutral-900">{persen(x.kirim, x.halaman)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card className="!p-0 overflow-hidden">
+        <h2 className="px-5 pt-5 font-heading text-base md:text-lg font-semibold text-neutral-900">UTM</h2>
+        {(data?.utm || []).length === 0 ? (
+          <p className="px-5 pb-5 pt-2 font-body text-sm text-neutral-400">Belum ada kunjungan ber-UTM</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full font-body text-sm">
+              <thead>
+                <tr className="border-y border-neutral-200 bg-neutral-50 text-left text-xs font-medium text-neutral-600">
+                  <th className="px-5 py-2.5">Source</th>
+                  <th className="px-5 py-2.5">Medium</th>
+                  <th className="px-5 py-2.5">Campaign</th>
+                  <th className="px-5 py-2.5 text-right">Lihat</th>
+                  <th className="px-5 py-2.5 text-right">Kirim</th>
+                  <th className="px-5 py-2.5 text-right">Konversi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.utm.map((x) => (
+                  <tr key={`${x.utm_source}|${x.utm_medium}|${x.utm_campaign}`} className="border-b border-neutral-100 last:border-0">
+                    <td className="px-5 py-3 text-neutral-900">{x.utm_source || '-'}</td>
+                    <td className="px-5 py-3 text-neutral-700">{x.utm_medium || '-'}</td>
+                    <td className="px-5 py-3 text-neutral-700">{x.utm_campaign || '-'}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-neutral-700">{angka(x.halaman)}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-neutral-700">{angka(x.kirim)}</td>
                     <td className="px-5 py-3 text-right tabular-nums font-semibold text-neutral-900">{persen(x.kirim, x.halaman)}</td>

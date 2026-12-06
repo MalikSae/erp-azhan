@@ -97,4 +97,15 @@ func TestEventAgenKePixelLanding(t *testing.T) {
 	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_atribusi WHERE akun_id = ? AND landing_page_id = ?`, s.akun, rekrutmen); n != 1 {
 		t.Fatalf("landing page sebelumnya hilang: %d", n)
 	}
+
+	// Lebih dari 30 hari: landing page lama tidak lagi dipakai (last-touch 30 hari).
+	sebelum := jumlah(t, tx, `SELECT COUNT(*) FROM meta_capi_event WHERE akun_id = ? AND event_name = 'InitiateCheckout'`, s.akun)
+	testdb.Exec(t, tx, `UPDATE meta_atribusi SET dibuat_at = NOW() - INTERVAL 31 DAY WHERE akun_id = ?`, s.akun)
+	AntrekanPengajuanAgen(ctx, tx, s.akun, &tanpaLanding, "203.0.113.5", "node", now.Add(3*time.Second))
+	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_atribusi WHERE akun_id = ? AND landing_page_id IS NULL`, s.akun); n != 1 {
+		t.Fatal("landing page lebih dari 30 hari masih dipakai")
+	}
+	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_capi_event WHERE akun_id = ? AND event_name = 'InitiateCheckout'`, s.akun); n != sebelum {
+		t.Fatalf("InitiateCheckout tanpa landing page dalam 30 hari: %d, mau tetap %d", n, sebelum)
+	}
 }
