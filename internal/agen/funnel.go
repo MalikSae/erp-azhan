@@ -148,15 +148,47 @@ type FunnelLanding struct {
 	Nama          string `json:"nama"`
 	Halaman       int    `json:"halaman"`
 	Kirim         int    `json:"kirim"`
+	Aktif         int    `json:"aktif"`
+}
+
+// FunnelSumber: jumlah per sumber (landing page Rekrutmen Agen > upline agen > langsung).
+type FunnelSumber struct {
+	Agen     int `json:"agen"`
+	Landing  int `json:"landing"`
+	Langsung int `json:"langsung"`
+}
+
+func (s *FunnelSumber) tambah(sumber string) {
+	switch sumber {
+	case "agen":
+		s.Agen++
+	case "landing":
+		s.Landing++
+	default:
+		s.Langsung++
+	}
 }
 
 type FunnelPengajuan struct {
-	Masuk      int `json:"masuk"`
-	AktifBayar int `json:"aktif_bayar"`
-	AktifDP    int `json:"aktif_dp"`
-	AktifAdmin int `json:"aktif_admin"`
-	Menunggu   int `json:"menunggu"`
-	Ditolak    int `json:"ditolak"`
+	Masuk int `json:"masuk"`
+	// AktifBayar: tagihan terverifikasi. AktifDP: dibebaskan otomatis karena booking minimal DP, baik sudah jamaah
+	// saat mengajukan maupun DP sesudahnya. AktifAdmin: disetujui lewat jalur lain (dibebaskan atau bayar menyusul).
+	AktifBayar  int          `json:"aktif_bayar"`
+	AktifDP     int          `json:"aktif_dp"`
+	AktifAdmin  int          `json:"aktif_admin"`
+	Menunggu    int          `json:"menunggu"`
+	Ditolak     int          `json:"ditolak"`
+	MasukSumber FunnelSumber `json:"masuk_sumber"`
+	AktifSumber FunnelSumber `json:"aktif_sumber"`
+}
+
+// FunnelUTM: kunjungan dan kiriman per kombinasi UTM (tahap web).
+type FunnelUTM struct {
+	Source   string `json:"utm_source"`
+	Medium   string `json:"utm_medium"`
+	Campaign string `json:"utm_campaign"`
+	Halaman  int    `json:"halaman"`
+	Kirim    int    `json:"kirim"`
 }
 
 type LaporanFunnel struct {
@@ -164,6 +196,7 @@ type LaporanFunnel struct {
 	Sampai    string          `json:"sampai"`
 	Langkah   []FunnelLangkah `json:"langkah"`
 	Landing   []FunnelLanding `json:"landing"`
+	UTM       []FunnelUTM     `json:"utm"`
 	Pengajuan FunnelPengajuan `json:"pengajuan"`
 	// MedianJamAktif: median lama dari pengajuan sampai aktif (jam); null bila belum ada yang aktif.
 	MedianJamAktif *float64 `json:"median_jam_aktif"`
@@ -187,7 +220,7 @@ func rentangFunnel(dari, sampai string, now time.Time) (string, string, error) {
 }
 
 func laporanFunnel(ctx context.Context, q querier, brandID *int64, dari, sampai string) (*LaporanFunnel, error) {
-	l := &LaporanFunnel{Dari: dari, Sampai: sampai, Landing: []FunnelLanding{}}
+	l := &LaporanFunnel{Dari: dari, Sampai: sampai, Landing: []FunnelLanding{}, UTM: []FunnelUTM{}}
 	idx := map[string]*FunnelLangkah{}
 	for _, x := range langkahFunnel {
 		l.Langkah = append(l.Langkah, FunnelLangkah{Langkah: x})
@@ -225,6 +258,9 @@ func laporanFunnel(ctx context.Context, q querier, brandID *int64, dari, sampai 
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	rows, err = q.QueryContext(ctx, `SELECT f.landing_page_id, lp.nama, SUM(f.langkah = 'halaman'), SUM(f.langkah = 'kirim')
 		FROM agen_funnel_langkah f JOIN landing_pages lp ON lp.id = f.landing_page_id
@@ -232,25 +268,56 @@ func laporanFunnel(ctx context.Context, q querier, brandID *int64, dari, sampai 
 	if err != nil {
 		return nil, fmt.Errorf("agen: laporan funnel landing: %w", err)
 	}
+	idxLanding := map[int64]int{}
 	for rows.Next() {
 		var x FunnelLanding
 		if err := rows.Scan(&x.LandingPageID, &x.Nama, &x.Halaman, &x.Kirim); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		idxLanding[x.LandingPageID] = len(l.Landing)
 		l.Landing = append(l.Landing, x)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = q.QueryContext(ctx, `SELECT COALESCE(f.utm_source, ''), COALESCE(f.utm_medium, ''), COALESCE(f.utm_campaign, ''),
+		SUM(f.langkah = 'halaman'), SUM(f.langkah = 'kirim')
+		FROM agen_funnel_langkah f
+		WHERE f.tanggal BETWEEN ? AND ?`+filterBrand+` AND (f.utm_source IS NOT NULL OR f.utm_medium IS NOT NULL OR f.utm_campaign IS NOT NULL)
+		GROUP BY 1, 2, 3 ORDER BY 4 DESC, 5 DESC LIMIT 20`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("agen: laporan funnel utm: %w", err)
+	}
+	for rows.Next() {
+		var x FunnelUTM
+		if err := rows.Scan(&x.Source, &x.Medium, &x.Campaign, &x.Halaman, &x.Kirim); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		l.UTM = append(l.UTM, x)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	// Tahap bawah: satu siklus pengajuan = satu baris pembayaran_pendaftaran_agen yang dibuat dalam rentang (WIB).
+	// Sumber pengajuan: landing page Rekrutmen Agen dari atribusi akun (sentuhan terakhir saat mengajukan, maks 30 hari),
+	// lalu upline agen, selain itu langsung.
 	filterBrand = ""
 	args = []any{dari, sampai}
 	if brandID != nil {
 		filterBrand = " AND p.brand_id = ?"
 		args = append(args, *brandID)
 	}
-	rows, err = q.QueryContext(ctx, `SELECT p.status, p.keputusan_agen, p.disetujui_otomatis, p.created_at, ca.disetujui_agen_at
+	rows, err = q.QueryContext(ctx, `SELECT p.status, p.keputusan_agen, p.disetujui_otomatis, p.created_at, ca.disetujui_agen_at,
+		lp.id, lp.nama, ca.upline_akun_id IS NOT NULL
 		FROM pembayaran_pendaftaran_agen p JOIN customer_accounts ca ON ca.id = p.akun_id
+		LEFT JOIN meta_atribusi ma ON ma.akun_id = p.akun_id
+		LEFT JOIN landing_pages lp ON lp.id = ma.landing_page_id AND lp.brand_id = p.brand_id AND lp.kategori = 'rekrutmen_agen'
 		WHERE DATE(p.created_at) BETWEEN ? AND ?`+filterBrand, args...)
 	if err != nil {
 		return nil, fmt.Errorf("agen: laporan funnel pengajuan: %w", err)
@@ -259,17 +326,37 @@ func laporanFunnel(ctx context.Context, q querier, brandID *int64, dari, sampai 
 	var lama []float64
 	for rows.Next() {
 		var status, keputusan string
-		var otomatis bool
+		var otomatis, berUpline bool
 		var dibuat time.Time
 		var disetujui sql.NullTime
-		if err := rows.Scan(&status, &keputusan, &otomatis, &dibuat, &disetujui); err != nil {
+		var landingID sql.NullInt64
+		var landingNama sql.NullString
+		if err := rows.Scan(&status, &keputusan, &otomatis, &dibuat, &disetujui, &landingID, &landingNama, &berUpline); err != nil {
 			return nil, err
 		}
+		sumber := "langsung"
+		switch {
+		case landingID.Valid:
+			sumber = "landing"
+		case berUpline:
+			sumber = "agen"
+		}
 		l.Pengajuan.Masuk++
+		l.Pengajuan.MasukSumber.tambah(sumber)
 		switch {
 		case keputusan == "ditolak":
 			l.Pengajuan.Ditolak++
 		case keputusan == "disetujui":
+			l.Pengajuan.AktifSumber.tambah(sumber)
+			if landingID.Valid {
+				i, ada := idxLanding[landingID.Int64]
+				if !ada {
+					i = len(l.Landing)
+					idxLanding[landingID.Int64] = i
+					l.Landing = append(l.Landing, FunnelLanding{LandingPageID: landingID.Int64, Nama: landingNama.String})
+				}
+				l.Landing[i].Aktif++
+			}
 			switch {
 			case status == "dibebaskan" && otomatis:
 				l.Pengajuan.AktifDP++

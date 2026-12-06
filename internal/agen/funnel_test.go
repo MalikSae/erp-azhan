@@ -107,4 +107,57 @@ func TestCatatFunnelDanLaporan(t *testing.T) {
 	if l.Pengajuan.Masuk != awal.Pengajuan.Masuk {
 		t.Fatalf("pengajuan berubah: %+v", l.Pengajuan)
 	}
+	utm := false
+	for _, x := range l.UTM {
+		utm = utm || (x.Source == "fb" && x.Halaman == 1)
+	}
+	if !utm {
+		t.Fatalf("utm: %+v", l.UTM)
+	}
+
+	// Tahap bawah per sumber: landing page dari atribusi akun > upline > langsung; aktif dihitung per landing page.
+	pengajuan := func(nama string, keputusan string) int64 {
+		t.Helper()
+		akun := testdb.NewAkun(t, f.tx, f.brandID, testdb.AkunOpts{Nama: nama})
+		if _, err := f.tx.Exec(`INSERT INTO pembayaran_pendaftaran_agen (akun_id, brand_id, nominal_tagihan, status, keputusan_agen)
+			VALUES (?, ?, 1500000, 'dibebaskan', ?)`, akun, f.brandID, keputusan); err != nil {
+			t.Fatal(err)
+		}
+		return akun
+	}
+	dariLanding := pengajuan("Dari Landing", "disetujui")
+	if _, err := f.tx.Exec(`INSERT INTO meta_atribusi (akun_id, landing_page_id, sumber) VALUES (?, ?, 'web')`, dariLanding, landing); err != nil {
+		t.Fatal(err)
+	}
+	dariAgen := pengajuan("Dari Agen", "menunggu")
+	if _, err := f.tx.Exec(`UPDATE customer_accounts SET upline_akun_id = ? WHERE id = ?`, agen, dariAgen); err != nil {
+		t.Fatal(err)
+	}
+	dariPromo := pengajuan("Dari Promo", "disetujui")
+	if _, err := f.tx.Exec(`INSERT INTO meta_atribusi (akun_id, landing_page_id, sumber) VALUES (?, ?, 'web')`, dariPromo, promo); err != nil {
+		t.Fatal(err)
+	}
+
+	l2, err := laporanFunnel(ctx, f.tx, &f.brandID, hari, hari)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms, ma := l2.Pengajuan.MasukSumber, l.Pengajuan.MasukSumber
+	as, aa := l2.Pengajuan.AktifSumber, l.Pengajuan.AktifSumber
+	if ms.Landing-ma.Landing != 1 || ms.Agen-ma.Agen != 1 || ms.Langsung-ma.Langsung != 1 ||
+		as.Landing-aa.Landing != 1 || as.Langsung-aa.Langsung != 1 || as.Agen != aa.Agen {
+		t.Fatalf("sumber pengajuan: masuk %+v→%+v, aktif %+v→%+v", ma, ms, aa, as)
+	}
+	aktifLanding := -1
+	for _, x := range l2.Landing {
+		if x.LandingPageID == landing {
+			aktifLanding = x.Aktif
+		}
+		if x.LandingPageID == promo {
+			t.Fatal("landing promo masuk laporan")
+		}
+	}
+	if aktifLanding != 1 {
+		t.Fatalf("aktif per landing page: %+v", l2.Landing)
+	}
 }

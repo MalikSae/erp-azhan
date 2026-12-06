@@ -114,11 +114,13 @@ func tujuanAgen(ctx context.Context, q dbq, brandID, landingID int64) tujuan {
 }
 
 // simpanAtribusiAgen menimpa atribusi akun dengan sentuhan terakhir (pengajuan agen). Landing page lama dipertahankan
-// bila pengajuan datang tanpa landing page.
+// bila pengajuan datang tanpa landing page, asalkan tercatat dalam 30 hari terakhir (atribusi last-touch 30 hari).
+// landing_page_id ditulis sebelum dibuat_at, jadi syarat umurnya membaca dibuat_at lama.
 func simpanAtribusiAgen(ctx context.Context, q dbq, akunID int64, a *atribusiBersih) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO meta_atribusi (akun_id, landing_page_id, sumber, persetujuan_pemasaran, fbp, fbc, client_ip, user_agent, event_source_url)
 		VALUES (?, NULLIF(?, 0), ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))
-		ON DUPLICATE KEY UPDATE landing_page_id = COALESCE(VALUES(landing_page_id), landing_page_id), sumber = VALUES(sumber),
+		ON DUPLICATE KEY UPDATE landing_page_id = COALESCE(VALUES(landing_page_id), IF(dibuat_at >= NOW() - INTERVAL 30 DAY, landing_page_id, NULL)),
+		  sumber = VALUES(sumber),
 		  persetujuan_pemasaran = VALUES(persetujuan_pemasaran), fbp = COALESCE(VALUES(fbp), fbp), fbc = COALESCE(VALUES(fbc), fbc),
 		  client_ip = VALUES(client_ip), user_agent = VALUES(user_agent), event_source_url = COALESCE(VALUES(event_source_url), event_source_url),
 		  dibuat_at = NOW()`,
