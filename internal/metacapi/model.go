@@ -2,7 +2,9 @@
 //
 // Alur: modul booking/pembayaran/akun memanggil Antrekan* (event masuk tabel meta_capi_event, sebisa mungkin dalam
 // transaksi yang sama), lalu Worker mengirimnya ke Meta secara asinkron. Kegagalan Meta tidak pernah menggagalkan
-// booking, pembayaran, atau pendaftaran. Tanpa persetujuan pemasaran atau tanpa konfigurasi brand aktif, tidak ada event.
+// booking, pembayaran, atau pendaftaran. Tanpa dataset tujuan (CAPI brand atau pixel landing page), tidak ada event.
+// Persetujuan pemasaran tidak lagi disyaratkan (keputusan 2026-12-06: mengakses situs berarti setuju); app iOS tetap
+// tidak mengirim atribusi tanpa izin ATT.
 package metacapi
 
 import (
@@ -18,8 +20,8 @@ type dbq interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Atribusi dikirim klien (server web atau app) bersama permintaan booking atau daftar akun. Semua opsional;
-// tanpa persetujuan pemasaran tidak ada event yang dikirim.
+// Atribusi dikirim klien (server web atau app) bersama permintaan booking, daftar akun, atau pengajuan agen. Semua
+// opsional; persetujuan hanya dicatat, bukan syarat.
 type Atribusi struct {
 	Persetujuan bool   `json:"persetujuan_pemasaran"`
 	Sumber      string `json:"sumber"` // web | app
@@ -28,15 +30,15 @@ type Atribusi struct {
 	URL         string `json:"url"`
 	// UserAgent pengunjung: diisi server web (permintaannya sendiri ber-UA server). App boleh kosong (diambil dari header).
 	UserAgent string `json:"user_agent"`
-	// LandingPageID: landing page yang dibuka pengunjung sebelum aksi ini (cookie web, 7 hari). Event juga dikirim ke
+	// LandingPageID: landing page terakhir yang dibuka pengunjung sebelum aksi ini (cookie web, 30 hari). Event juga dikirim ke
 	// dataset landing page itu bila Pixel ID dan tokennya terisi (spek Landing Page L10).
 	LandingPageID int64 `json:"landing_page_id"`
 }
 
-// Rapikan memotong dan menyaring nilai dari klien; mengembalikan nil bila tidak ada persetujuan atau sumber tidak dikenal.
+// Rapikan memotong dan menyaring nilai dari klien; mengembalikan nil bila atribusi kosong atau sumber tidak dikenal.
 // clientIP dan uaHeader dari permintaan HTTP.
 func (a *Atribusi) Rapikan(clientIP, uaHeader string) *atribusiBersih {
-	if a == nil || !a.Persetujuan {
+	if a == nil {
 		return nil
 	}
 	sumber := strings.ToLower(strings.TrimSpace(a.Sumber))
@@ -48,7 +50,8 @@ func (a *Atribusi) Rapikan(clientIP, uaHeader string) *atribusiBersih {
 		ua = uaHeader
 	}
 	b := &atribusiBersih{
-		Sumber:    sumber,
+		Persetujuan: a.Persetujuan,
+		Sumber:      sumber,
 		FBP:       potong(cookieMeta(a.FBP), 255),
 		FBC:       potong(cookieMeta(a.FBC), 255),
 		ClientIP:  potong(strings.TrimSpace(clientIP), 45),
@@ -66,6 +69,7 @@ func (a *Atribusi) Rapikan(clientIP, uaHeader string) *atribusiBersih {
 }
 
 type atribusiBersih struct {
+	Persetujuan                                bool
 	Sumber, FBP, FBC, ClientIP, UserAgent, URL string
 	LandingPageID                              int64
 }
@@ -101,6 +105,9 @@ type userData struct {
 	Em              []string `json:"em,omitempty"`
 	Ph              []string `json:"ph,omitempty"`
 	ExternalID      []string `json:"external_id,omitempty"`
+	Fn              []string `json:"fn,omitempty"`
+	Ln              []string `json:"ln,omitempty"`
+	Ct              []string `json:"ct,omitempty"`
 	Country         []string `json:"country,omitempty"`
 	FBP             string   `json:"fbp,omitempty"`
 	FBC             string   `json:"fbc,omitempty"`

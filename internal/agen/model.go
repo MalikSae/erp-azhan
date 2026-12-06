@@ -6,6 +6,8 @@ package agen
 import (
 	"errors"
 	"time"
+
+	"erp-azhan/api/internal/metacapi"
 )
 
 var (
@@ -118,6 +120,10 @@ type AjukanRequest struct {
 	SetujuMoU bool `json:"setuju_mou"`
 	// FotoURL opsional: foto yang diunggah di form app (lewat /api/account/media/upload) menjadi foto profil akun.
 	FotoURL string `json:"foto_url"`
+	// Atribusi Meta opsional (cookie landing page, fbp/fbc) untuk event InitiateCheckout dan Purchase agen.
+	Atribusi *metacapi.Atribusi `json:"atribusi"`
+	// clientIP dan userAgent diisi handler dari permintaan HTTP.
+	clientIP, userAgent string
 }
 
 type BuktiRequest struct {

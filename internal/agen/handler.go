@@ -29,6 +29,8 @@ type Handler struct {
 
 	nikGagalAkun *shared.WindowLimiter
 	nikGagalIP   *shared.WindowLimiter
+
+	funnelIP *shared.WindowLimiter
 }
 
 // Batas percobaan NIK bentrok saat ajukan agen (galatnya membedakan NIK jamaah dari NIK lain).
@@ -48,6 +50,8 @@ func NewHandler(repo *Repository) *Handler {
 
 		nikGagalAkun: shared.NewWindowLimiter(nikGagalPerAkunSehari, 24*time.Hour),
 		nikGagalIP:   shared.NewWindowLimiter(nikGagalPerIPSehari, 24*time.Hour),
+
+		funnelIP: shared.NewWindowLimiter(funnelPerIPPerJam, time.Hour),
 	}
 }
 
@@ -172,6 +176,7 @@ func (h *Handler) Ajukan(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi besok.")
 		return
 	}
+	req.clientIP, req.userAgent = kunciIP, r.UserAgent()
 	err := h.repo.Ajukan(r.Context(), akunID, req)
 	if !errors.Is(err, ErrNIKAgenTidakBisaDipakai) {
 		// Hanya NIK bentrok yang dihitung.

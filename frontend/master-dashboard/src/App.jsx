@@ -10,6 +10,7 @@ import DashboardHome from './pages/DashboardHome';
 import BrandDashboardPage from './pages/BrandDashboardPage';
 import KelolaAgenPage from './pages/KelolaAgenPage';
 import HalamanAgenPage from './pages/HalamanAgenPage';
+import FunnelAgenPage from './pages/FunnelAgenPage';
 import KelolaKomisiPage from './pages/KelolaKomisiPage';
 import KelolaJamaahPage from './pages/KelolaJamaahPage';
 import PengumumanPage from './pages/PengumumanPage';
@@ -130,6 +131,7 @@ function AppRoutes() {
           <Route path="/jamaah/perubahan" element={<RequireAccess perm="jamaah.perubahan.approve"><KelolaJamaahPage tab="persetujuan" showBrandColumn={showBrandColumn} /></RequireAccess>} />
           <Route path="/agen/pengajuan" element={<RequireAccess perm="agen.approve"><KelolaAgenPage tab="pengajuan" showBrandColumn={showBrandColumn} /></RequireAccess>} />
           <Route path="/agen" element={<RequireAccess perm="agen.view"><KelolaAgenPage tab="semua" showBrandColumn={showBrandColumn} /></RequireAccess>} />
+          <Route path="/agen/funnel" element={<RequireAccess perm="agen.view"><FunnelAgenPage showBrandColumn={showBrandColumn} /></RequireAccess>} />
           <Route path="/agen/komisi" element={<RequireAccess perm="komisi.view"><KelolaKomisiPage tab="riwayat" showBrandColumn={showBrandColumn} /></RequireAccess>} />
           <Route path="/agen/:id" element={<RequireAccess perm="agen.view"><HalamanAgenPage showBrandColumn={showBrandColumn} /></RequireAccess>} />
 

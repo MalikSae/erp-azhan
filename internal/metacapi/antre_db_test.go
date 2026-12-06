@@ -73,10 +73,10 @@ func TestAntreanLeadPurchase(t *testing.T) {
 	}
 	aktifkanBrand(t, tx, s.brand, true)
 
-	// Tanpa persetujuan: tidak ada event maupun atribusi.
-	AntrekanLead(ctx, tx, s.booking, &Atribusi{Persetujuan: false, Sumber: "web"}, "203.0.113.5", "node", now)
-	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_atribusi WHERE booking_id = ?`, s.booking); n != 0 {
-		t.Fatalf("tanpa persetujuan: %d atribusi", n)
+	// Persetujuan bukan syarat lagi (keputusan 2026-12-06): atribusi tanpa persetujuan tetap tercatat.
+	AntrekanLead(ctx, tx, s.booking, &Atribusi{Persetujuan: false, Sumber: "web", FBP: "fb.1.1700000000.42", UserAgent: "Mozilla/5.0 Uji", URL: "https://hana.contoh.id/paket/umroh/a"}, "203.0.113.5", "node", now)
+	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_atribusi WHERE booking_id = ? AND persetujuan_pemasaran = 0`, s.booking); n != 1 {
+		t.Fatalf("tanpa persetujuan: %d atribusi, mau 1", n)
 	}
 
 	AntrekanLead(ctx, tx, s.booking, setuju, "203.0.113.5", "node", now)
