@@ -131,7 +131,7 @@ func rentangPeriode(periode string, now time.Time) (string, string, error) {
 // nomor. Tampil maksimal 10 baris pertama ditambah baris agen sendiri; nama tanpa kode referral.
 func peringkatPortalAgen(ctx context.Context, q querier, akunID int64, periode string, now time.Time) (*PeringkatPortal, error) {
 	if periode == "" {
-		periode = "bulan"
+		periode = "tahun" // keputusan pemilik 2026-12-06: peringkat dihitung per tahun (kolam reward tahunan)
 	}
 	dari, sampai, err := rentangPeriode(periode, now)
 	if err != nil {
