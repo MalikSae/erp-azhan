@@ -314,6 +314,7 @@ func main() {
 		r.Use(customerHandler.RequireCustomer)
 		r.Get("/", agenHandler.GetStatus)
 		r.Post("/pengajuan", agenHandler.Ajukan)
+		r.Put("/data-diri", agenHandler.IsiDataDiri)
 		r.Post("/pembayaran/bukti", agenHandler.UploadBukti)
 		r.Group(func(r chi.Router) {
 			r.Use(agenHandler.RequireAgenAktif)

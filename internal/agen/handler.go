@@ -116,20 +116,10 @@ func (h *Handler) Ajukan(w http.ResponseWriter, r *http.Request) {
 	req.Domisili = strings.TrimSpace(req.Domisili)
 	req.NIK = strings.TrimSpace(req.NIK)
 
-	// Akun tertaut ke jamaah memakai NIK jamaahnya (isian diabaikan, app tidak mengirim NIK); akun lain wajib mengisi.
+	// NIK, jenis kelamin, dan tanggal lahir boleh kosong saat mengajukan; dilengkapi lewat PUT /data-diri.
+	// Akun tertaut ke jamaah memakai NIK jamaahnya (isian diabaikan).
 	akunID := identity.GetCustomerAccountID(r.Context())
-	if req.NIK == "" {
-		// Tanpa NIK: hanya akun tertaut yang boleh.
-		tertaut, err := h.akunTertaut(r.Context(), akunID)
-		if err != nil {
-			handleError(w, err)
-			return
-		}
-		if !tertaut {
-			shared.WriteError(w, http.StatusBadRequest, ErrNIKAgenTidakValid.Error())
-			return
-		}
-	} else if !nikAgenPattern.MatchString(req.NIK) {
+	if req.NIK != "" && !nikAgenPattern.MatchString(req.NIK) {
 		shared.WriteError(w, http.StatusBadRequest, ErrNIKAgenTidakValid.Error())
 		return
 	}
@@ -137,7 +127,7 @@ func (h *Handler) Ajukan(w http.ResponseWriter, r *http.Request) {
 		shared.WriteError(w, http.StatusBadRequest, "Domisili wajib diisi (2–100 karakter).")
 		return
 	}
-	if msg := validasiBiodataAgen(&req, time.Now()); msg != "" {
+	if msg := validasiBiodata(&req.JenisKelamin, &req.TanggalLahir, time.Now(), false); msg != "" {
 		shared.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -387,7 +377,8 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		shared.WriteError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrTidakAdaPengajuan), errors.Is(err, ErrAksiTidakValid), errors.Is(err, ErrCatatanWajib),
-		errors.Is(err, ErrNIKAgenTidakValid), errors.Is(err, ErrNIKAgenTidakBisaDipakai), errors.Is(err, ErrMoUWajib):
+		errors.Is(err, ErrNIKAgenTidakValid), errors.Is(err, ErrNIKAgenTidakBisaDipakai), errors.Is(err, ErrMoUWajib),
+		errors.Is(err, ErrNIKSudahTercatat), errors.Is(err, ErrDataDiriBelumLengkap):
 		shared.WriteError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrStatusTidakValid), errors.Is(err, ErrAlasanStatusWajib):
 		shared.WriteError(w, http.StatusBadRequest, err.Error())

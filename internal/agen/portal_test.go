@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,11 +125,13 @@ func TestPortalAgenAksesHanyaAgenAktif(t *testing.T) {
 		})
 		r.Get("/", h.GetStatus)
 		r.Post("/pengajuan", h.Ajukan)
+		r.Put("/data-diri", h.IsiDataDiri)
 		r.Group(func(r chi.Router) {
 			r.Use(h.RequireAgenAktif)
 			r.Get("/dashboard", h.Dashboard)
 			r.Get("/komisi", h.RiwayatKomisiPortal)
 			r.Get("/pencairan", h.GetPencairan)
+			r.Post("/pencairan", h.AjukanPencairan)
 		})
 		return r
 	}
@@ -136,6 +139,11 @@ func TestPortalAgenAksesHanyaAgenAktif(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router(akun).ServeHTTP(rec, httptest.NewRequest(method, path, bytes.NewBufferString(body)))
 		return rec
+	}
+
+	// Pencairan menunggu data diri lengkap.
+	if rec := do(aktif, "POST", "/pencairan", `{"nominal":100000}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "Lengkapi data diri agen.") {
+		t.Fatalf("pencairan tanpa data diri = %d %s, want 400 Lengkapi data diri agen.", rec.Code, rec.Body)
 	}
 
 	for _, c := range []struct {
@@ -153,19 +161,18 @@ func TestPortalAgenAksesHanyaAgenAktif(t *testing.T) {
 		}
 	}
 
-	// Pengajuan tidak lagi meminta foto: tanpa NIK 16 digit tetap ditolak, foto bukan syarat.
-	body, _ := json.Marshal(map[string]any{"domisili": "Bekasi", "setuju_syarat_ketentuan": true})
-	if rec := do(biasa, "POST", "/pengajuan", string(body)); rec.Code != 400 {
-		t.Fatalf("ajukan tanpa NIK = %d %s, want 400", rec.Code, rec.Body)
+	// Data diri belum bisa dilengkapi sebelum mengajukan.
+	dataDiri, _ := json.Marshal(map[string]any{"nik": "9999999999990601", "jenis_kelamin": "P", "tanggal_lahir": "1990-05-12"})
+	if rec := do(biasa, "PUT", "/data-diri", string(dataDiri)); rec.Code != 400 {
+		t.Fatalf("data diri sebelum mengajukan = %d %s, want 400", rec.Code, rec.Body)
 	}
 
-	// Jenis kelamin dan tanggal lahir wajib; pendaftar di bawah 17 tahun ditolak.
+	// Isian yang terisi tetap diperiksa: NIK salah dan usia di bawah 17 tahun ditolak.
 	for nama, extra := range map[string]map[string]any{
-		"tanpa jenis kelamin": {"tanggal_lahir": "1990-05-12"},
-		"tanpa tanggal lahir": {"jenis_kelamin": "L"},
-		"di bawah 17 tahun":   {"jenis_kelamin": "L", "tanggal_lahir": "2020-01-01"},
+		"NIK pendek":        {"nik": "123"},
+		"di bawah 17 tahun": {"jenis_kelamin": "L", "tanggal_lahir": "2020-01-01"},
 	} {
-		m := map[string]any{"nik": "9999999999990601", "domisili": "Bekasi", "setuju_syarat_ketentuan": true}
+		m := map[string]any{"domisili": "Bekasi", "setuju_syarat_ketentuan": true}
 		for k, v := range extra {
 			m[k] = v
 		}
@@ -173,5 +180,43 @@ func TestPortalAgenAksesHanyaAgenAktif(t *testing.T) {
 		if rec := do(biasa, "POST", "/pengajuan", string(b)); rec.Code != 400 {
 			t.Fatalf("ajukan %s = %d %s, want 400", nama, rec.Code, rec.Body)
 		}
+	}
+
+	// NIK, jenis kelamin, dan tanggal lahir boleh kosong saat mengajukan.
+	body, _ := json.Marshal(map[string]any{"domisili": "Bekasi", "setuju_syarat_ketentuan": true})
+	rec := do(biasa, "POST", "/pengajuan", string(body))
+	if rec.Code != 200 {
+		t.Fatalf("ajukan tanpa data diri = %d %s, want 200", rec.Code, rec.Body)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM pembayaran_pendaftaran_agen WHERE akun_id=?`, biasa) })
+	var st StatusPortal
+	must(t, "status", json.Unmarshal(rec.Body.Bytes(), &st))
+	if st.StatusAgen != "pengajuan" || st.DataDiriLengkap || st.NIKMasked != "" {
+		t.Fatalf("status setelah ajukan = %+v, want pengajuan dan data diri belum lengkap", st)
+	}
+
+	// Lengkapi data diri: wajib ketiganya; NIK hanya sekali.
+	tanpaTanggal, _ := json.Marshal(map[string]any{"nik": "9999999999990601", "jenis_kelamin": "P"})
+	if rec := do(biasa, "PUT", "/data-diri", string(tanpaTanggal)); rec.Code != 400 {
+		t.Fatalf("data diri tanpa tanggal lahir = %d %s, want 400", rec.Code, rec.Body)
+	}
+	rec = do(biasa, "PUT", "/data-diri", string(dataDiri))
+	if rec.Code != 200 {
+		t.Fatalf("data diri = %d %s, want 200", rec.Code, rec.Body)
+	}
+	st = StatusPortal{}
+	must(t, "status", json.Unmarshal(rec.Body.Bytes(), &st))
+	if !st.DataDiriLengkap || st.NIKMasked != "••••••••••••0601" || st.JenisKelamin == nil || *st.JenisKelamin != "P" ||
+		st.TanggalLahir == nil || *st.TanggalLahir != "1990-05-12" {
+		t.Fatalf("status setelah data diri = %+v", st)
+	}
+	lain, _ := json.Marshal(map[string]any{"nik": "9999999999990602", "jenis_kelamin": "P", "tanggal_lahir": "1990-05-12"})
+	if rec := do(biasa, "PUT", "/data-diri", string(lain)); rec.Code != 400 || !strings.Contains(rec.Body.String(), "sudah tercatat") {
+		t.Fatalf("ganti NIK = %d %s, want 400 sudah tercatat", rec.Code, rec.Body)
+	}
+	// NIK yang sama (atau kosong) boleh: hanya jenis kelamin dan tanggal lahir yang diperbarui.
+	ubah, _ := json.Marshal(map[string]any{"jenis_kelamin": "L", "tanggal_lahir": "1991-01-02"})
+	if rec := do(biasa, "PUT", "/data-diri", string(ubah)); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"1991-01-02"`) {
+		t.Fatalf("ubah biodata = %d %s, want 200", rec.Code, rec.Body)
 	}
 }

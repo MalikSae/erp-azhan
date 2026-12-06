@@ -55,6 +55,13 @@ func (h *Handler) AjukanPencairan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	agenID := identity.GetCustomerAccountID(r.Context())
+	if ok, err := dataDiriLengkap(r.Context(), h.repo.db, agenID); err != nil || !ok {
+		if err == nil {
+			err = ErrDataDiriBelumLengkap
+		}
+		handleError(w, err)
+		return
+	}
 	id, err := h.repo.AjukanPencairan(r.Context(), agenID, req)
 	if err != nil {
 		handlePencairanKaitanError(w, err)
