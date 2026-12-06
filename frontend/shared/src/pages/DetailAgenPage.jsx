@@ -178,8 +178,8 @@ export default function DetailAgenPage({ showBrandColumn = false, atas = null, c
 
       {/* e. Ringkasan komisi & saldo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <StatTile icon={Wallet} variant="success" value={money(agen.saldo.saldo_tersedia)} label="Dapat Dicairkan" hint="Setelah dikurangi pencairan" />
-        <StatTile icon={Clock3} variant="warning" value={money(agen.saldo.saldo_tertahan)} label="Tertahan" hint={`Hingga H+${HARI_TAHAN_KOMISI} keberangkatan`} />
+        <StatTile icon={Wallet} variant="success" value={money(agen.saldo.saldo_tersedia)} label="Saldo Tersedia" />
+        <StatTile icon={Clock3} variant="warning" value={money(agen.saldo.saldo_tertahan)} label="Komisi Tertahan" hint={`Hingga H+${HARI_TAHAN_KOMISI} keberangkatan`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

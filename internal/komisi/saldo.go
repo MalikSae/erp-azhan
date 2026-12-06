@@ -20,8 +20,11 @@ type Saldo struct {
 	Tersedia float64 `json:"saldo_tersedia"`
 	// Tertahan: komisi aktif (tanpa cashback) yang belum melewati batas hari itu.
 	Tertahan float64 `json:"saldo_tertahan"`
-	// Total: Tersedia + Tertahan ("Total komisi" di web dan app).
+	// Total: Tersedia + Tertahan, saldo yang masih dipegang agen (setelah dikurangi pencairan).
 	Total float64 `json:"saldo_total"`
+	// TotalPeraihan: seluruh komisi aktif yang pernah diraih (tanpa cashback), termasuk yang sudah dicairkan, ditambah
+	// komisi pesanan layanan yang tidak batal. Inilah "Total komisi" di dompet web dan app (koreksi pemilik 2026-12-06).
+	TotalPeraihan float64 `json:"total_peraihan"`
 	// KreditCashback: cashback yang belum dipakai. Tidak bisa dicairkan,
 	// hanya untuk potongan booking berikutnya.
 	KreditCashback float64 `json:"kredit_cashback"`
@@ -75,6 +78,7 @@ func HitungSaldo(ctx context.Context, q RowQuerier, akunID int64) (Saldo, error)
 		KreditCashback: cashback - cashbackDipakai,
 	}
 	s.Total = s.Tersedia + s.Tertahan
+	s.TotalPeraihan = tersediaKotor + tertahan + layananTersedia + layananTertahan
 	return s, nil
 }
 

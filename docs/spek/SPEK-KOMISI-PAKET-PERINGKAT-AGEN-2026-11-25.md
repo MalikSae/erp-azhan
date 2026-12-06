@@ -35,7 +35,7 @@ Admin punya peringkat agen (`peringkatAgen`, kartu 10 agen terbaik); agen tidak 
 ### Keputusan
 - Tampil: **10 baris pertama + baris sendiri**. Bila baris sendiri di luar 10 baris pertama dan nomornya lebih besar dari nomor baris terakhir, diberi pemisah "···". Tanpa tetangga di atas/bawah agen.
 - Ukuran: **pax closing** (sama dengan admin: jamaah lunas dari komisi langsung + repeat order, komisi aktif, paket berkomisi 0 tidak terhitung).
-- Periode: pilihan **Bulan ini** dan **Tahun ini** (WIB, berdasarkan tanggal komisi tercatat). Bawaan Bulan ini.
+- Periode: pilihan **Bulan ini** dan **Tahun ini** (WIB, berdasarkan tanggal komisi tercatat). Bawaan Bulan ini. **Diganti 2026-12-06 (pemilik): peringkat hanya Tahun ini, pilihan periode dihapus di web dan app; API tetap menerima `bulan`, bawaan `tahun`.**
 - **Peringkat bersama** (keputusan 2026-11-25, grilling skala): pax sama = nomor sama, nomor berikutnya melompat (1, 2, 2, 4). Komisi lebih besar lalu nama hanya mengatur urutan tampil. Nilai komisi tidak ditampilkan.
 - Lingkup: brand agen sendiri. "dari N agen" = agen aktif dengan minimal 1 pax di periode itu.
 - Angka memakai titik ribuan ("#1.248 dari 2.140 agen").

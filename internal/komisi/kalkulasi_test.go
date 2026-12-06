@@ -291,8 +291,8 @@ func TestSaldoTersediaTertahanDanCashback(t *testing.T) {
 	}
 	// Jadwal kini di masa depan: komisi langsung (1.000.000) tersedia sejak tercatat (ADR 0008), repeat order
 	// (500.000) tertahan sampai H+3 berangkat.
-	if s.Tersedia != 1_000_000 || s.Tertahan != 500_000 {
-		t.Fatalf("berangkat masa depan: %+v, want tersedia 1000000 tertahan 500000", s)
+	if s.Tersedia != 1_000_000 || s.Tertahan != 500_000 || s.TotalPeraihan != 1_500_000 {
+		t.Fatalf("berangkat masa depan: %+v, want tersedia 1000000 tertahan 500000 peraihan 1500000", s)
 	}
 
 	// Setelah berangkat: tersedia, dikurangi pencairan pending & disetujui.
@@ -305,10 +305,14 @@ func TestSaldoTersediaTertahanDanCashback(t *testing.T) {
 	if s.Tersedia != 500_000 || s.Tertahan != 0 || s.KreditCashback != 0 {
 		t.Fatalf("setelah berangkat: %+v, want tersedia 500000 (1.5jt - 500rb disetujui - 500rb pending)", s)
 	}
+	// Total peraihan tidak berkurang oleh pencairan; saldo_total berkurang.
+	if s.TotalPeraihan != 1_500_000 || s.Total != 500_000 {
+		t.Fatalf("peraihan setelah pencairan: %+v, want peraihan 1500000 dan saldo total 500000", s)
+	}
 
 	// Cashback milik akun pemesan: tidak masuk saldo pencairan, berkurang saat dipakai.
 	s, _ = komisi.HitungSaldo(ctx, tx, pemesan)
-	if s.Tersedia != 0 || s.KreditCashback != 500_000 {
+	if s.Tersedia != 0 || s.KreditCashback != 500_000 || s.TotalPeraihan != 0 {
 		t.Fatalf("cashback pemesan: %+v, want kredit 500000 dan tersedia 0", s)
 	}
 	testdb.Exec(t, tx, `INSERT INTO pemakaian_cashback (brand_id, akun_id, booking_id, nominal, dipakai_oleh)
