@@ -37,6 +37,7 @@ import (
 	"erp-azhan/api/internal/identity"
 	"erp-azhan/api/internal/itinerary"
 	"erp-azhan/api/internal/jamaah"
+	"erp-azhan/api/internal/landingpage"
 	"erp-azhan/api/internal/layanan"
 	"erp-azhan/api/internal/mailer"
 	"erp-azhan/api/internal/manasik"
@@ -230,6 +231,7 @@ func main() {
 	tabunganHandler := tabungan.NewHandler(db)
 	haramainHandler := haramain.NewHandler(db)
 	layananHandler := layanan.NewHandler(db)
+	landingPageHandler := landingpage.NewHandler(db)
 	topbarHandler := topbar.NewHandler(db)
 	customerOrders := customer.NewOrders(db, bookingRepo, paymentRepo)
 
@@ -261,6 +263,11 @@ func main() {
 	publicV1.Get("/api/public/v1/promosi", bannerHandler.Promosi)
 	publicV1.Get("/api/public/v1/layanan", layananHandler.Katalog)
 	publicV1.Get("/api/public/v1/layanan/{slug}", layananHandler.DetailPublik)
+	// Landing Page (web /landing/{slug}); default menggantikan /jadi-agen.
+	publicV1.Get("/api/public/v1/landing-page/{slug}", landingPageHandler.Publik)
+	publicV1.Get("/api/public/v1/landing-page-default", landingPageHandler.Default)
+	// Event Meta CAPI dari halaman landing (PageView, klik tombol), dipanggil server web; dibatasi per IP.
+	r.With(requireDB(db)).Post("/api/public/landing-page/event", landingPageHandler.Event)
 	// Ulasan Google per brand (tersimpan dari SerpApi, diperbarui admin): ringkasan + 10 terbaru, dan semua per 20.
 	publicV1.Get("/api/public/v1/ulasan-google", ulasanGoogleHandler.Publik)
 	publicV1.Get("/api/public/v1/ulasan-google/semua", ulasanGoogleHandler.Semua)
@@ -662,6 +669,15 @@ func main() {
 			r.Put("/{id}/selesai", layananHandler.Selesaikan)
 			r.Put("/{id}/batal", layananHandler.BatalAdmin)
 			r.Put("/{id}/catatan", layananHandler.UbahCatatan)
+		})
+		r.Route("/landing-page", func(r chi.Router) {
+			r.Use(identity.RequirePermission("landingpage.manage"))
+			r.Get("/", landingPageHandler.Daftar)
+			r.Post("/", landingPageHandler.Buat)
+			r.Get("/agen", landingPageHandler.CariAgen)
+			r.Get("/{id}", landingPageHandler.Detail)
+			r.Put("/{id}", landingPageHandler.Ubah)
+			r.Delete("/{id}", landingPageHandler.Hapus)
 		})
 		r.Route("/banner-promosi", func(r chi.Router) {
 			r.Use(identity.RequirePermission("banner.manage"))

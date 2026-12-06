@@ -28,7 +28,7 @@ var lebarVarian = map[int]struct{}{400: {}, 600: {}, 800: {}, 1200: {}}
 
 // Hanya foto dan poster; logo sudah kecil.
 var kategoriVarian = map[string]struct{}{
-	"schedule-brosur": {}, "banner-promosi": {}, "haramain": {}, "ulasan-haramain": {}, "hotel-photos": {}, "layanan": {},
+	"schedule-brosur": {}, "banner-promosi": {}, "haramain": {}, "ulasan-haramain": {}, "hotel-photos": {}, "layanan": {}, "landing-page": {},
 }
 
 const (

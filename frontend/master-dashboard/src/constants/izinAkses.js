@@ -23,6 +23,7 @@ export const BARIS_IZIN = [
   { id: 'brand', label: 'Brand', lihat: ['brand.view'], kelola: [], brand: { lihat: false, kelola: false } },
   { id: 'pengumuman', label: 'Pengumuman', lihat: [], kelola: ['pengumuman.manage'], brand: { lihat: false, kelola: true } },
   { id: 'banner', label: 'Banner promosi', lihat: [], kelola: ['banner.manage'], brand: { lihat: false, kelola: true } },
+  { id: 'landingpage', label: 'Landing page', lihat: [], kelola: ['landingpage.manage'], brand: { lihat: false, kelola: true } },
   { id: 'layanan', label: 'Layanan', lihat: [], kelola: ['layanan.manage'], brand: { lihat: false, kelola: true } },
   { id: 'konten', label: 'Konten web', lihat: ['cms.view'], kelola: ['cms.edit', 'cms.blog.write'], brand: { lihat: false, kelola: false } },
   { id: 'haramain', label: 'Jelajah Haramain', lihat: [], kelola: ['haramain.manage'], brand: { lihat: false, kelola: false } },
@@ -58,7 +59,7 @@ export const TEMPLAT_AKSES = [
       'masterdata.view',
       'perlengkapan.view', 'perlengkapan.edit',
       'bankaccount.view',
-      'pengumuman.manage', 'banner.manage', 'layanan.manage',
+      'pengumuman.manage', 'banner.manage', 'landingpage.manage', 'layanan.manage',
       'payment.verify', 'agen.approve', 'jamaah.perubahan.approve',
     ],
   },
@@ -78,7 +79,7 @@ export const TEMPLAT_AKSES = [
     id: 'konten',
     label: 'Konten',
     brand: false,
-    kode: ['cms.view', 'cms.edit', 'cms.blog.write', 'pengumuman.manage', 'banner.manage', 'haramain.manage'],
+    kode: ['cms.view', 'cms.edit', 'cms.blog.write', 'pengumuman.manage', 'banner.manage', 'landingpage.manage', 'haramain.manage'],
   },
 ];
 

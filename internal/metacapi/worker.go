@@ -67,35 +67,57 @@ func KirimAntrean(ctx context.Context, db dbq, now time.Time) error {
 	if _, err := db.ExecContext(ctx, `UPDATE meta_capi_event SET status = 'kedaluwarsa' WHERE status = 'antre' AND event_time < ?`, now.Add(-umurMaksEvent+time.Hour)); err != nil {
 		return err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT DISTINCT brand_id FROM meta_capi_event WHERE status = 'antre' AND coba_lagi_at <= ?`, now)
+	brands, err := idAntre(ctx, db, `SELECT DISTINCT brand_id FROM meta_capi_event WHERE status = 'antre' AND coba_lagi_at <= ? AND landing_page_id IS NULL`, now)
 	if err != nil {
 		return err
 	}
-	var brands []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		brands = append(brands, id)
-	}
-	rows.Close()
 	for _, b := range brands {
-		if err := kirimBrand(ctx, db, b, now); err != nil {
+		k, err := bacaKonfig(ctx, db, b)
+		if err == nil {
+			err = kirimKelompok(ctx, db, `brand_id = ? AND landing_page_id IS NULL`, b, k.Aktif, k.PixelID, k.tokenEnc, now)
+		}
+		if err != nil {
 			log.Printf("[ERROR] metacapi brand %d: %v", b, err)
+		}
+	}
+	// Pixel landing page: satu permintaan per pixel, dengan Pixel ID dan token pixel itu.
+	pixel, err := idAntre(ctx, db, `SELECT DISTINCT landing_pixel_id FROM meta_capi_event WHERE status = 'antre' AND coba_lagi_at <= ? AND landing_pixel_id IS NOT NULL`, now)
+	if err != nil {
+		return err
+	}
+	for _, px := range pixel {
+		pixelID, enc, err := bacaKonfigPixel(ctx, db, px)
+		if err == nil {
+			err = kirimKelompok(ctx, db, `landing_pixel_id = ?`, px, true, pixelID, enc, now)
+		}
+		if err != nil {
+			log.Printf("[ERROR] metacapi pixel landing page %d: %v", px, err)
 		}
 	}
 	return nil
 }
 
-func kirimBrand(ctx context.Context, db dbq, brandID int64, now time.Time) error {
-	k, err := bacaKonfig(ctx, db, brandID)
+func idAntre(ctx context.Context, db dbq, query string, now time.Time) ([]int64, error) {
+	rows, err := db.QueryContext(ctx, query, now)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// kirimKelompok mengirim antrean satu dataset (brand atau pixel landing page) dalam satu permintaan.
+func kirimKelompok(ctx context.Context, db dbq, saring string, id int64, aktif bool, pixelID string, tokenEnc []byte, now time.Time) error {
 	rows, err := db.QueryContext(ctx, `SELECT id, percobaan, event_time, payload FROM meta_capi_event
-		WHERE brand_id = ? AND status = 'antre' AND coba_lagi_at <= ? ORDER BY id LIMIT ?`, brandID, now, batasKelompok)
+		WHERE `+saring+` AND status = 'antre' AND coba_lagi_at <= ? ORDER BY id LIMIT ?`, id, now, batasKelompok)
 	if err != nil {
 		return err
 	}
@@ -116,10 +138,10 @@ func kirimBrand(ctx context.Context, db dbq, brandID int64, now time.Time) error
 	}
 	// Konfigurasi dimatikan atau tidak lengkap setelah event diantrekan: event ditahan sampai diaktifkan lagi
 	// (atau kedaluwarsa setelah 7 hari).
-	if !k.Aktif || k.PixelID == "" || len(k.tokenEnc) == 0 {
+	if !aktif || pixelID == "" || len(tokenEnc) == 0 {
 		return nil
 	}
-	token, err := dekripsi(k.tokenEnc)
+	token, err := dekripsi(tokenEnc)
 	if err != nil {
 		return tandai(ctx, db, daftar, now, &galatMeta{Pesan: "token tidak bisa dibuka: " + err.Error()})
 	}
@@ -127,7 +149,7 @@ func kirimBrand(ctx context.Context, db dbq, brandID int64, now time.Time) error
 	for i, a := range daftar {
 		data[i] = a.payload
 	}
-	_, errKirim := kirim(ctx, k.PixelID, token, data, testCodeEnv())
+	_, errKirim := kirim(ctx, pixelID, token, data, testCodeEnv())
 	return tandai(ctx, db, daftar, now, errKirim)
 }
 

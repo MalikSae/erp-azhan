@@ -22,6 +22,7 @@ import {
   Sparkles,
   BookOpen,
   GalleryHorizontal,
+  PanelTop,
   Landmark,
   ShoppingBag,
   ReceiptText,
@@ -157,6 +158,7 @@ const Sidebar = ({ isOpen, closeDrawer }) => {
       items: [
         { name: 'Pengumuman', path: '/pengumuman', icon: Megaphone, perm: 'pengumuman.manage' },
         { name: 'Banner Promosi', path: '/banner-promosi', icon: GalleryHorizontal, perm: 'banner.manage' },
+        { name: 'Landing Page', path: '/landing-page', icon: PanelTop, perm: 'landingpage.manage' },
         { name: 'Jelajah Haramain', path: '/haramain', icon: Landmark, perm: 'haramain.manage' },
       ],
     },

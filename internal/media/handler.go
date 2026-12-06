@@ -102,6 +102,7 @@ var adminUploadCategoryPerms = map[string][]string{
 	"banner-promosi":  {"banner.manage"},
 	"haramain":        {"haramain.manage"},
 	"layanan":         {"layanan.manage"},
+	"landing-page":    {"landingpage.manage"},
 	"layanan-hasil":   {"layanan.manage"},
 }
 
@@ -138,6 +139,7 @@ var publicCategories = map[string]struct{}{
 	"haramain":        {},
 	"ulasan-haramain": {},
 	"layanan":         {},
+	"landing-page":    {},
 }
 
 var protectedCategories = map[string]struct{}{
