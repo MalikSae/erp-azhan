@@ -28,6 +28,7 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 
 ### K1 Saldo dan tanggal cair
 - ERP: `dashboard` dan `pencairan` menambah `saldo_total` (= tersedia + tertahan, saldo setelah pencairan) dan `total_peraihan` (seluruh komisi aktif yang pernah diraih tanpa cashback, termasuk yang sudah dicairkan, ditambah komisi pesanan layanan yang tidak batal).
+- Kotak kiri dompet berlabel **"Saldo tersedia"** (bukan "Siap dicairkan"; keputusan pemilik 2026-12-06), kanan "Komisi tertahan".
 - **"Total komisi" di dompet = `total_peraihan`**, bukan saldo (koreksi pemilik 2026-12-06). Siap dicairkan + Komisi tertahan tidak harus sama dengan Total komisi; selisihnya adalah yang sudah dicairkan.
 - ERP: `GET /komisi` menerima `status=tertahan|tersedia|batal` (default: tertahan + tersedia).
 - Web + app: kartu **Komisi tertahan** jadi tautan ke Komisi dengan filter Tertahan, berpanah seperti Siap dicairkan.
@@ -35,7 +36,7 @@ Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **mena
 
 ### K2 Perkiraan masuk
 - ERP: `GET /dashboard` menambah `perkiraan_cair {bulan_ini, bulan_depan}` (tanpa endpoint terpisah, supaya kartu tidak butuh panggilan baru): jumlah komisi tertahan aktif (tanpa cashback) yang `tersedia_mulai` jatuh di bulan itu (tanggal database, WIB). Hanya komisi yang sudah tercatat (pasti), bukan potensi. Komisi pesanan layanan tidak ikut karena tanggal selesainya belum diketahui.
-- Web + app: satu baris di bawah kartu dompet: "Cair bulan ini Rp… · Bulan depan Rp…". Disembunyikan bila keduanya 0.
+- ~~Web + app: satu baris di bawah kartu dompet "Cair bulan ini Rp… · Bulan depan Rp…".~~ **Dihapus** (keputusan pemilik 2026-12-06): baris ini tidak ditampilkan di web maupun app. Field `perkiraan_cair` tetap dikirim ERP.
 
 ### K3 Daftar komisi per jamaah
 - ERP: baris `GET /komisi` menambah `paket_nama`; baris batal dikirim bila `status=batal` (dengan `sebab_batal`).
