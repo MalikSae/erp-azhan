@@ -20,6 +20,8 @@ type Saldo struct {
 	Tersedia float64 `json:"saldo_tersedia"`
 	// Tertahan: komisi aktif (tanpa cashback) yang belum melewati batas hari itu.
 	Tertahan float64 `json:"saldo_tertahan"`
+	// Total: Tersedia + Tertahan ("Total komisi" di web dan app).
+	Total float64 `json:"saldo_total"`
 	// KreditCashback: cashback yang belum dipakai. Tidak bisa dicairkan,
 	// hanya untuk potongan booking berikutnya.
 	KreditCashback float64 `json:"kredit_cashback"`
@@ -67,9 +69,39 @@ func HitungSaldo(ctx context.Context, q RowQuerier, akunID int64) (Saldo, error)
 	if err != nil {
 		return Saldo{}, fmt.Errorf("komisi: hitung saldo: %w", err)
 	}
-	return Saldo{
+	s := Saldo{
 		Tersedia:       tersediaKotor + layananTersedia - pencairan,
 		Tertahan:       tertahan + layananTertahan,
 		KreditCashback: cashback - cashbackDipakai,
-	}, nil
+	}
+	s.Total = s.Tersedia + s.Tertahan
+	return s, nil
+}
+
+// PerkiraanCair: komisi tertahan (tanpa cashback) menurut bulan tersedianya, tanggal database (WIB). Komisi
+// pesanan layanan tidak ikut: tanggal selesainya belum diketahui.
+type PerkiraanCair struct {
+	BulanIni   float64 `json:"bulan_ini"`
+	BulanDepan float64 `json:"bulan_depan"`
+}
+
+var qPerkiraanCair = `
+SELECT
+  COALESCE(SUM(CASE WHEN m.mulai <= LAST_DAY(CURRENT_DATE) THEN m.nominal END), 0),
+  COALESCE(SUM(CASE WHEN m.mulai > LAST_DAY(CURRENT_DATE) THEN m.nominal END), 0)
+FROM (
+  SELECT tk.nominal, ` + SQLTersediaMulai + ` AS mulai
+  FROM transaksi_komisi tk
+  JOIN bookings b ON b.id = tk.booking_id
+  JOIN schedules s ON s.id = b.schedule_id
+  WHERE tk.akun_penerima_id = ? AND tk.jenis <> '` + JenisCashback + `' AND tk.dibatalkan_at IS NULL
+) m
+WHERE m.mulai > CURRENT_DATE AND m.mulai <= LAST_DAY(CURRENT_DATE + INTERVAL 1 MONTH)`
+
+func HitungPerkiraanCair(ctx context.Context, q RowQuerier, akunID int64) (PerkiraanCair, error) {
+	var p PerkiraanCair
+	if err := q.QueryRowContext(ctx, qPerkiraanCair, akunID).Scan(&p.BulanIni, &p.BulanDepan); err != nil {
+		return p, fmt.Errorf("komisi: perkiraan cair akun %d: %w", akunID, err)
+	}
+	return p, nil
 }

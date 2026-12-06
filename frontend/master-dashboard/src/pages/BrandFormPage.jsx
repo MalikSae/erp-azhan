@@ -69,6 +69,7 @@ const initialFormData = {
   google_verification_code: '',
   biaya_pendaftaran_agen: '',
   no_wa_admin_travel: '',
+  pencairan_hari_proses: '',
   minimal_dp: String(TAHAP_AWAL.dp),
   minimal_booking_seat: String(TAHAP_AWAL.bookingSeat),
   batas_booking_seat_hari: String(TAHAP_AWAL.batasBookingSeat),
@@ -141,6 +142,7 @@ const BrandFormPage = () => {
             google_verification_code: data.google_verification_code || '',
             biaya_pendaftaran_agen: data.biaya_pendaftaran_agen ? String(data.biaya_pendaftaran_agen) : '',
             no_wa_admin_travel: data.no_wa_admin_travel || '',
+            pencairan_hari_proses: data.pencairan_hari_proses ? String(data.pencairan_hari_proses) : '',
             minimal_dp: data.minimal_dp ? String(data.minimal_dp) : '',
             minimal_booking_seat: String(data.minimal_booking_seat || TAHAP_AWAL.bookingSeat),
             batas_booking_seat_hari: String(data.batas_booking_seat_hari || TAHAP_AWAL.batasBookingSeat),
@@ -292,6 +294,10 @@ const BrandFormPage = () => {
       setFormErrors("Batas Booking Seat harus lebih awal dari batas pelunasan.");
       return;
     }
+    if (Number(formData.pencairan_hari_proses) > 30) {
+      setFormErrors("Lama proses pencairan harus antara 1 dan 30 hari.");
+      return;
+    }
     if ((Number(formData.minimal_booking_seat) || 0) <= (Number(formData.minimal_dp) || 0)) {
       setFormErrors("Booking Seat harus lebih besar dari DP.");
       return;
@@ -345,6 +351,7 @@ const BrandFormPage = () => {
         benefit_agen: formData.benefit_agen ? formData.benefit_agen.trim() : null,
         mou_agen: formData.mou_agen ? formData.mou_agen.trim() : null,
         no_wa_admin_travel: formData.no_wa_admin_travel ? formData.no_wa_admin_travel.trim() : null,
+        pencairan_hari_proses: Number(formData.pencairan_hari_proses) || null,
         // Wajib dikirim: backend menyimpan minimal_dp apa adanya, jadi field
         // yang tidak terkirim akan me-reset nilainya ke 0.
         minimal_dp: Number(String(formData.minimal_dp).replace(/\D/g, '')) || 0,
@@ -824,6 +831,18 @@ const BrandFormPage = () => {
                 program agen. Perubahan hanya berlaku untuk booking baru; booking yang sudah ada memakai nominal saat
                 booking dibuat.
               </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Lama proses pencairan (hari kerja)"
+                  name="pencairan_hari_proses"
+                  value={formData.pencairan_hari_proses}
+                  onChange={(e) => setFormData(prev => ({ ...prev, pencairan_hari_proses: e.target.value.replace(/\D/g, '').slice(0, 2) }))}
+                  placeholder="mis. 3"
+                  inputMode="numeric"
+                  className="!mb-0"
+                />
+              </div>
 
               <FileInput
                 label="Gambar Rekrutmen Agen (16:9)"

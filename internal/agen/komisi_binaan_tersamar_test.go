@@ -47,7 +47,7 @@ func TestKomisiPembinaanTersamarDiPortal(t *testing.T) {
 		}
 	}
 
-	mutasi, err := listMutasiAgen(ctx, tx, upline)
+	mutasi, err := listMutasiAgen(ctx, tx, upline, mutasiBawaan, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

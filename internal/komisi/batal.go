@@ -35,6 +35,27 @@ const (
 	SebabAturanBaru      = "penyesuaian_aturan" // migrasi 126
 )
 
+// LabelSebabBatal: sebab pembatalan dalam kata-kata agen (mutasi portal). Sebab tak dikenal = "Booking berubah".
+func LabelSebabBatal(sebab string) string {
+	switch sebab {
+	case SebabVoid:
+		return "Pembayaran dibatalkan"
+	case SebabStatusTurun:
+		return "Booking turun status"
+	case SebabDiskonDihapus:
+		return "Diskon dihapus"
+	case SebabGantiKamar:
+		return "Kamar diganti"
+	case SebabLayananDitambah:
+		return "Biaya tambahan masuk"
+	case SebabGantiKaitan:
+		return "Agen jamaah diganti"
+	case SebabAturanBaru:
+		return "Penyesuaian aturan"
+	}
+	return "Booking berubah"
+}
+
 type kunciSebabBatal struct{}
 
 // DenganSebabBatal menitipkan sebab pembatalan ke context, supaya pemanggil yang tahu penyebab turunnya

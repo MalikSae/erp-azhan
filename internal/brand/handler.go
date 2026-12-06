@@ -273,7 +273,7 @@ func (h *Handler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 	req.MetaDescription = sanitizeString(req.MetaDescription)
 	req.OgImageURL = sanitizeString(req.OgImageURL)
 	req.GoogleVerificationCode = sanitizeString(req.GoogleVerificationCode)
-	if !normalizeAgenSettings(w, &req.BiayaPendaftaranAgen, &req.NoWAAdminTravel) {
+	if !normalizeAgenSettings(w, &req.BiayaPendaftaranAgen, &req.NoWAAdminTravel, req.PencairanHariProses) {
 		return
 	}
 
@@ -445,7 +445,7 @@ func (h *Handler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
 	req.MetaDescription = sanitizeString(req.MetaDescription)
 	req.OgImageURL = sanitizeString(req.OgImageURL)
 	req.GoogleVerificationCode = sanitizeString(req.GoogleVerificationCode)
-	if !normalizeAgenSettings(w, &req.BiayaPendaftaranAgen, &req.NoWAAdminTravel) {
+	if !normalizeAgenSettings(w, &req.BiayaPendaftaranAgen, &req.NoWAAdminTravel, req.PencairanHariProses) {
 		return
 	}
 
@@ -663,6 +663,10 @@ func pertahankanNominalKosong(badan []byte, req *UpdateBrandRequest, lama *Brand
 	if _, dikirim := kunci["batas_booking_seat_hari"]; !dikirim {
 		req.BatasBookingSeatHari = lama.BatasBookingSeatHari
 	}
+	// Klien lama yang belum mengenal isian ini tidak menghapus nilainya.
+	if _, dikirim := kunci["pencairan_hari_proses"]; !dikirim {
+		req.PencairanHariProses = lama.PencairanHariProses
+	}
 	return nil
 }
 
@@ -705,7 +709,11 @@ func semuaRupiahBulat(nilai ...float64) bool {
 // normalizeAgenSettings memvalidasi pengaturan agen Syiar per brand
 // (agen-azhan.md 7.9). Nomor WA disimpan dalam format 62... agar langsung
 // bisa dipakai untuk tautan wa.me.
-func normalizeAgenSettings(w http.ResponseWriter, biaya *float64, noWA **string) bool {
+func normalizeAgenSettings(w http.ResponseWriter, biaya *float64, noWA **string, hariProses *int) bool {
+	if hariProses != nil && (*hariProses < 1 || *hariProses > maksHariProsesPencairan) {
+		shared.WriteError(w, http.StatusBadRequest, "Lama proses pencairan harus antara 1 dan 30 hari.")
+		return false
+	}
 	if *biaya < 0 {
 		shared.WriteError(w, http.StatusBadRequest, "Biaya pendaftaran agen tidak boleh kurang dari 0.")
 		return false
@@ -725,6 +733,9 @@ func normalizeAgenSettings(w http.ResponseWriter, biaya *float64, noWA **string)
 	}
 	return true
 }
+
+// maksHariProsesPencairan: batas atas lama proses pencairan komisi (hari kerja).
+const maksHariProsesPencairan = 30
 
 // Batas konten halaman Jadi Agen. MoU dan S&K bisa panjang, tetapi tetap dibatasi supaya badan permintaan wajar.
 const (

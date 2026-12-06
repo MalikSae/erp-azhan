@@ -47,6 +47,8 @@ type PencairanPortal struct {
 	AdaPending bool               `json:"ada_pending"`
 	Rekening   Rekening           `json:"rekening"` // tersimpan dari pengajuan sebelumnya
 	Riwayat    []PencairanRiwayat `json:"riwayat"`
+	// HariProses: lama proses pencairan brand agen (hari kerja); nil = tidak ditampilkan.
+	HariProses *int `json:"hari_proses"`
 }
 
 type PencairanRiwayat struct {
@@ -117,10 +119,16 @@ func getPencairanPortal(ctx context.Context, q querier, agenID int64) (*Pencaira
 	var p PencairanPortal
 	p.Minimal = MinimalPencairan
 	var bank, nomor, atas sql.NullString
+	var hari sql.NullInt64
 	if err := q.QueryRowContext(ctx,
-		`SELECT rekening_bank_agen, rekening_nomor_agen, rekening_atas_nama_agen FROM customer_accounts WHERE id = ?`, agenID).
-		Scan(&bank, &nomor, &atas); err != nil {
+		`SELECT a.rekening_bank_agen, a.rekening_nomor_agen, a.rekening_atas_nama_agen, br.pencairan_hari_proses
+		 FROM customer_accounts a LEFT JOIN brands br ON br.id = a.brand_id WHERE a.id = ?`, agenID).
+		Scan(&bank, &nomor, &atas, &hari); err != nil {
 		return nil, fmt.Errorf("agen: rekening agen: %w", err)
+	}
+	if hari.Valid {
+		h := int(hari.Int64)
+		p.HariProses = &h
 	}
 	p.Rekening = Rekening{Bank: bank.String, Nomor: nomor.String, AtasNama: atas.String}
 	var err error

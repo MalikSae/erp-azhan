@@ -37,6 +37,8 @@ const (
 	JenisJamaahReferral      = "jamaah_referral"
 	JenisJamaahAktivasi      = "jamaah_aktivasi"
 	JenisKomisiTersedia      = "komisi_tersedia"
+	JenisKomisiMasuk         = "komisi_masuk"
+	JenisPelunasanJamaah     = "pelunasan_jamaah"
 	JenisKomisiBatal         = "komisi_batal"
 	JenisPencairanDiproses   = "pencairan_diproses"
 	JenisPencairanDitolak    = "pencairan_ditolak"
