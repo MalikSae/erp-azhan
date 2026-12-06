@@ -27,7 +27,7 @@ const MAKS_PIXEL = 5;
 // Tujuan tombol landing page Rekrutmen Agen, tidak bisa diubah (sama dengan ERP landingpage.URLDaftarAgen).
 const URL_DAFTAR_AGEN = '/jadi-agen/daftar';
 const KOSONG = {
-  nama: '', slug: '', kategori: 'promo', status: 'draf', jadi_default: false,
+  nama: '', slug: '', kategori: 'promo', status: 'draf', jadi_default: false, kaitkan_agen: false,
   tombol: { teks: '', url: '', warna: '#FF6A00', warna_teks: '#FFFFFF', warna_latar: '#FFFFFF', sticky: false },
 };
 const valueOf = (v) => (v?.target ? v.target.value : v);
@@ -147,7 +147,7 @@ const LandingPageFormPage = () => {
       .then((l) => {
         if (batal) return;
         setForm({
-          nama: l.nama, slug: l.slug, kategori: l.kategori, status: l.status, jadi_default: l.jadi_default,
+          nama: l.nama, slug: l.slug, kategori: l.kategori, status: l.status, jadi_default: l.jadi_default, kaitkan_agen: Boolean(l.agen),
           tombol: l.tombol,
         });
         setSection(l.section || []);
@@ -200,7 +200,7 @@ const LandingPageFormPage = () => {
     const payload = {
       nama: form.nama, slug: form.slug, kategori: form.kategori, status: form.status,
       jadi_default: rekrutmen && form.jadi_default,
-      agen_akun_id: rekrutmen && !form.jadi_default && agen ? agen.id : null,
+      agen_akun_id: rekrutmen && form.kaitkan_agen && agen ? agen.id : null,
       tombol: rekrutmen ? { ...form.tombol, url: URL_DAFTAR_AGEN } : form.tombol,
       section,
       meta: {
@@ -293,15 +293,24 @@ const LandingPageFormPage = () => {
         <FormSection title="Kategori">
           <div className="space-y-4">
             <CustomDropdown value={form.kategori} onChange={ubah('kategori')} className="!mb-0" options={KATEGORI_LANDING} />
+            {/* Default adalah halaman pusat tanpa agen: mencentang satu melepas yang lain. */}
             {rekrutmen && (
-              <Checkbox
-                id="jadi_default"
-                label="Jadikan default"
-                checked={form.jadi_default}
-                onChange={(v) => setForm((f) => ({ ...f, jadi_default: v }))}
-              />
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                <Checkbox
+                  id="jadi_default"
+                  label="Jadikan default"
+                  checked={form.jadi_default}
+                  onChange={(v) => setForm((f) => ({ ...f, jadi_default: v, kaitkan_agen: v ? false : f.kaitkan_agen }))}
+                />
+                <Checkbox
+                  id="kaitkan_agen"
+                  label="Kaitkan agen"
+                  checked={form.kaitkan_agen}
+                  onChange={(v) => setForm((f) => ({ ...f, kaitkan_agen: v, jadi_default: v ? false : f.jadi_default }))}
+                />
+              </div>
             )}
-            {rekrutmen && !form.jadi_default && (
+            {rekrutmen && form.kaitkan_agen && (
               <div>
                 <Label htmlFor="cari_agen">Agen</Label>
                 <PilihAgen brandId={brandId} agen={agen} onPilih={setAgen} />
