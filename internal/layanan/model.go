@@ -1,22 +1,25 @@
 // Package layanan: produk Azhan selain paket umroh (visa, badal, city tour, dan sejenisnya) beserta pesanannya.
 // Format sengaja netral: satu harga, stok opsional, satu kolom catatan. Spek: docs/spek/SPEK-LAYANAN-2026-12-05.md,
 // skema: migrations/180_layanan.sql.
+//
+// model.go: tipe, konstanta, validasi, dan fungsi murni. repository.go: query dan transaksi. handler.go: HTTP.
 package layanan
 
 import (
-	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"image"
 	_ "image/jpeg" // dekoder header gambar layanan
 	_ "image/png"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"erp-azhan/api/internal/shared"
 
 	"github.com/go-sql-driver/mysql"
 	_ "golang.org/x/image/webp"
@@ -55,16 +58,10 @@ const (
 	MaksNama         = 150
 	MaksSlug         = 160
 	MaksInstruksi    = 255
-	MaksDeskripsi    = 5000
+	MaksDeskripsi    = 8000 // HTML tersimpan, tag ikut dihitung
 	MaksHarga        = 999_999_999_999
 	MaksStok         = 1_000_000
 )
-
-type querier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
 
 // Layanan: satu baris katalog.
 type Layanan struct {
@@ -132,7 +129,7 @@ func teksOpsional(p *string) *string {
 // validasi merapikan dan memeriksa isian, berurutan, berhenti di gate pertama yang gagal (tanpa berkas gambar).
 func (in *Input) validasi() error {
 	in.Nama = strings.TrimSpace(in.Nama)
-	in.Deskripsi = strings.TrimSpace(in.Deskripsi)
+	in.Deskripsi = shared.SanitasiHTML(in.Deskripsi) // HTML terbatas dari editor admin (tebal, miring, daftar)
 	in.GambarURL = strings.TrimSpace(in.GambarURL)
 	in.InstruksiCatatan = teksOpsional(in.InstruksiCatatan)
 	in.Slug = Slugify(in.Slug)
@@ -148,10 +145,10 @@ func (in *Input) validasi() error {
 		return galat("Slug wajib berisi huruf atau angka.")
 	case in.GambarURL == "":
 		return galat("Unggah gambar layanan.")
-	case in.Deskripsi == "":
+	case shared.HTMLKosong(in.Deskripsi):
 		return galat("Deskripsi wajib diisi.")
 	case utf8.RuneCountInString(in.Deskripsi) > MaksDeskripsi:
-		return galat("Deskripsi maksimal 5.000 karakter.")
+		return galat("Deskripsi terlalu panjang.")
 	case in.Harga <= 0:
 		return galat("Harga harus lebih dari 0.")
 	case !bulat(in.Harga):
@@ -247,141 +244,6 @@ func nullTeks(p *string) any {
 	return *p
 }
 
-// Buat menyimpan layanan baru. Gambar diperiksa di disk.
-func Buat(ctx context.Context, q querier, dirUnggah string, adminID int64, in Input) (int64, error) {
-	if err := in.validasi(); err != nil {
-		return 0, err
-	}
-	if err := CekGambar(dirUnggah, in.GambarURL); err != nil {
-		return 0, err
-	}
-	res, err := q.ExecContext(ctx, `INSERT INTO layanan
-		(brand_id, nama, slug, gambar_url, deskripsi, harga, stok, instruksi_catatan, catatan_wajib, komisi_agen, status, tampil_katalog, dibuat_oleh)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.BrandID, in.Nama, in.Slug, in.GambarURL, in.Deskripsi, in.Harga, nullStok(in.Stok), nullTeks(in.InstruksiCatatan),
-		in.CatatanWajib, nullFloat(in.KomisiAgen), in.Status, in.TampilKatalog, nolNull(adminID))
-	if err != nil {
-		return 0, galatUnik(err)
-	}
-	return res.LastInsertId()
-}
-
-// Ubah memperbarui layanan. Brand tidak bisa dipindah. scope: brand admin (nil = holding).
-func Ubah(ctx context.Context, q querier, dirUnggah string, id int64, scope *int64, in Input) error {
-	lama, err := Ambil(ctx, q, id, scope)
-	if err != nil {
-		return err
-	}
-	in.BrandID = lama.BrandID
-	if in.Slug == "" {
-		in.Slug = lama.Slug // slug tidak ikut berubah saat nama diganti
-	}
-	if err := in.validasi(); err != nil {
-		return err
-	}
-	if in.GambarURL != lama.GambarURL {
-		if err := CekGambar(dirUnggah, in.GambarURL); err != nil {
-			return err
-		}
-	}
-	_, err = q.ExecContext(ctx, `UPDATE layanan SET nama=?, slug=?, gambar_url=?, deskripsi=?, harga=?, stok=?,
-		instruksi_catatan=?, catatan_wajib=?, komisi_agen=?, status=?, tampil_katalog=? WHERE id=?`,
-		in.Nama, in.Slug, in.GambarURL, in.Deskripsi, in.Harga, nullStok(in.Stok), nullTeks(in.InstruksiCatatan),
-		in.CatatanWajib, nullFloat(in.KomisiAgen), in.Status, in.TampilKatalog, id)
-	return galatUnik(err)
-}
-
-// Hapus menghapus layanan yang belum pernah dipesan.
-func Hapus(ctx context.Context, q querier, id int64, scope *int64) error {
-	l, err := Ambil(ctx, q, id, scope)
-	if err != nil {
-		return err
-	}
-	if l.JumlahPesanan > 0 {
-		return konflik("Layanan sudah pernah dipesan. Ubah status ke Draf.")
-	}
-	_, err = q.ExecContext(ctx, `DELETE FROM layanan WHERE id = ?`, id)
-	var me *mysql.MySQLError
-	if errors.As(err, &me) && me.Number == 1451 {
-		return konflik("Layanan sudah pernah dipesan. Ubah status ke Draf.")
-	}
-	return err
-}
-
-const kolomLayanan = `l.id, l.brand_id, b.name, l.nama, l.slug, l.gambar_url, l.deskripsi, l.harga, l.stok, l.instruksi_catatan,
-	l.catatan_wajib, l.komisi_agen, l.status, l.tampil_katalog, l.created_at, b.domain,
-	(SELECT COUNT(*) FROM pesanan_layanan p WHERE p.layanan_id = l.id)`
-
-func scanLayanan(sc interface{ Scan(...any) error }) (Layanan, error) {
-	var l Layanan
-	var stok sql.NullInt64
-	var instruksi, domain sql.NullString
-	var komisi sql.NullFloat64
-	err := sc.Scan(&l.ID, &l.BrandID, &l.BrandNama, &l.Nama, &l.Slug, &l.GambarURL, &l.Deskripsi, &l.Harga, &stok, &instruksi,
-		&l.CatatanWajib, &komisi, &l.Status, &l.TampilKatalog, &l.CreatedAt, &domain, &l.JumlahPesanan)
-	if err != nil {
-		return l, err
-	}
-	if stok.Valid {
-		l.Stok = &stok.Int64
-	}
-	if instruksi.Valid {
-		l.InstruksiCatatan = &instruksi.String
-	}
-	if komisi.Valid {
-		l.KomisiAgen = &komisi.Float64
-	}
-	if d := strings.TrimSpace(domain.String); d != "" {
-		t := "https://" + d + "/layanan/" + l.Slug
-		l.Tautan = &t
-	}
-	return l, nil
-}
-
-// Ambil satu layanan untuk admin. scope: brand admin (nil = holding).
-func Ambil(ctx context.Context, q querier, id int64, scope *int64) (Layanan, error) {
-	query := `SELECT ` + kolomLayanan + ` FROM layanan l JOIN brands b ON b.id = l.brand_id WHERE l.id = ?`
-	args := []any{id}
-	if scope != nil {
-		query += ` AND l.brand_id = ?`
-		args = append(args, *scope)
-	}
-	l, err := scanLayanan(q.QueryRowContext(ctx, query, args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		return l, ErrTidakAda
-	}
-	return l, err
-}
-
-// Daftar layanan untuk admin, terbaru dulu. brandID 0 = semua brand (holding).
-func Daftar(ctx context.Context, q querier, brandID int64, cari string) ([]Layanan, error) {
-	query := `SELECT ` + kolomLayanan + ` FROM layanan l JOIN brands b ON b.id = l.brand_id WHERE 1=1`
-	args := []any{}
-	if brandID > 0 {
-		query += ` AND l.brand_id = ?`
-		args = append(args, brandID)
-	}
-	if c := strings.TrimSpace(cari); c != "" {
-		query += ` AND l.nama LIKE ?`
-		args = append(args, "%"+c+"%")
-	}
-	query += ` ORDER BY l.created_at DESC, l.id DESC`
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("layanan: daftar: %w", err)
-	}
-	defer rows.Close()
-	out := []Layanan{}
-	for rows.Next() {
-		l, err := scanLayanan(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, l)
-	}
-	return out, rows.Err()
-}
-
 // ─── Publik ──────────────────────────────────────────────────────────────────
 
 // Publik: layanan untuk web dan app.
@@ -402,66 +264,165 @@ type Publik struct {
 	KomisiAgen *float64 `json:"komisi_agen,omitempty"`
 }
 
-// sqlKatalog: layanan yang tampil di katalog (tayang, tampil di katalog, stok tersedia); alias l.
-const sqlKatalog = `l.status = 'tayang' AND l.tampil_katalog = TRUE AND (l.stok IS NULL OR l.stok > 0)`
-
-// Katalog: layanan tayang yang tampil di katalog brand, terbaru dulu. Tanpa deskripsi.
-func Katalog(ctx context.Context, q querier, brandID int64) ([]Publik, error) {
-	rows, err := q.QueryContext(ctx, `SELECT l.id, l.nama, l.slug, l.gambar_url, l.harga, l.stok
-		FROM layanan l WHERE l.brand_id = ? AND `+sqlKatalog+` ORDER BY l.created_at DESC, l.id DESC`, brandID)
-	if err != nil {
-		return nil, fmt.Errorf("layanan: katalog: %w", err)
-	}
-	defer rows.Close()
-	out := []Publik{}
-	for rows.Next() {
-		p := Publik{TampilKatalog: true}
-		var stok sql.NullInt64
-		if err := rows.Scan(&p.ID, &p.Nama, &p.Slug, &p.GambarURL, &p.Harga, &stok); err != nil {
-			return nil, err
-		}
-		if stok.Valid {
-			p.SisaStok = &stok.Int64
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}
-
-// DetailPublik: layanan tayang menurut slug, termasuk yang tidak tampil di katalog (tautan langsung) dan yang habis.
-// Komisi agen dikembalikan terpisah; pemanggil hanya meneruskannya ke agen aktif.
-func DetailPublik(ctx context.Context, q querier, brandID int64, slug string) (Publik, *float64, error) {
-	var p Publik
-	var stok sql.NullInt64
-	var instruksi sql.NullString
-	var komisi sql.NullFloat64
-	err := q.QueryRowContext(ctx, `SELECT l.id, l.nama, l.slug, l.gambar_url, l.deskripsi, l.harga, l.instruksi_catatan,
-			l.catatan_wajib, l.stok, l.tampil_katalog, l.komisi_agen
-		FROM layanan l WHERE l.brand_id = ? AND l.slug = ? AND l.status = 'tayang'`, brandID, strings.ToLower(strings.TrimSpace(slug))).
-		Scan(&p.ID, &p.Nama, &p.Slug, &p.GambarURL, &p.Deskripsi, &p.Harga, &instruksi, &p.CatatanWajib, &stok, &p.TampilKatalog, &komisi)
-	if errors.Is(err, sql.ErrNoRows) {
-		return p, nil, ErrTidakAda
-	}
-	if err != nil {
-		return p, nil, err
-	}
-	if instruksi.Valid {
-		p.InstruksiCatatan = &instruksi.String
-	}
-	if stok.Valid {
-		p.SisaStok = &stok.Int64
-		p.Habis = stok.Int64 <= 0
-	}
-	var k *float64
-	if komisi.Valid {
-		k = &komisi.Float64
-	}
-	return p, k, nil
-}
-
 func nolNull(v int64) any {
 	if v <= 0 {
 		return nil
 	}
 	return v
+}
+
+// Status pesanan.
+const (
+	PesananMenunggu = "menunggu_pembayaran"
+	PesananDiproses = "diproses"
+	PesananSelesai  = "selesai"
+	PesananBatal    = "batal"
+
+	HasilFile   = "file"
+	HasilTautan = "tautan"
+
+	// BatasBayar: checkout mandiri batal otomatis bila belum dibayar dalam waktu ini.
+	BatasBayar  = 24 * time.Hour
+	MaksCatatan = 2000
+	MaksAlasan  = 255
+	// Tanpa batas jumlah selain stok; batas teknis kolom: jumlah INT UNSIGNED, total DECIMAL(14,0).
+	maksJumlahKolom = 4_294_967_295
+	MaksTotal       = 99_999_999_999_999
+	alasanLewat     = "Lewat batas bayar"
+	zonaPeriode     = "Asia/Jakarta"
+)
+
+var zonaWIB = func() *time.Location {
+	if l, err := time.LoadLocation(zonaPeriode); err == nil {
+		return l
+	}
+	return time.FixedZone("WIB", 7*3600)
+}()
+
+// Pesanan: satu pesanan layanan.
+type Pesanan struct {
+	ID                 int64      `json:"id"`
+	Kode               string     `json:"kode"`
+	BrandID            int64      `json:"brand_id"`
+	BrandNama          string     `json:"brand_nama,omitempty"`
+	LayananID          int64      `json:"layanan_id"`
+	LayananSlug        string     `json:"layanan_slug"`
+	LayananGambar      string     `json:"layanan_gambar"`
+	NamaLayanan        string     `json:"nama_layanan"`
+	InstruksiCatatan   *string    `json:"instruksi_catatan"`
+	Harga              float64    `json:"harga"`
+	Jumlah             int        `json:"jumlah"`
+	Total              float64    `json:"total"`
+	Catatan            *string    `json:"catatan"`
+	Status             string     `json:"status"`
+	BatasBayar         *time.Time `json:"batas_bayar"`
+	BuktiURL           *string    `json:"bukti_url"`
+	BuktiAt            *time.Time `json:"bukti_at"`
+	BuktiDitolakAlasan *string    `json:"bukti_ditolak_alasan"`
+	DiprosesAt         *time.Time `json:"diproses_at"`
+	SelesaiAt          *time.Time `json:"selesai_at"`
+	HasilJenis         *string    `json:"hasil_jenis"`
+	HasilURL           *string    `json:"hasil_url,omitempty"`
+	BatalAt            *time.Time `json:"batal_at"`
+	BatalAlasan        *string    `json:"batal_alasan"`
+	CreatedAt          time.Time  `json:"created_at"`
+	// Admin saja.
+	AkunID           int64    `json:"akun_id,omitempty"`
+	AkunNama         string   `json:"akun_nama,omitempty"`
+	AkunNoHP         *string  `json:"akun_no_hp,omitempty"`
+	KomisiPerUnit    *float64 `json:"komisi_per_unit,omitempty"`
+	KomisiNominal    *float64 `json:"komisi_nominal,omitempty"`
+	KomisiAkunID     *int64   `json:"komisi_akun_id,omitempty"`
+	KomisiAkunNama   *string  `json:"komisi_akun_nama,omitempty"`
+	DicatatOleh      *string  `json:"dicatat_oleh,omitempty"`
+	DiverifikasiOleh *string  `json:"diverifikasi_oleh,omitempty"`
+	DibatalkanOleh   *string  `json:"dibatalkan_oleh,omitempty"`
+}
+
+// InputPesanan: isian pesanan baru.
+type InputPesanan struct {
+	LayananID int64   `json:"layanan_id"`
+	Jumlah    int     `json:"jumlah"`
+	Catatan   *string `json:"catatan"`
+	// Admin saja.
+	AkunID   int64   `json:"akun_id"`
+	BuktiURL *string `json:"bukti_url"`
+	Dibayar  bool    `json:"dibayar"`
+}
+
+// periode: YYMM waktu Indonesia Barat.
+func periode(now time.Time) string { return now.In(zonaWIB).Format("0601") }
+
+// layananTerkunci: data layanan yang dibutuhkan pesanan, baris dikunci FOR UPDATE.
+type layananTerkunci struct {
+	id, brandID  int64
+	nama, status string
+	harga        float64
+	stok         sql.NullInt64
+	instruksi    sql.NullString
+	catatanWajib bool
+	komisi       sql.NullFloat64
+}
+
+type pesananTerkunci struct {
+	id, brandID, akunID, layananID int64
+	kode, nama, status             string
+	jumlah                         int
+	stokDikurangi                  bool
+	bukti                          sql.NullString
+	batas                          sql.NullTime
+	komisiPerUnit                  sql.NullFloat64
+	komisiAkun                     sql.NullInt64
+}
+
+// InputSelesai: lampiran hasil opsional, satu berkas (URL unggahan, sudah divalidasi pemanggil) atau satu tautan https.
+type InputSelesai struct {
+	HasilJenis string `json:"hasil_jenis"`
+	HasilURL   string `json:"hasil_url"`
+}
+
+func (in *InputSelesai) validasi() error {
+	in.HasilJenis = strings.TrimSpace(in.HasilJenis)
+	in.HasilURL = strings.TrimSpace(in.HasilURL)
+	if in.HasilURL == "" {
+		in.HasilJenis = ""
+		return nil
+	}
+	switch in.HasilJenis {
+	case HasilFile:
+	case HasilTautan:
+		u, err := url.Parse(in.HasilURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || len(in.HasilURL) > 500 {
+			return galat("Tautan harus diawali https://.")
+		}
+	default:
+		return galat("Jenis hasil tidak valid.")
+	}
+	return nil
+}
+
+// untukAkun membuang data internal (akun, komisi, admin) dari pesanan yang dikirim ke pembeli.
+func (p Pesanan) untukAkun() Pesanan {
+	p.AkunID, p.AkunNama, p.AkunNoHP = 0, "", nil
+	p.KomisiPerUnit, p.KomisiNominal, p.KomisiAkunID, p.KomisiAkunNama = nil, nil, nil, nil
+	p.DicatatOleh, p.DiverifikasiOleh, p.DibatalkanOleh = nil, nil, nil
+	p.BrandNama = ""
+	if p.HasilJenis != nil && *p.HasilJenis == HasilFile {
+		p.HasilURL = nil // diunduh lewat endpoint akun
+	}
+	return p
+}
+
+// FilterPesanan: penyaring daftar pesanan admin. BrandID 0 = semua brand.
+type FilterPesanan struct {
+	BrandID int64
+	Status  string
+	Cari    string
+}
+
+// AkunPilihan: akun pembeli untuk form pesanan admin.
+type AkunPilihan struct {
+	ID   int64   `json:"id"`
+	Nama string  `json:"nama"`
+	NoHP *string `json:"no_hp"`
 }
