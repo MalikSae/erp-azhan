@@ -91,7 +91,7 @@ const PilihAgen = ({ brandId, agen, onPilih }) => {
 
   return (
     <div>
-      <Input name="cari_agen" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama atau kode agen" disabled={!brandId} className="!mb-0" />
+      <Input name="cari_agen" value={cari} onChange={(e) => setCari(e.target.value)} placeholder={brandId ? 'Cari nama atau kode agen' : 'Pilih brand dulu'} disabled={!brandId} className="!mb-0" />
       {hasil.length > 0 && (
         <ul className="mt-2 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
           {hasil.map((a) => (
