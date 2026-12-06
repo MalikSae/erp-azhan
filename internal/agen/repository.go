@@ -92,13 +92,20 @@ func (r *Repository) UploadBuktiAdmin(ctx context.Context, ppaID int64, brandID 
 // getStatusPortal mengembalikan state Syiar akun beserta siklus pembayaran terakhir.
 func getStatusPortal(ctx context.Context, q querier, akunID int64) (*StatusPortal, error) {
 	var s StatusPortal
+	var nik sql.NullString
 	err := q.QueryRowContext(ctx, `
 		SELECT j.status_agen, j.kode_referral, j.foto_url, j.domisili,
-		       b.name, b.biaya_pendaftaran_agen, b.no_wa_admin_travel
+		       b.name, b.biaya_pendaftaran_agen, b.no_wa_admin_travel,
+		       j.nik_agen, j.jenis_kelamin, DATE_FORMAT(j.tanggal_lahir, '%Y-%m-%d')
 		FROM customer_accounts j JOIN brands b ON b.id = j.brand_id
 		WHERE j.id = ?`, akunID).
 		Scan(&s.StatusAgen, &s.KodeReferral, &s.FotoURL, &s.Domisili,
-			&s.BrandName, &s.BiayaPendaftaranAgen, &s.NoWAAdminTravel)
+			&s.BrandName, &s.BiayaPendaftaranAgen, &s.NoWAAdminTravel,
+			&nik, &s.JenisKelamin, &s.TanggalLahir)
+	if err == nil {
+		s.NIKMasked = maskNIK(nik.String)
+		s.DataDiriLengkap = lengkap(nik.String, s.JenisKelamin, s.TanggalLahir)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -149,7 +156,7 @@ func ajukanTx(ctx context.Context, tx *sql.Tx, akunID int64, req AjukanRequest) 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE customer_accounts SET domisili = ?, nik_agen = NULLIF(?, ''), jenis_kelamin = NULLIF(?, ''), tanggal_lahir = NULLIF(?, ''), menyetujui_syarat_ketentuan_agen_at = NOW(),
+		UPDATE customer_accounts SET domisili = ?, nik_agen = NULLIF(?, ''), jenis_kelamin = COALESCE(NULLIF(?, ''), jenis_kelamin), tanggal_lahir = COALESCE(NULLIF(?, ''), tanggal_lahir), menyetujui_syarat_ketentuan_agen_at = NOW(),
 		       status_agen = 'pengajuan', diajukan_agen_at = NOW()
 		WHERE id = ?`, req.Domisili, nik, req.JenisKelamin, req.TanggalLahir, akunID); err != nil {
 		var me *mysql.MySQLError

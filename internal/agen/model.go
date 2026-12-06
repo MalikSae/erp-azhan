@@ -24,6 +24,8 @@ var (
 	ErrKeputusanTidakBisa      = errors.New("aksi ini tidak bisa dilakukan pada status pengajuan saat ini")
 	ErrNIKAgenTidakValid       = errors.New("NIK harus 16 digit angka")
 	ErrNIKAgenTidakBisaDipakai = errors.New("NIK tidak dapat dipakai. Hubungi admin.")
+	ErrNIKSudahTercatat        = errors.New("NIK sudah tercatat. Hubungi admin untuk mengubahnya.")
+	ErrDataDiriBelumLengkap    = errors.New("Lengkapi data diri agen.")
 	ErrAlasanStatusWajib       = errors.New("alasan perubahan status wajib diisi (5 sampai 500 karakter)")
 	ErrStatusSama              = errors.New("status agen sudah seperti itu")
 	ErrBuktiBelumAda           = errors.New("bukti transfer belum diunggah, pilih bebaskan biaya, setujui bayar menyusul, atau minta unggah ulang")
@@ -84,8 +86,13 @@ type StatusPortal struct {
 	// AkunJamaah: akun punya booking minimal DP; pengajuannya disetujui otomatis tanpa biaya (keputusan 14 November 2026).
 	AkunJamaah bool `json:"akun_jamaah"`
 	// AkunTertaut: akun tertaut ke jamaah (hasil aktivasi); pengajuan memakai NIK jamaah itu, form tidak meminta NIK.
-	AkunTertaut bool        `json:"akun_tertaut"`
-	Pembayaran *Pembayaran `json:"pembayaran"` // siklus terakhir, nil jika belum pernah
+	AkunTertaut bool `json:"akun_tertaut"`
+	// Data diri agen: boleh kosong saat mengajukan, dilengkapi lewat PUT /data-diri (wajib sebelum pencairan).
+	DataDiriLengkap bool        `json:"data_diri_lengkap"`
+	NIKMasked       string      `json:"nik_masked"`
+	JenisKelamin    *string     `json:"jenis_kelamin"`
+	TanggalLahir    *string     `json:"tanggal_lahir"` // YYYY-MM-DD
+	Pembayaran      *Pembayaran `json:"pembayaran"`    // siklus terakhir, nil jika belum pernah
 }
 
 // Pengajuan adalah satu baris antrian Persetujuan Agen (screen B1).
