@@ -775,7 +775,7 @@ const BrandFormPage = () => {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <CustomDropdown
-                  label="Biaya Komitmen Agen"
+                  label="Biaya pendaftaran agen"
                   value={formData.biaya_mode}
                   onChange={(val) => setFormData(prev => ({ ...prev, biaya_mode: val }))}
                   options={[
@@ -786,11 +786,11 @@ const BrandFormPage = () => {
                 />
                 {formData.biaya_mode === 'berbayar' && (
                   <Input
-                    label="Nominal Biaya Pendaftaran (Rp)"
+                    label="Nominal (Rp)"
                     name="biaya_pendaftaran_agen"
                     value={formData.biaya_pendaftaran_agen ? Number(formData.biaya_pendaftaran_agen).toLocaleString('id-ID') : ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, biaya_pendaftaran_agen: e.target.value.replace(/\D/g, '') }))}
-                    placeholder="mis. 150.000"
+                    placeholder="150.000"
                     inputMode="numeric"
                     className="!mb-0"
                   />
@@ -799,53 +799,51 @@ const BrandFormPage = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
-                  label="Komisi langsung bawaan (Rp/pax)"
+                  label="Komisi langsung (Rp/pax)"
                   name="ujroh_closing"
                   value={formData.ujroh_closing ? Number(formData.ujroh_closing).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_closing: e.target.value.replace(/\D/g, '') }))}
-                  placeholder="mis. 500.000"
+                  placeholder="500.000"
                   inputMode="numeric"
                   className="!mb-0"
                 />
                 <Input
-                  label="Komisi pelunasan bawaan (Rp/pax)"
+                  label="Komisi pelunasan (Rp/pax)"
                   name="ujroh_pelunasan"
                   value={formData.ujroh_pelunasan ? Number(formData.ujroh_pelunasan).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_pelunasan: e.target.value.replace(/\D/g, '') }))}
-                  placeholder="mis. 500.000"
+                  placeholder="500.000"
                   inputMode="numeric"
                   className="!mb-0"
                 />
                 <Input
-                  label="Bonus pembinaan bawaan (Rp/pax)"
+                  label="Bonus pembinaan (Rp/pax)"
                   name="ujroh_pembinaan"
                   value={formData.ujroh_pembinaan ? Number(formData.ujroh_pembinaan).toLocaleString('id-ID') : ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, ujroh_pembinaan: e.target.value.replace(/\D/g, '') }))}
-                  placeholder="mis. 100.000"
+                  placeholder="100.000"
                   inputMode="numeric"
                   className="!mb-0"
                 />
               </div>
               <p className="text-xs text-neutral-500 font-body">
-                Berlaku untuk paket brand ini yang kategorinya tidak mengisi komisi. Kosongkan bila brand belum ikut
-                program agen. Perubahan hanya berlaku untuk booking baru; booking yang sudah ada memakai nominal saat
-                booking dibuat.
+                Dipakai bila kategori paket tidak mengisi komisi. Kosongkan bila brand belum ikut program agen.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
-                  label="Lama proses pencairan (hari kerja)"
+                  label="Proses pencairan (hari kerja)"
                   name="pencairan_hari_proses"
                   value={formData.pencairan_hari_proses}
                   onChange={(e) => setFormData(prev => ({ ...prev, pencairan_hari_proses: e.target.value.replace(/\D/g, '').slice(0, 2) }))}
-                  placeholder="mis. 3"
+                  placeholder="3"
                   inputMode="numeric"
                   className="!mb-0"
                 />
               </div>
 
               <FileInput
-                label="Gambar Rekrutmen Agen (16:9)"
+                label="Gambar rekrutmen agen (16:9)"
                 value={formData.gambar_rekrutmen_agen}
                 previewUrl={localGambarAgenPreview}
                 onChange={handleGambarAgenUpload}
@@ -857,10 +855,10 @@ const BrandFormPage = () => {
                 uploadingText="Mengunggah gambar..."
                 placeholder="Pilih file..."
               />
-              <p className="-mt-2 text-xs text-neutral-500 font-body">Tampil di atas halaman Jadi Agen di aplikasi. Kosongkan bila belum ada.</p>
+              <p className="-mt-2 text-xs text-neutral-500 font-body">Tampil di halaman Jadi Agen.</p>
 
               <Textarea
-                label="Benefit Agen"
+                label="Benefit agen"
                 name="benefit_agen"
                 value={formData.benefit_agen}
                 onChange={handleChange}
@@ -869,21 +867,19 @@ const BrandFormPage = () => {
                 maxLength={3000}
                 className="!mb-0"
               />
-              <p className="-mt-2 text-xs text-neutral-500 font-body">Satu benefit per baris. Tampil sebagai daftar di halaman Jadi Agen.</p>
+              <p className="-mt-2 text-xs text-neutral-500 font-body">Satu benefit per baris.</p>
 
               <EditorTeks
-                label="Syarat & Ketentuan Agen"
+                label="Syarat dan ketentuan agen"
                 value={formData.syarat_ketentuan_agen}
                 onChange={(html) => setFormData(prev => ({ ...prev, syarat_ketentuan_agen: html }))}
-                placeholder="Syarat dan ketentuan yang disetujui agen saat mendaftar..."
               />
 
               <EditorTeks
-                label="Draft MoU Agen"
+                label="MoU agen"
                 value={formData.mou_agen}
                 onChange={(html) => setFormData(prev => ({ ...prev, mou_agen: html }))}
-                placeholder="Isi MoU yang dibaca calon agen sebelum mendaftar..."
-                helpText="Calon agen wajib membaca dan menyetujui MoU ini. Salinan MoU yang disetujui tersimpan di pengajuannya."
+                helpText="Disetujui calon agen saat mendaftar."
                 minTinggi="min-h-64"
               />
             </div>
