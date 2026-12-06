@@ -312,6 +312,10 @@ func TestAlurPesananLayanan(t *testing.T) {
 	if akhir.Tersedia-sebelum.Tersedia != 100000 || akhir.Tertahan != sebelum.Tertahan {
 		t.Fatalf("saldo setelah selesai salah")
 	}
+	// Komisi pesanan layanan ikut total peraihan sejak diproses sampai selesai.
+	if tengah.TotalPeraihan-sebelum.TotalPeraihan != 100000 || akhir.TotalPeraihan != tengah.TotalPeraihan {
+		t.Fatalf("total peraihan layanan: %.0f -> %.0f -> %.0f", sebelum.TotalPeraihan, tengah.TotalPeraihan, akhir.TotalPeraihan)
+	}
 	var notif []string
 	rows, _ := d.db.Query(`SELECT judul FROM notifikasi WHERE akun_id=? AND ref_tipe='pesanan_layanan' AND ref_id=? ORDER BY id`, d.pembeli, id)
 	for rows.Next() {
@@ -372,6 +376,9 @@ func TestBatalStokDanKomisi(t *testing.T) {
 	t.Logf("batal admin: tertahan %.0f -> %.0f -> %.0f, stok=%d", sebelum.Tertahan, tengah.Tertahan, akhir.Tertahan, d.stok(t).Int64)
 	if akhir.Tertahan != sebelum.Tertahan || d.stok(t).Int64 != 5 {
 		t.Fatal("komisi atau stok tidak kembali")
+	}
+	if akhir.TotalPeraihan != sebelum.TotalPeraihan {
+		t.Fatalf("komisi layanan batal masih di total peraihan: %.0f -> %.0f", sebelum.TotalPeraihan, akhir.TotalPeraihan)
 	}
 
 	// Agen membeli sendiri: komisi ke upline agen, bukan ke dirinya.

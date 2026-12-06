@@ -27,7 +27,8 @@ Acuan kebijakan: komisi Rp1.500.000/pax (langsung saat DP + pelunasan saat lunas
 Semua endpoint di bawah prefix `/api/portal/agen` (auth akun agen). Hanya **menambah** field; tidak mengubah field lama (app versi lama tetap jalan).
 
 ### K1 Saldo dan tanggal cair
-- ERP: `dashboard` dan `pencairan` menambah `saldo_total` (= tersedia + tertahan; web/app berhenti menghitung sendiri).
+- ERP: `dashboard` dan `pencairan` menambah `saldo_total` (= tersedia + tertahan, saldo setelah pencairan) dan `total_peraihan` (seluruh komisi aktif yang pernah diraih tanpa cashback, termasuk yang sudah dicairkan, ditambah komisi pesanan layanan yang tidak batal).
+- **"Total komisi" di dompet = `total_peraihan`**, bukan saldo (koreksi pemilik 2026-12-06). Siap dicairkan + Komisi tertahan tidak harus sama dengan Total komisi; selisihnya adalah yang sudah dicairkan.
 - ERP: `GET /komisi` menerima `status=tertahan|tersedia|batal` (default: tertahan + tersedia).
 - Web + app: kartu **Komisi tertahan** jadi tautan ke Komisi dengan filter Tertahan, berpanah seperti Siap dicairkan.
 - Web + app: baris komisi tertahan menampilkan "Cair 25 Des" dari `tersedia_mulai`; tersedia tanpa tanggal; batal "Batal".
