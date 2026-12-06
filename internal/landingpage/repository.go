@@ -19,7 +19,7 @@ type querier interface {
 }
 
 const kolom = `l.id, l.brand_id, b.name, b.domain, l.nama, l.slug, l.kategori, l.status, l.jadi_default,
-	l.tombol_teks, l.tombol_url, l.tombol_warna, l.tombol_warna_teks, l.tombol_warna_latar,
+	l.tombol_teks, l.tombol_url, l.tombol_warna, l.tombol_warna_teks, l.tombol_warna_latar, l.tombol_sticky,
 	DATE_FORMAT(l.updated_at, '%Y-%m-%dT%H:%i:%s'),
 	a.id, a.nama_lengkap, a.kode_referral, a.status_agen,
 	(SELECT COUNT(*) FROM landing_page_section s WHERE s.landing_page_id = l.id)`
@@ -33,7 +33,7 @@ func scan(sc interface{ Scan(...any) error }) (*LandingPage, error) {
 	var domain, teks, alamat, agenNama, agenKode, agenStatus sql.NullString
 	var jadiDefault, agenID sql.NullInt64
 	err := sc.Scan(&l.ID, &l.BrandID, &l.BrandNama, &domain, &l.Nama, &l.Slug, &l.Kategori, &l.Status, &jadiDefault,
-		&teks, &alamat, &l.Tombol.Warna, &l.Tombol.WarnaTeks, &l.Tombol.WarnaLatar, &l.UpdatedAt,
+		&teks, &alamat, &l.Tombol.Warna, &l.Tombol.WarnaTeks, &l.Tombol.WarnaLatar, &l.Tombol.Sticky, &l.UpdatedAt,
 		&agenID, &agenNama, &agenKode, &agenStatus, &l.JumlahSection)
 	if err != nil {
 		return nil, err
@@ -256,10 +256,10 @@ func buat(ctx context.Context, tx *sql.Tx, dirUnggah string, adminID int64, in I
 		}
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO landing_pages (brand_id, nama, slug, kategori, status, jadi_default, agen_akun_id,
-			tombol_teks, tombol_url, tombol_warna, tombol_warna_teks, tombol_warna_latar, dibuat_oleh)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			tombol_teks, tombol_url, tombol_warna, tombol_warna_teks, tombol_warna_latar, tombol_sticky, dibuat_oleh)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		in.BrandID, in.Nama, in.Slug, in.Kategori, in.Status, satuAtauNull(in.JadiDefault), nullID(in.AgenAkunID),
-		nullTeks(in.Tombol.Teks), nullTeks(in.Tombol.URL), in.Tombol.Warna, in.Tombol.WarnaTeks, in.Tombol.WarnaLatar, nullAdmin(adminID))
+		nullTeks(in.Tombol.Teks), nullTeks(in.Tombol.URL), in.Tombol.Warna, in.Tombol.WarnaTeks, in.Tombol.WarnaLatar, in.Tombol.Sticky, nullAdmin(adminID))
 	if err != nil {
 		return 0, galatUnik(err)
 	}
@@ -322,10 +322,10 @@ func ubah(ctx context.Context, tx *sql.Tx, dirUnggah string, id int64, scope *in
 		}
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE landing_pages SET nama = ?, slug = ?, kategori = ?, status = ?, jadi_default = ?, agen_akun_id = ?,
-			tombol_teks = ?, tombol_url = ?, tombol_warna = ?, tombol_warna_teks = ?, tombol_warna_latar = ?, updated_at = CURRENT_TIMESTAMP
+			tombol_teks = ?, tombol_url = ?, tombol_warna = ?, tombol_warna_teks = ?, tombol_warna_latar = ?, tombol_sticky = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?`,
 		in.Nama, in.Slug, in.Kategori, in.Status, satuAtauNull(in.JadiDefault), nullID(in.AgenAkunID),
-		nullTeks(in.Tombol.Teks), nullTeks(in.Tombol.URL), in.Tombol.Warna, in.Tombol.WarnaTeks, in.Tombol.WarnaLatar, id)
+		nullTeks(in.Tombol.Teks), nullTeks(in.Tombol.URL), in.Tombol.Warna, in.Tombol.WarnaTeks, in.Tombol.WarnaLatar, in.Tombol.Sticky, id)
 	if err != nil {
 		return galatUnik(err)
 	}
@@ -374,7 +374,7 @@ func publik(ctx context.Context, q querier, syarat string, args ...any) (*Publik
 	if l.Agen != nil && l.Agen.Aktif && l.Agen.Kode != nil {
 		p.KodeAgen = *l.Agen.Kode
 	}
-	if p.PixelID, err = metacapi.PixelLanding(ctx, q, l.ID); err != nil {
+	if p.PixelIDs, err = metacapi.PixelIDLanding(ctx, q, l.ID); err != nil {
 		return nil, err
 	}
 	return p, nil

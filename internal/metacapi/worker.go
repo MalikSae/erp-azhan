@@ -80,18 +80,18 @@ func KirimAntrean(ctx context.Context, db dbq, now time.Time) error {
 			log.Printf("[ERROR] metacapi brand %d: %v", b, err)
 		}
 	}
-	// Dataset landing page: Pixel ID dan token milik landing page itu.
-	landing, err := idAntre(ctx, db, `SELECT DISTINCT landing_page_id FROM meta_capi_event WHERE status = 'antre' AND coba_lagi_at <= ? AND landing_page_id IS NOT NULL`, now)
+	// Pixel landing page: satu permintaan per pixel, dengan Pixel ID dan token pixel itu.
+	pixel, err := idAntre(ctx, db, `SELECT DISTINCT landing_pixel_id FROM meta_capi_event WHERE status = 'antre' AND coba_lagi_at <= ? AND landing_pixel_id IS NOT NULL`, now)
 	if err != nil {
 		return err
 	}
-	for _, l := range landing {
-		pixel, enc, err := bacaKonfigLanding(ctx, db, l)
+	for _, px := range pixel {
+		pixelID, enc, err := bacaKonfigPixel(ctx, db, px)
 		if err == nil {
-			err = kirimKelompok(ctx, db, `landing_page_id = ?`, l, true, pixel, enc, now)
+			err = kirimKelompok(ctx, db, `landing_pixel_id = ?`, px, true, pixelID, enc, now)
 		}
 		if err != nil {
-			log.Printf("[ERROR] metacapi landing page %d: %v", l, err)
+			log.Printf("[ERROR] metacapi pixel landing page %d: %v", px, err)
 		}
 	}
 	return nil
@@ -114,7 +114,7 @@ func idAntre(ctx context.Context, db dbq, query string, now time.Time) ([]int64,
 	return ids, rows.Err()
 }
 
-// kirimKelompok mengirim antrean satu dataset (brand atau landing page) dalam satu permintaan.
+// kirimKelompok mengirim antrean satu dataset (brand atau pixel landing page) dalam satu permintaan.
 func kirimKelompok(ctx context.Context, db dbq, saring string, id int64, aktif bool, pixelID string, tokenEnc []byte, now time.Time) error {
 	rows, err := db.QueryContext(ctx, `SELECT id, percobaan, event_time, payload FROM meta_capi_event
 		WHERE `+saring+` AND status = 'antre' AND coba_lagi_at <= ? ORDER BY id LIMIT ?`, id, now, batasKelompok)

@@ -149,9 +149,20 @@ func catatAudit(aksi string, id, admin int64, in Input) {
 	if in.AgenAkunID != nil {
 		agenID = *in.AgenAkunID
 	}
-	log.Printf("[AUDIT] landing_page %s id=%d admin=%d status=%s default=%v agen=%d pixel_diisi=%v token_diganti=%v token_dihapus=%v",
-		aksi, id, admin, in.Status, in.JadiDefault, agenID, strings.TrimSpace(in.Meta.PixelID) != "",
-		in.Meta.Token != nil && strings.TrimSpace(*in.Meta.Token) != "", in.Meta.HapusToken)
+	pixel, diganti, dihapus := 0, 0, 0
+	for _, p := range in.Meta.Pixel {
+		if strings.TrimSpace(p.PixelID) != "" {
+			pixel++
+		}
+		if p.Token != nil && strings.TrimSpace(*p.Token) != "" {
+			diganti++
+		}
+		if p.HapusToken {
+			dihapus++
+		}
+	}
+	log.Printf("[AUDIT] landing_page %s id=%d admin=%d status=%s default=%v agen=%d pixel=%d token_diganti=%d token_dihapus=%d",
+		aksi, id, admin, in.Status, in.JadiDefault, agenID, pixel, diganti, dihapus)
 }
 
 func (h *Handler) jawab(w http.ResponseWriter, r *http.Request, id int64, status int) {

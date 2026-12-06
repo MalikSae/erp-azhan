@@ -64,12 +64,12 @@ func TestValidasiBerurutan(t *testing.T) {
 		mau  string
 	}{
 		{func(i *Input) {}, ""},
-		{func(i *Input) { i.Nama = " " }, "Nama wajib diisi."},
-		{func(i *Input) { i.Nama, i.Kategori = "", "x" }, "Nama wajib diisi."}, // gate pertama saja
+		{func(i *Input) { i.Nama = " " }, "Judul wajib diisi."},
+		{func(i *Input) { i.Nama, i.Kategori = "", "x" }, "Judul wajib diisi."}, // gate pertama saja
 		{func(i *Input) { i.Kategori = "lainnya" }, "Pilih kategori."},
 		{func(i *Input) { i.Status = "arsip" }, "Status tidak valid."},
-		{func(i *Input) { i.Section = nil }, "Tambah minimal satu gambar."},
-		{func(i *Input) { i.Section = make([]Section, MaksSection+1) }, "Maksimal 20 gambar."},
+		{func(i *Input) { i.Section = nil }, "Tambah minimal satu section."},
+		{func(i *Input) { i.Section = make([]Section, MaksSection+1) }, "Maksimal 20 section."},
 		{func(i *Input) { i.Section[0].GambarURL = "/uploads/layanan/x.png" }, "Unggah ulang gambar."},
 		{func(i *Input) { i.Section[0].GambarURL = "https://lain.contoh/x.png" }, "Unggah ulang gambar."},
 		{func(i *Input) { i.Tombol.Warna = "merah" }, "Warna tombol tidak valid."},
@@ -90,6 +90,16 @@ func TestValidasiBerurutan(t *testing.T) {
 		if got := pesanGalat(in.validasi()); got != k.mau {
 			t.Errorf("kasus %d: galat %q, mau %q", n, got, k.mau)
 		}
+	}
+	// Rekrutmen Agen: tujuan tombol selalu form daftar agen, isian admin diabaikan.
+	rek := inputSah()
+	rek.Kategori, rek.Tombol.URL = KategoriRekrutmen, "https://wa.me/6281234567890"
+	if err := rek.validasi(); err != nil || rek.Tombol.URL != URLDaftarAgen {
+		t.Errorf("rekrutmen: url %q, galat %v", rek.Tombol.URL, err)
+	}
+	rek.Tombol.URL = ""
+	if err := rek.validasi(); err != nil || rek.Tombol.URL != URLDaftarAgen {
+		t.Errorf("rekrutmen tanpa url: url %q, galat %v", rek.Tombol.URL, err)
 	}
 
 	// Rapikan: slug dari nama, status draf, warna bawaan dan huruf besar, tombol kosong membuang URL.
@@ -241,7 +251,7 @@ func TestAgenSectionDanPublik(t *testing.T) {
 	token := "EAABtokenLandingRahasia1234567890"
 	in.AgenAkunID = &agenAktif
 	in.Section = []Section{{GambarURL: gambarUji}, {GambarURL: gambarUji}}
-	in.Meta = metacapi.SimpanLanding{PixelID: "123456789012", Token: &token}
+	in.Meta = metacapi.SimpanLanding{Pixel: []metacapi.SimpanPixel{{PixelID: "123456789012", Token: &token}, {PixelID: "555566667777"}}}
 	id, err := buat(ctx, tx, dir, 0, in)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +262,8 @@ func TestAgenSectionDanPublik(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(l.Section) != 2 || l.Section[0].Lebar != 600 || l.Section[0].Tinggi != 900 || l.Agen == nil || l.Agen.ID != agenAktif ||
-		!l.Meta.TokenTersimpan || l.Meta.TokenAkhir != "7890" || l.Meta.PixelID != "123456789012" {
+		len(l.Meta.Pixel) != 2 || !l.Meta.Pixel[0].TokenTersimpan || l.Meta.Pixel[0].TokenAkhir != "7890" || l.Meta.Pixel[0].PixelID != "123456789012" ||
+		l.Meta.Pixel[1].PixelID != "555566667777" || l.Meta.Pixel[1].TokenTersimpan {
 		t.Fatalf("detail admin: %+v", l)
 	}
 	// Admin brand lain tidak melihatnya.
@@ -267,7 +278,7 @@ func TestAgenSectionDanPublik(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(p)
-	if p.KodeAgen != kode || p.PixelID != "123456789012" || p.Tombol == nil || len(p.Section) != 2 {
+	if p.KodeAgen != kode || strings.Join(p.PixelIDs, ",") != "123456789012,555566667777" || p.Tombol == nil || len(p.Section) != 2 {
 		t.Fatalf("publik: %s", raw)
 	}
 	for _, rahasia := range []string{token, "token"} {
@@ -282,13 +293,13 @@ func TestAgenSectionDanPublik(t *testing.T) {
 
 	// Section diganti seluruhnya; token dibiarkan bila tidak diisi ulang.
 	in.Section = []Section{{GambarURL: gambarUji}}
-	in.Meta = metacapi.SimpanLanding{PixelID: "123456789012"}
+	in.Meta = metacapi.SimpanLanding{Pixel: []metacapi.SimpanPixel{{ID: l.Meta.Pixel[0].ID, PixelID: "123456789012"}}}
 	if err := ubah(ctx, tx, dir, id, nil, 0, in); err != nil {
 		t.Fatal(err)
 	}
 	l, _ = Ambil(ctx, tx, id, nil)
-	if len(l.Section) != 1 || !l.Meta.TokenTersimpan {
-		t.Fatalf("setelah ubah: section=%d token=%v", len(l.Section), l.Meta.TokenTersimpan)
+	if len(l.Section) != 1 || len(l.Meta.Pixel) != 1 || !l.Meta.Pixel[0].TokenTersimpan {
+		t.Fatalf("setelah ubah: section=%d pixel=%+v", len(l.Section), l.Meta.Pixel)
 	}
 
 	// Agen dinonaktifkan: kode tidak lagi keluar di publik, landing page tetap bisa disimpan.

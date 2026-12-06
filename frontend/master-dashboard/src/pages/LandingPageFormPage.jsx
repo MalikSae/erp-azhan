@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import PageHeader from 'shared/ui/PageHeader';
 import FormLayout, { FormSection, FormAside, SidebarSection } from 'shared/ui/FormLayout';
 import Input from 'shared/ui/Input';
+import Label from 'shared/ui/Label';
 import ColorInput from 'shared/ui/ColorInput';
 import CustomDropdown from 'shared/ui/CustomDropdown';
 import Checkbox from 'shared/ui/Checkbox';
@@ -22,23 +23,35 @@ import { uploadMedia } from '../api/media';
 import { siapkanGambarLanding } from '../utils/gambarLanding';
 
 const MAKS_SECTION = 20;
+const MAKS_PIXEL = 5;
+// Tujuan tombol landing page Rekrutmen Agen, tidak bisa diubah (sama dengan ERP landingpage.URLDaftarAgen).
+const URL_DAFTAR_AGEN = '/jadi-agen/daftar';
 const KOSONG = {
   nama: '', slug: '', kategori: 'promo', status: 'draf', jadi_default: false,
-  tombol: { teks: '', url: '', warna: '#FF6A00', warna_teks: '#FFFFFF', warna_latar: '#FFFFFF' },
-  pixel_id: '',
+  tombol: { teks: '', url: '', warna: '#FF6A00', warna_teks: '#FFFFFF', warna_latar: '#FFFFFF', sticky: false },
 };
 const valueOf = (v) => (v?.target ? v.target.value : v);
 
-// Pratinjau selebar layar HP: gambar menyambung tanpa jarak, tombol di bawah.
+// Slug dari judul, sama dengan ERP landingpage.Slugify: huruf kecil, angka, tanda hubung.
+const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 160).replace(/-+$/, '');
+
+// Satu baris Meta Pixel di form. key lokal untuk React; id 0 = pixel baru.
+let kunciPixel = 0;
+const pixelBaru = (p = {}) => ({
+  key: ++kunciPixel, id: p.id || 0, pixel_id: p.pixel_id || '', token: '',
+  token_tersimpan: Boolean(p.token_tersimpan), token_akhir: p.token_akhir || '', hapus_token: false,
+});
+
+// Pratinjau selebar layar HP: gambar menyambung tanpa jarak, tombol di bawah (menempel di bawah kotak bila sticky).
 const Pratinjau = ({ section, tombol }) => (
   <div className="max-h-96 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50">
     {section.length === 0 ? (
-      <EmptyState message="Belum ada gambar." />
+      <EmptyState message="Belum ada section." />
     ) : (
       section.map((s) => <img key={s.gambar_url} src={mediaSrc(`${s.gambar_url}?w=400`)} alt="" width={s.lebar} height={s.tinggi} className="block h-auto w-full" />)
     )}
     {tombol.teks.trim() && (
-      <div className="px-4 py-4" style={{ backgroundColor: tombol.warna_latar }}>
+      <div className={`px-4 py-4 ${tombol.sticky ? 'sticky bottom-0' : ''}`} style={{ backgroundColor: tombol.warna_latar }}>
         <span className="block rounded-lg px-4 py-3 text-center font-heading text-sm font-semibold" style={{ backgroundColor: tombol.warna, color: tombol.warna_teks }}>
           {tombol.teks}
         </span>
@@ -106,9 +119,9 @@ const LandingPageFormPage = () => {
   const [form, setForm] = useState(KOSONG);
   const [section, setSection] = useState([]);
   const [agen, setAgen] = useState(null);
-  const [meta, setMeta] = useState({ token_tersimpan: false, token_akhir: '' });
-  const [kodeAkses, setKodeAkses] = useState('');
-  const [hapusKode, setHapusKode] = useState(false);
+  const [pixels, setPixels] = useState(() => [pixelBaru()]);
+  // Slug mengikuti judul sampai diubah sendiri. Saat mengubah landing page, slug tetap (tautan iklan tidak putus).
+  const [slugManual, setSlugManual] = useState(isEdit);
   const [brandNama, setBrandNama] = useState('');
   const [mengunggah, setMengunggah] = useState(false);
   const [isLoading, setIsLoading] = useState(isEdit);
@@ -135,11 +148,11 @@ const LandingPageFormPage = () => {
         if (batal) return;
         setForm({
           nama: l.nama, slug: l.slug, kategori: l.kategori, status: l.status, jadi_default: l.jadi_default,
-          tombol: l.tombol, pixel_id: l.meta?.pixel_id || '',
+          tombol: l.tombol,
         });
         setSection(l.section || []);
         setAgen(l.agen);
-        setMeta({ token_tersimpan: Boolean(l.meta?.token_tersimpan), token_akhir: l.meta?.token_akhir || '' });
+        setPixels(l.meta?.pixel?.length ? l.meta.pixel.map(pixelBaru) : [pixelBaru()]);
         setBrandId(String(l.brand_id));
         setBrandNama(l.brand_nama);
       })
@@ -155,7 +168,7 @@ const LandingPageFormPage = () => {
     if (berkas.length === 0) return;
     setErrorMessage(null);
     if (section.length + berkas.length > MAKS_SECTION) {
-      setErrorMessage('Maksimal 20 gambar.');
+      setErrorMessage('Maksimal 20 section.');
       return;
     }
     setMengunggah(true);
@@ -188,9 +201,11 @@ const LandingPageFormPage = () => {
       nama: form.nama, slug: form.slug, kategori: form.kategori, status: form.status,
       jadi_default: rekrutmen && form.jadi_default,
       agen_akun_id: rekrutmen && !form.jadi_default && agen ? agen.id : null,
-      tombol: form.tombol,
+      tombol: rekrutmen ? { ...form.tombol, url: URL_DAFTAR_AGEN } : form.tombol,
       section,
-      meta: { pixel_id: form.pixel_id.trim(), token: kodeAkses.trim() || null, hapus_token: hapusKode },
+      meta: {
+        pixel: pixels.map((p) => ({ id: p.id, pixel_id: p.pixel_id.trim(), token: p.token.trim() || null, hapus_token: p.hapus_token })),
+      },
       brand_id: brandId ? Number(brandId) : undefined,
     };
     try {
@@ -205,10 +220,20 @@ const LandingPageFormPage = () => {
 
   const ubah = (key) => (e) => setForm((f) => ({ ...f, [key]: valueOf(e) }));
   const ubahTombol = (key) => (e) => setForm((f) => ({ ...f, tombol: { ...f.tombol, [key]: valueOf(e) } }));
+  const ubahJudul = (e) => {
+    const nama = e.target.value;
+    setForm((f) => ({ ...f, nama, slug: slugManual ? f.slug : slugify(nama) }));
+  };
+  // Slug dikosongkan: kembali mengikuti judul.
+  const ubahSlug = (e) => {
+    const slug = e.target.value;
+    setSlugManual(slug !== '');
+    setForm((f) => ({ ...f, slug: slug === '' ? slugify(f.nama) : slug }));
+  };
+  const ubahPixel = (key, isi) => setPixels((d) => d.map((p) => (p.key === key ? { ...p, ...isi } : p)));
   const judul = isEdit ? 'Ubah Landing Page' : 'Tambah Landing Page';
   const perluBrand = isHolding && !isEdit && !brandId;
   const rekrutmen = form.kategori === KATEGORI_REKRUTMEN;
-  const tersimpan = meta.token_tersimpan && !hapusKode;
   const bisaSimpan = !mengunggah && !perluBrand && form.nama.trim() && section.length > 0;
 
   if (isLoading) {
@@ -230,13 +255,13 @@ const LandingPageFormPage = () => {
       )}
       <FormLayout>
         <FormSection title="Halaman">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input label="Nama" name="nama" required maxLength={150} value={form.nama} onChange={ubah('nama')} placeholder="Promo Umroh Ramadhan" className="!mb-0" />
-            <Input label="Slug" name="slug" maxLength={160} value={form.slug} onChange={ubah('slug')} placeholder="promo-umroh-ramadhan" className="!mb-0" />
+          <div className="grid grid-cols-1 gap-4">
+            <Input label="Judul" name="nama" required maxLength={150} value={form.nama} onChange={ubahJudul} placeholder="Promo Umroh Ramadhan" className="!mb-0" />
+            <Input label="Slug" name="slug" maxLength={160} value={form.slug} onChange={ubahSlug} placeholder="promo-umroh-ramadhan" className="!mb-0" />
           </div>
         </FormSection>
 
-        <FormSection title="Gambar">
+        <FormSection title="Section">
           <div className="space-y-3">
             {section.length > 0 && (
               <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
@@ -244,13 +269,13 @@ const LandingPageFormPage = () => {
                   <li key={s.gambar_url} className="flex items-center gap-3 p-2">
                     <img src={mediaSrc(`${s.gambar_url}?w=400`)} alt="" className="h-16 w-12 shrink-0 rounded-md border border-neutral-200 object-cover object-top" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-body text-sm font-medium text-neutral-900">Gambar {i + 1}</p>
+                      <p className="font-body text-sm font-medium text-neutral-900">Section {i + 1}</p>
                       <p className="font-body text-xs tabular-nums text-neutral-500">{s.lebar} × {s.tinggi} px</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      {i > 0 && <Button size="sm" variant="ghost" aria-label={`Naikkan gambar ${i + 1}`} title="Naikkan" onClick={() => geser(i, -1)}><ArrowUp size={16} /></Button>}
-                      {i < section.length - 1 && <Button size="sm" variant="ghost" aria-label={`Turunkan gambar ${i + 1}`} title="Turunkan" onClick={() => geser(i, 1)}><ArrowDown size={16} /></Button>}
-                      <Button size="sm" variant="ghost" aria-label={`Hapus gambar ${i + 1}`} title="Hapus" onClick={() => setSection((d) => d.filter((_, j) => j !== i))}><Trash2 size={16} /></Button>
+                      {i > 0 && <Button size="sm" variant="ghost" aria-label={`Naikkan section ${i + 1}`} title="Naikkan" onClick={() => geser(i, -1)}><ArrowUp size={16} /></Button>}
+                      {i < section.length - 1 && <Button size="sm" variant="ghost" aria-label={`Turunkan section ${i + 1}`} title="Turunkan" onClick={() => geser(i, 1)}><ArrowDown size={16} /></Button>}
+                      <Button size="sm" variant="ghost" aria-label={`Hapus section ${i + 1}`} title="Hapus" onClick={() => setSection((d) => d.filter((_, j) => j !== i))}><Trash2 size={16} /></Button>
                     </div>
                   </li>
                 ))}
@@ -259,41 +284,87 @@ const LandingPageFormPage = () => {
             <input ref={berkasRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={pilihGambar} />
             {section.length < MAKS_SECTION && (
               <Button variant="dashed" className="w-full" isLoading={mengunggah} onClick={() => berkasRef.current?.click()}>
-                <Plus size={16} /> Tambah gambar
+                <Plus size={16} /> Tambah section
               </Button>
             )}
           </div>
         </FormSection>
 
+        <FormSection title="Kategori">
+          <div className="space-y-4">
+            <CustomDropdown value={form.kategori} onChange={ubah('kategori')} className="!mb-0" options={KATEGORI_LANDING} />
+            {rekrutmen && (
+              <Checkbox
+                id="jadi_default"
+                label="Jadikan default"
+                checked={form.jadi_default}
+                onChange={(v) => setForm((f) => ({ ...f, jadi_default: v }))}
+              />
+            )}
+            {rekrutmen && !form.jadi_default && (
+              <div>
+                <Label htmlFor="cari_agen">Agen</Label>
+                <PilihAgen brandId={brandId} agen={agen} onPilih={setAgen} />
+              </div>
+            )}
+          </div>
+        </FormSection>
+
         <FormSection title="Tombol">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={`grid grid-cols-1 gap-4 ${rekrutmen ? '' : 'md:grid-cols-2'}`}>
             <Input label="Teks tombol" name="tombol_teks" maxLength={40} value={form.tombol.teks} onChange={ubahTombol('teks')} placeholder="Daftar Sekarang" className="!mb-0" />
-            <Input label="URL tujuan" name="tombol_url" maxLength={500} value={form.tombol.url} onChange={ubahTombol('url')} placeholder="/jadi-agen/daftar atau https://wa.me/628..." className="!mb-0" />
+            {!rekrutmen && (
+              <Input label="URL tujuan" name="tombol_url" maxLength={500} value={form.tombol.url} onChange={ubahTombol('url')} placeholder="/jadi-agen/daftar atau https://wa.me/628..." className="!mb-0" />
+            )}
           </div>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <ColorInput label="Warna tombol" name="tombol_warna" value={form.tombol.warna} onChange={ubahTombol('warna')} className="!mb-0" />
             <ColorInput label="Warna teks" name="tombol_warna_teks" value={form.tombol.warna_teks} onChange={ubahTombol('warna_teks')} className="!mb-0" />
             <ColorInput label="Warna latar" name="tombol_warna_latar" value={form.tombol.warna_latar} onChange={ubahTombol('warna_latar')} className="!mb-0" />
           </div>
+          {form.tombol.teks.trim() && (
+            <Checkbox
+              id="tombol_sticky"
+              label="Menempel di bawah layar"
+              checked={!!form.tombol.sticky}
+              onChange={(v) => setForm((f) => ({ ...f, tombol: { ...f.tombol, sticky: v } }))}
+              className="mt-4"
+            />
+          )}
         </FormSection>
 
         <FormSection title="Meta Pixel">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input label="Pixel ID" name="pixel_id" inputMode="numeric" value={form.pixel_id} onChange={ubah('pixel_id')} placeholder="8 sampai 20 angka" className="!mb-0" />
-            <div>
-              <Input
-                label="Token Conversions API"
-                name="meta_token"
-                type="password"
-                autoComplete="off"
-                value={kodeAkses}
-                onChange={(e) => { setKodeAkses(e.target.value); setHapusKode(false); }}
-                placeholder={tersimpan ? 'Isi untuk mengganti' : 'Tempel dari Events Manager'}
-                helpText={tersimpan ? `Tersimpan, berakhir …${meta.token_akhir}` : undefined}
-                className="!mb-0"
-              />
-              {tersimpan && !kodeAkses && <TextButton className="mt-1" onClick={() => setHapusKode(true)}>Hapus token</TextButton>}
-            </div>
+          <div className="space-y-4">
+            {pixels.map((p, i) => {
+              const tersimpan = p.token_tersimpan && !p.hapus_token;
+              return (
+                <div key={p.key} className="flex items-start gap-2">
+                  <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+                    <Input label={pixels.length > 1 ? `Pixel ID ${i + 1}` : 'Pixel ID'} name={`pixel_id_${p.key}`} inputMode="numeric" value={p.pixel_id} onChange={(e) => ubahPixel(p.key, { pixel_id: e.target.value })} placeholder="8 sampai 20 angka" className="!mb-0" />
+                    <div>
+                      <Input
+                        label="Token Conversions API"
+                        name={`meta_token_${p.key}`}
+                        type="password"
+                        autoComplete="off"
+                        value={p.token}
+                        onChange={(e) => ubahPixel(p.key, { token: e.target.value, hapus_token: false })}
+                        placeholder={tersimpan ? 'Isi untuk mengganti' : 'Tempel dari Events Manager'}
+                        helpText={tersimpan ? `Tersimpan, berakhir …${p.token_akhir}` : undefined}
+                        className="!mb-0"
+                      />
+                      {tersimpan && !p.token && <TextButton className="mt-1" onClick={() => ubahPixel(p.key, { hapus_token: true })}>Hapus token</TextButton>}
+                    </div>
+                  </div>
+                  <Button size="sm" variant="ghost" className="mt-7" aria-label={`Hapus pixel ${i + 1}`} title="Hapus pixel" onClick={() => setPixels((d) => d.filter((x) => x.key !== p.key))}><Trash2 size={16} /></Button>
+                </div>
+              );
+            })}
+            {pixels.length < MAKS_PIXEL && (
+              <Button variant="dashed" className="w-full" onClick={() => setPixels((d) => [...d, pixelBaru()])}>
+                <Plus size={16} /> Tambah pixel
+              </Button>
+            )}
           </div>
         </FormSection>
 
@@ -321,24 +392,6 @@ const LandingPageFormPage = () => {
               options={[{ value: 'draf', label: 'Draft' }, { value: 'tayang', label: 'Published' }]}
             />
           </SidebarSection>
-          <SidebarSection title="Kategori">
-            <div className="space-y-3">
-              <CustomDropdown value={form.kategori} onChange={ubah('kategori')} className="!mb-0" options={KATEGORI_LANDING} />
-              {rekrutmen && (
-                <Checkbox
-                  id="jadi_default"
-                  label="Jadikan default"
-                  checked={form.jadi_default}
-                  onChange={(v) => setForm((f) => ({ ...f, jadi_default: v }))}
-                />
-              )}
-            </div>
-          </SidebarSection>
-          {rekrutmen && !form.jadi_default && (
-            <SidebarSection title="Agen">
-              <PilihAgen brandId={brandId} agen={agen} onPilih={setAgen} />
-            </SidebarSection>
-          )}
           <SidebarSection title="Pratinjau">
             <Pratinjau section={section} tombol={form.tombol} />
           </SidebarSection>

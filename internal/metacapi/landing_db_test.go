@@ -16,7 +16,25 @@ import (
 	"erp-azhan/api/internal/testdb"
 )
 
-const tokenLanding = "EAABtokenLandingAgen0987654321"
+const (
+	tokenLanding  = "EAABtokenLandingAgen0987654321"
+	tokenLanding2 = "EAABtokenLandingKedua1122334455"
+)
+
+// pixelSatu: satu pixel tanpa id (baru) atau dengan id baris lama.
+func pixelSatu(id int64, pixel string, token *string, hapus bool) SimpanLanding {
+	return SimpanLanding{Pixel: []SimpanPixel{{ID: id, PixelID: pixel, Token: token, HapusToken: hapus}}}
+}
+
+// idPixel: id baris meta_capi_landing_page untuk Pixel ID itu.
+func idPixel(t *testing.T, tx *sql.Tx, landingID int64, pixel string) int64 {
+	t.Helper()
+	var id int64
+	if err := tx.QueryRow(`SELECT id FROM meta_capi_landing_page WHERE landing_page_id = ? AND pixel_id = ?`, landingID, pixel).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
 
 // landingUji membuat landing page fixture dengan Pixel ID sendiri; denganToken mengisi token CAPI-nya.
 func landingUji(t *testing.T, tx *sql.Tx, brandID int64, denganToken bool) int64 {
@@ -28,11 +46,12 @@ func landingUji(t *testing.T, tx *sql.Tx, brandID int64, denganToken bool) int64
 		t.Fatal(err)
 	}
 	id, _ := res.LastInsertId()
-	in := SimpanLanding{PixelID: "998877665544"}
+	var token *string
 	if denganToken {
-		token := tokenLanding
-		in.Token = &token
+		v := tokenLanding
+		token = &v
 	}
+	in := pixelSatu(0, "998877665544", token, false)
 	if err := SimpanKonfigLanding(context.Background(), tx, id, brandID, 0, in); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +65,7 @@ func TestSimpanKonfigLanding(t *testing.T) {
 	id := landingUji(t, tx, s.brand, true)
 
 	k, err := BacaKonfigLanding(ctx, tx, id)
-	if err != nil || k.PixelID != "998877665544" || !k.TokenTersimpan || k.TokenAkhir != "4321" {
+	if err != nil || len(k.Pixel) != 1 || k.Pixel[0].PixelID != "998877665544" || !k.Pixel[0].TokenTersimpan || k.Pixel[0].TokenAkhir != "4321" {
 		t.Fatalf("konfig: %+v, %v", k, err)
 	}
 	var enc []byte
@@ -57,33 +76,71 @@ func TestSimpanKonfigLanding(t *testing.T) {
 		t.Fatal("token tersimpan tanpa enkripsi")
 	}
 
+	satu := k.Pixel[0].ID
 	var g *GalatIsian
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{PixelID: "12ab"}); !errors.As(err, &g) || g.Pesan != "Pixel ID harus 8 sampai 20 angka." {
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(satu, "12ab", nil, false)); !errors.As(err, &g) || g.Pesan != "Pixel ID harus 8 sampai 20 angka." {
 		t.Fatalf("pixel salah: %v", err)
 	}
 	pendek := "abc"
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{PixelID: "998877665544", Token: &pendek}); !errors.As(err, &g) {
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(satu, "998877665544", &pendek, false)); !errors.As(err, &g) {
 		t.Fatalf("token salah: %v", err)
 	}
 	// Token tersimpan tanpa Pixel ID ditolak; token tidak diisi ulang = tetap.
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{}); !errors.As(err, &g) || g.Pesan != "Isi Pixel ID." {
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(satu, "", nil, false)); !errors.As(err, &g) || g.Pesan != "Isi Pixel ID." {
 		t.Fatalf("pixel kosong dengan token: %v", err)
 	}
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{PixelID: "112233445566"}); err != nil {
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(satu, "112233445566", nil, false)); err != nil {
 		t.Fatal(err)
 	}
-	if k, _ = BacaKonfigLanding(ctx, tx, id); k.PixelID != "112233445566" || !k.TokenTersimpan {
+	if k, _ = BacaKonfigLanding(ctx, tx, id); len(k.Pixel) != 1 || k.Pixel[0].ID != satu || k.Pixel[0].PixelID != "112233445566" || !k.Pixel[0].TokenTersimpan {
 		t.Fatalf("setelah ganti pixel: %+v", k)
 	}
-	// Hapus token lalu kosongkan Pixel ID: baris hilang.
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{PixelID: "112233445566", HapusToken: true}); err != nil {
+
+	// Pixel kedua dengan token sendiri; Pixel ID kembar dan lebih dari 5 pixel ditolak.
+	t2 := tokenLanding2
+	dua := SimpanLanding{Pixel: []SimpanPixel{{ID: satu, PixelID: "112233445566"}, {PixelID: "223344556677", Token: &t2}}}
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, dua); err != nil {
 		t.Fatal(err)
 	}
-	if k, _ = BacaKonfigLanding(ctx, tx, id); k.TokenTersimpan || k.TokenAkhir != "" {
+	if k, _ = BacaKonfigLanding(ctx, tx, id); len(k.Pixel) != 2 || k.Pixel[1].TokenAkhir != "4455" || k.Pixel[0].TokenAkhir != "4321" {
+		t.Fatalf("dua pixel: %+v", k)
+	}
+	if n := len(pixelCAPILanding(ctx, tx, s.brand, id)); n != 2 {
+		t.Fatalf("pixel CAPI: %d, mau 2", n)
+	}
+	kembar := SimpanLanding{Pixel: []SimpanPixel{{ID: satu, PixelID: "112233445566"}, {PixelID: "112233445566"}}}
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, kembar); !errors.As(err, &g) || g.Pesan != "Pixel ID 112233445566 diisi lebih dari sekali." {
+		t.Fatalf("pixel kembar: %v", err)
+	}
+	var enam SimpanLanding
+	for i := 0; i < MaksPixelLanding+1; i++ {
+		enam.Pixel = append(enam.Pixel, SimpanPixel{PixelID: "1000000000" + itoa(int64(i))})
+	}
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, enam); !errors.As(err, &g) || g.Pesan != "Maksimal 5 Meta Pixel." {
+		t.Fatalf("enam pixel: %v", err)
+	}
+	// Pixel ID ditukar antarbaris: token ikut barisnya, tidak bentrok indeks unik.
+	kedua := k.Pixel[1].ID
+	tukar := SimpanLanding{Pixel: []SimpanPixel{{ID: satu, PixelID: "223344556677"}, {ID: kedua, PixelID: "112233445566"}}}
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, tukar); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ = BacaKonfigLanding(ctx, tx, id); k.Pixel[0].PixelID != "223344556677" || k.Pixel[0].TokenAkhir != "4321" || k.Pixel[1].TokenAkhir != "4455" {
+		t.Fatalf("tukar: %+v", k)
+	}
+	if ids, _ := PixelIDLanding(ctx, tx, id); strings.Join(ids, ",") != "223344556677,112233445566" {
+		t.Fatalf("pixel publik: %v", ids)
+	}
+
+	// Pixel kedua tidak dikirim: dihapus. Hapus token pixel pertama: tidak lagi menerima CAPI, browser pixel tetap.
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(satu, "223344556677", nil, true)); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ = BacaKonfigLanding(ctx, tx, id); len(k.Pixel) != 1 || k.Pixel[0].TokenTersimpan || k.Pixel[0].TokenAkhir != "" {
 		t.Fatalf("setelah hapus token: %+v", k)
 	}
-	if landingAktif(ctx, tx, s.brand, id) {
-		t.Fatal("landing tanpa token tidak boleh aktif")
+	if len(pixelCAPILanding(ctx, tx, s.brand, id)) != 0 {
+		t.Fatal("pixel tanpa token tidak boleh menerima CAPI")
 	}
 	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{}); err != nil {
 		t.Fatal(err)
@@ -115,7 +172,8 @@ func TestEventKeDuaDataset(t *testing.T) {
 		t.Fatalf("klik ke brand: %d", n)
 	}
 	var payload string
-	if err := tx.QueryRow(`SELECT payload FROM meta_capi_event WHERE event_id = ? AND landing_page_id = ?`, "lp"+itoa(id)+"-klik-bbbbbbbb#lp", id).Scan(&payload); err != nil {
+	px := idPixel(t, tx, id, "998877665544")
+	if err := tx.QueryRow(`SELECT payload FROM meta_capi_event WHERE event_id = ? AND landing_page_id = ? AND landing_pixel_id = ?`, "lp"+itoa(id)+"-klik-bbbbbbbb#lp"+itoa(px), id, px).Scan(&payload); err != nil {
 		t.Fatalf("klik ke landing page: %v", err)
 	}
 	var e event
@@ -158,7 +216,7 @@ func TestEventKeDuaDataset(t *testing.T) {
 	if n := jumlah(t, tx, `SELECT COUNT(*) FROM meta_capi_event WHERE akun_id = ?`, akunLain); n != 1 {
 		t.Fatalf("landing tanpa token: %d baris, mau 1 (brand saja)", n)
 	}
-	if landingAktif(ctx, tx, s.brand+999999, id) {
+	if len(pixelCAPILanding(ctx, tx, s.brand+999999, id)) > 0 {
 		t.Fatal("landing page dipakai brand lain")
 	}
 }
@@ -215,7 +273,8 @@ func TestWorkerDatasetLanding(t *testing.T) {
 
 	// Token landing page dihapus setelah event diantrekan: event ditahan, bukan dikirim dengan token brand.
 	AntrekanLanding(ctx, tx, s.brand, id, EventLead, "klik-ffffffff", &dariLanding, "203.0.113.5", "node", now)
-	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, SimpanLanding{PixelID: "998877665544", HapusToken: true}); err != nil {
+	px := idPixel(t, tx, id, "998877665544")
+	if err := SimpanKonfigLanding(ctx, tx, id, s.brand, 0, pixelSatu(px, "998877665544", nil, true)); err != nil {
 		t.Fatal(err)
 	}
 	n := len(diterima)
@@ -227,7 +286,7 @@ func TestWorkerDatasetLanding(t *testing.T) {
 			t.Fatalf("dataset landing tanpa token tetap dikirimi: %s", d)
 		}
 	}
-	if c := jumlah(t, tx, `SELECT COUNT(*) FROM meta_capi_event WHERE event_id = ? AND status = 'antre'`, "lp"+itoa(id)+"-klik-ffffffff#lp"); c != 1 {
+	if c := jumlah(t, tx, `SELECT COUNT(*) FROM meta_capi_event WHERE event_id = ? AND status = 'antre'`, "lp"+itoa(id)+"-klik-ffffffff#lp"+itoa(px)); c != 1 {
 		t.Fatalf("event landing tanpa token harus tetap antre: %d", c)
 	}
 }

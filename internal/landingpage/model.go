@@ -50,6 +50,8 @@ const (
 	MaksSection    = 20
 	MaksTeksTombol = 40
 	MaksURLTombol  = 500
+	// URLDaftarAgen: tujuan tombol landing page Rekrutmen Agen, tidak bisa diubah admin.
+	URLDaftarAgen = "/jadi-agen/daftar"
 	// MaksUkuranGambar: 1 MB per section (dashboard mengubah gambar ke WebP selebar maksimal 1200 px).
 	MaksUkuranGambar = 1 << 20
 	LebarMinimal     = 480
@@ -71,13 +73,14 @@ type Section struct {
 	Tinggi    int    `json:"tinggi"`
 }
 
-// Tombol di akhir halaman. Tampil bila Teks terisi.
+// Tombol di akhir halaman, atau menempel di bawah layar bila Sticky. Tampil bila Teks terisi.
 type Tombol struct {
 	Teks       string `json:"teks"`
 	URL        string `json:"url"`
 	Warna      string `json:"warna"`
 	WarnaTeks  string `json:"warna_teks"`
 	WarnaLatar string `json:"warna_latar"`
+	Sticky     bool   `json:"sticky"`
 }
 
 // Agen pemilik landing page.
@@ -130,7 +133,7 @@ type Publik struct {
 	JadiDefault bool      `json:"jadi_default"`
 	Section     []Section `json:"section"`
 	Tombol      *Tombol   `json:"tombol"`
-	PixelID     string    `json:"pixel_id"`
+	PixelIDs    []string  `json:"pixel_ids"`
 	KodeAgen    string    `json:"kode_agen"`
 }
 
@@ -192,9 +195,9 @@ func (in *Input) validasi() error {
 	in.Tombol.URL = strings.TrimSpace(in.Tombol.URL)
 	switch {
 	case in.Nama == "":
-		return galat("Nama wajib diisi.")
+		return galat("Judul wajib diisi.")
 	case utf8.RuneCountInString(in.Nama) > MaksNama:
-		return galat("Nama maksimal 150 karakter.")
+		return galat("Judul maksimal 150 karakter.")
 	case in.Slug == "":
 		return galat("Slug wajib berisi huruf atau angka.")
 	case !kategoriSah[in.Kategori]:
@@ -202,9 +205,9 @@ func (in *Input) validasi() error {
 	case in.Status != StatusDraf && in.Status != StatusTayang:
 		return galat("Status tidak valid.")
 	case len(in.Section) == 0:
-		return galat("Tambah minimal satu gambar.")
+		return galat("Tambah minimal satu section.")
 	case len(in.Section) > MaksSection:
-		return galat("Maksimal 20 gambar.")
+		return galat("Maksimal 20 section.")
 	}
 	for i := range in.Section {
 		in.Section[i].GambarURL = strings.TrimSpace(in.Section[i].GambarURL)
@@ -224,7 +227,11 @@ func (in *Input) validasi() error {
 	}
 	if in.Tombol.Teks == "" {
 		in.Tombol.URL = ""
+		in.Tombol.Sticky = false
 	} else {
+		if in.Kategori == KategoriRekrutmen {
+			in.Tombol.URL = URLDaftarAgen
+		}
 		switch {
 		case utf8.RuneCountInString(in.Tombol.Teks) > MaksTeksTombol:
 			return galat("Teks tombol maksimal 40 karakter.")

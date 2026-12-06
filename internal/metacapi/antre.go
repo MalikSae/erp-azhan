@@ -41,24 +41,25 @@ func simpanAtribusi(ctx context.Context, q dbq, kolom string, id int64, a *atrib
 	return err
 }
 
-// tujuan: dataset penerima satu event. Brand bila CAPI brand aktif; landing > 0 bila landing page itu punya Pixel ID
-// dan token sendiri (spek Landing Page L9, L10). Keduanya kosong = tidak ada yang diantrekan.
+// tujuan: dataset penerima satu event. Brand bila CAPI brand aktif; pixel = baris pixel landing page yang punya token
+// (spek Landing Page L8 sampai L10), landing terisi bila ada pixel seperti itu. Semua kosong = tidak ada yang diantrekan.
 type tujuan struct {
 	brand   bool
 	landing int64
+	pixel   []int64
 }
 
-func (t tujuan) ada() bool { return t.brand || t.landing > 0 }
+func (t tujuan) ada() bool { return t.brand || len(t.pixel) > 0 }
 
 func tujuanEvent(ctx context.Context, q dbq, brandID, landingID int64) tujuan {
 	t := tujuan{brand: brandAktif(ctx, q, brandID)}
-	if landingAktif(ctx, q, brandID, landingID) {
+	if t.pixel = pixelCAPILanding(ctx, q, brandID, landingID); len(t.pixel) > 0 {
 		t.landing = landingID
 	}
 	return t
 }
 
-// masukkan mengantrekan event ke tiap dataset tujuan. Kolom event_id unik per baris, jadi salinan untuk dataset
+// masukkan mengantrekan event ke tiap dataset tujuan. Kolom event_id unik per baris, jadi salinan untuk tiap pixel
 // landing page diberi akhiran; event_id di payload (yang dibaca Meta untuk deduplikasi) tetap sama.
 func masukkan(ctx context.Context, q dbq, brandID int64, bookingID, akunID *int64, e event, t tujuan) error {
 	payload, err := json.Marshal(e)
@@ -71,11 +72,13 @@ func masukkan(ctx context.Context, q dbq, brandID int64, bookingID, akunID *int6
 			return err
 		}
 	}
-	if t.landing > 0 {
-		_, err = q.ExecContext(ctx, `INSERT IGNORE INTO meta_capi_event (brand_id, landing_page_id, booking_id, akun_id, event_name, event_id, event_time, payload)
-			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?)`, brandID, t.landing, bookingID, akunID, e.EventName, e.EventID+akhiranLanding, e.EventTime, string(payload))
+	for _, px := range t.pixel {
+		if _, err := q.ExecContext(ctx, `INSERT IGNORE INTO meta_capi_event (brand_id, landing_page_id, landing_pixel_id, booking_id, akun_id, event_name, event_id, event_time, payload)
+			VALUES (?, ?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?)`, brandID, t.landing, px, bookingID, akunID, e.EventName, e.EventID+akhiranPixel(px), e.EventTime, string(payload)); err != nil {
+			return err
+		}
 	}
-	return err
+	return nil
 }
 
 func actionSource(sumber string) string {
