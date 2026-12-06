@@ -322,6 +322,7 @@ func main() {
 			r.Get("/mutasi", agenHandler.MutasiPortal)
 			r.Get("/data-jamaah", agenHandler.DataJamaahPortal)
 			r.Get("/potensi", agenHandler.PotensiPortal)
+			r.Get("/rekap", agenHandler.RekapPortal)
 			r.Get("/data-jamaah/{bookingID}/{jamaahID}", agenHandler.DetailJamaahPortal)
 			r.Get("/binaan", agenHandler.AgenBinaanPortal)
 			r.Get("/binaan/{akunID}", agenHandler.DetailBinaanPortal)
